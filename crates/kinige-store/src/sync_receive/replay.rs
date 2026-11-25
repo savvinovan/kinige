@@ -62,6 +62,7 @@ impl Store {
                 report.last_seq = Some(item.seq);
             }
             save_clock(&tx, clock).map_err(write_err)?;
+            crate::sync_outbox::clock::store_floor(&tx, report.pull.clock_floor.as_deref())?;
             tx.commit().map_err(write_err)?;
             Ok(report)
         })?;

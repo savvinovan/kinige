@@ -34,6 +34,7 @@ pub struct PullReport {
     pub malformed: usize,
     /// How far the greatest authenticated stamp is ahead of the local clock, in milliseconds.
     pub clock_ahead_ms: u64,
+    pub(super) clock_floor: Option<String>,
 }
 
 impl PullPage {

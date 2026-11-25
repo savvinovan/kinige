@@ -62,6 +62,7 @@ impl Store {
                 )?;
             }
             save_clock(&tx, clock).map_err(write_err)?;
+            crate::sync_outbox::clock::store_floor(&tx, report.clock_floor.as_deref())?;
             set_state(&tx, "cursor", &page.next.to_string()).map_err(write_err)?;
             set_state(&tx, "known_epoch", &page.epoch.to_string()).map_err(write_err)?;
             set_state(&tx, "head", &page.head.to_string()).map_err(write_err)?;
@@ -179,6 +180,13 @@ fn receive_stamps(
             .receive_checked(received, physical)
             .map_err(|_| integrity_error())?;
         *clock = next;
+        if report
+            .clock_floor
+            .as_ref()
+            .is_none_or(|highest| stamp > highest)
+        {
+            report.clock_floor = Some(stamp.clone());
+        }
         if skew != Skew::Fine {
             report.clock_ahead_ms = report
                 .clock_ahead_ms

@@ -79,6 +79,10 @@ const PINNED: &[(i64, &str)] = &[
         16,
         "c59d3494007d339f24b08cd3a6278faa02903ea30163d7eb80ccdd4e23b78d75",
     ),
+    (
+        17,
+        "c04c7966afcc39c183e7e26133d6da072268346fde28e786b65568f4a2520094",
+    ),
 ];
 
 #[test]

@@ -93,7 +93,8 @@ fn reset_acknowledgements(tx: &Transaction<'_>) -> Result<(), StoreError> {
         [],
     ).map_err(write_err)?;
     tx.execute(
-        "UPDATE change_outbox SET acked_seq = NULL WHERE acked_seq IS NOT NULL",
+        "UPDATE change_outbox SET acked_seq = NULL, skew_observed_at = NULL
+         WHERE acked_seq IS NOT NULL OR skew_observed_at IS NOT NULL",
         [],
     )
     .map_err(write_err)?;

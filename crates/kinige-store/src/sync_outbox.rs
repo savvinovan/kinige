@@ -1,6 +1,7 @@
 //! Durable outgoing operations (ADR-0001 §6.1). The writer seals once, in the transaction that changed the record.
 
 mod ack;
+pub(crate) mod clock;
 mod rejected;
 pub(crate) use rejected::discard_superseded_purge;
 

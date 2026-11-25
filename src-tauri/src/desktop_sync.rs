@@ -270,6 +270,8 @@ async fn supervise<R: Runtime>(
             Ok(SyncCycle::Preparing) => (SyncStatus::Preparing, 250),
             Ok(SyncCycle::Working) => (SyncStatus::Syncing, 250),
             Ok(SyncCycle::Current) => (SyncStatus::Current, 20_000),
+            Ok(SyncCycle::ClockWarning) => (SyncStatus::ClockWarning, 20_000),
+            Ok(SyncCycle::ClockBehind) => (SyncStatus::ClockBehind, 20_000),
             Err(SyncError::Http(HttpError::Auth)) => (SyncStatus::LoginRequired, 0),
             Err(SyncError::Http(HttpError::Offline | HttpError::Server)) => {
                 (SyncStatus::Offline, 30_000)

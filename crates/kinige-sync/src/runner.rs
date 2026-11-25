@@ -3,7 +3,7 @@
 mod media;
 
 use crate::{Generation, HttpError, PullResponse, PushOutcome, Session, SyncHttp};
-use kinige_domain::ErrorCode;
+use kinige_domain::{ErrorCode, hlc};
 use kinige_store::{BindingStage, Now, OutboxEntry, Store, StoreError, SyncPosition};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +18,8 @@ pub enum SyncCycle {
     Preparing,
     Working,
     Current,
+    ClockWarning,
+    ClockBehind,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,8 +195,15 @@ impl SyncRunner {
             }
             return Ok(SyncCycle::Working);
         }
-        Ok(if sent_records {
-            SyncCycle::Working
+        if sent_records {
+            return Ok(SyncCycle::Working);
+        }
+        let store = self.store.clone();
+        let ahead = local(move || store.sync_peer_clock_ahead(&Now::system())).await?;
+        Ok(if ahead > hlc::SKEW_MAX_MS {
+            SyncCycle::ClockBehind
+        } else if ahead > hlc::SKEW_WARN_MS {
+            SyncCycle::ClockWarning
         } else {
             SyncCycle::Current
         })
@@ -243,6 +252,15 @@ impl SyncRunner {
                 }
                 PushOutcome::StalePurge | PushOutcome::Stale => needs_pull = true,
                 PushOutcome::ClockSkew => {
+                    let store = store.clone();
+                    local(move || {
+                        store.record_sync_clock_refusal(
+                            position.generation,
+                            &receipt.op,
+                            &Now::system(),
+                        )
+                    })
+                    .await?;
                     blocked.get_or_insert(SyncError::DeviceClock);
                 }
                 PushOutcome::OpConflict => {

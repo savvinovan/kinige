@@ -18,6 +18,8 @@ pub enum SyncStatus {
     LoginRequired,
     Deleted,
     ClockSkew,
+    ClockWarning,
+    ClockBehind,
     UpdateRequired,
     Blocked,
 }
