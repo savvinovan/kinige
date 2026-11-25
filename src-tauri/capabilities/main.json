@@ -40,6 +40,8 @@
     "allow-sync-status",
     "allow-sync-login",
     "allow-sync-now",
+    "allow-sync-sign-out",
+    "allow-sync-delete-account",
     "allow-sync-reissue-status",
     "allow-sync-prepare-reissue",
     "allow-sync-save-reissue",

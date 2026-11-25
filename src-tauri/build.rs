@@ -78,6 +78,8 @@ fn main() {
         "sync_status",
         "sync_login",
         "sync_now",
+        "sync_sign_out",
+        "sync_delete_account",
         "sync_reissue_status",
         "sync_prepare_reissue",
         "sync_save_reissue",

@@ -45,6 +45,36 @@ fn complete(store: &Store) {
 }
 
 #[test]
+fn confirmed_remote_deletion_keeps_local_entries_and_disables_the_old_outbox_after_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open_without_mirror(dir.path());
+    store
+        .bind_sync_for_test(ACCOUNT, dek(), GENERATION)
+        .unwrap();
+    store
+        .send_message(
+            INBOX_ID,
+            "Synthetic note before remote deletion",
+            &moscow(T0),
+        )
+        .unwrap();
+    assert_eq!(count_rows(dir.path(), "change_outbox"), 1);
+    assert!(store.retire_deleted_sync("unrelated account").is_err());
+    store.retire_deleted_sync(ACCOUNT).unwrap();
+    drop(store);
+
+    let store = open_without_mirror(dir.path());
+    assert!(store.sync_position().unwrap().is_none());
+    assert!(store.install_sync_key(ACCOUNT, dek()).is_err());
+    store.retire_deleted_sync(ACCOUNT).unwrap();
+    store
+        .send_message(INBOX_ID, "Synthetic note after deletion", &moscow(NOW))
+        .unwrap();
+    assert_eq!(count_rows(dir.path(), "message"), 2);
+    assert_eq!(count_rows(dir.path(), "change_outbox"), 1);
+}
+
+#[test]
 fn first_pull_preserves_both_journals_and_delays_publication_until_head() {
     let peer_dir = tempfile::tempdir().unwrap();
     let peer = open_without_mirror(peer_dir.path());

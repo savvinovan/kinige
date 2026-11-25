@@ -7,9 +7,11 @@ mod recovery_pdf;
 mod registration;
 mod reissue;
 mod saved;
+mod session_end;
 #[cfg(test)]
 mod tests;
 pub use recovery_pdf::save_recovery_pdf;
+pub use session_end::{OfflineSession, SavedAccount};
 
 use crate::http::{ACCOUNT_CAP, HttpError, SyncHttp, Token};
 use base64::Engine;
@@ -60,6 +62,7 @@ pub enum AccountError {
     RecoverySave,
     CredentialsChanged,
     ReenterRecoveryWords,
+    Deleted,
     WrongAccount,
     WrongEndpoint,
 }
@@ -81,6 +84,7 @@ impl fmt::Display for AccountError {
                 f.write_str("enter the previous recovery words to continue")
             }
             Self::WrongAccount => f.write_str("the journal already uses another account"),
+            Self::Deleted => f.write_str("the sync account has been deleted"),
             Self::WrongEndpoint => f.write_str("credentials belong to another sync server"),
         }
     }
@@ -143,17 +147,30 @@ impl Accounts {
         self.load_session().await
     }
 
+    pub async fn current_account(&self) -> Result<Option<SavedAccount>, AccountError> {
+        let _serial = self.mutation.lock().await;
+        self.load_account().await
+    }
+
     /// Reopen the configured endpoint and session without sending credentials or making a network request.
     pub async fn resume(
         vault: Arc<dyn SecretVault>,
     ) -> Result<Option<(SyncHttp, Session)>, AccountError> {
+        Ok(Self::resume_account(vault)
+            .await?
+            .and_then(|(http, saved)| saved.into_active().map(|session| (http, session))))
+    }
+
+    pub async fn resume_account(
+        vault: Arc<dyn SecretVault>,
+    ) -> Result<Option<(SyncHttp, SavedAccount)>, AccountError> {
         blocking(move || {
             let Some(bytes) = vault.load(SecretSlot::Session)? else {
                 return Ok(None);
             };
             let endpoint = saved::endpoint(&bytes)?;
             let http = SyncHttp::new(endpoint)?;
-            let session = saved::unpack_session(http.endpoint(), &bytes)?;
+            let session = saved::unpack_account(http.endpoint(), &bytes)?;
             Ok(Some((http, session)))
         })
         .await
@@ -172,9 +189,16 @@ impl Accounts {
     ) -> Result<Session, AccountError> {
         let _serial = self.mutation.lock().await;
         let login = login_id(login)?;
-        let previous = self.load_session().await?;
-        let previous = previous.as_ref();
-        if previous.is_some_and(|session| session.login != login) {
+        let saved = self.load_account().await?;
+        let (previous, offline) = match &saved {
+            Some(SavedAccount::Active(session)) => (Some(session), None),
+            Some(SavedAccount::Offline(session)) => (None, Some(session)),
+            None => (None, None),
+        };
+        if offline.is_some_and(|session| session.deleted) {
+            return Err(AccountError::Deleted);
+        }
+        if saved.as_ref().is_some_and(|saved| saved.login() != login) {
             return Err(AccountError::WrongAccount);
         }
         if let Some(stored) = self.load(SecretSlot::PendingCredentials).await? {
@@ -182,11 +206,16 @@ impl Accounts {
             reissue::check_account(self.http.endpoint(), &stored, previous)?;
         }
         let proof = self
-            .prove(&login, password, previous.map(|session| session.profile))
+            .prove(&login, password, saved.as_ref().map(SavedAccount::profile))
             .await?;
+        let expected =
+            expected_account.or_else(|| offline.map(|session| session.account_id.as_str()));
         let session = self
-            .login_with_proof(login, previous, expected_account, &proof)
+            .login_with_proof(login, previous, expected, &proof)
             .await?;
+        if let Some(saved) = &saved {
+            saved.verify_key(&session.account_id, &session.dek)?;
+        }
         self.save_session(&session).await?;
         Ok(session)
     }
@@ -275,9 +304,16 @@ impl Accounts {
     }
 
     async fn load_session(&self) -> Result<Option<Session>, AccountError> {
+        Ok(self
+            .load_account()
+            .await?
+            .and_then(SavedAccount::into_active))
+    }
+
+    async fn load_account(&self) -> Result<Option<SavedAccount>, AccountError> {
         self.load(SecretSlot::Session)
             .await?
-            .map(|bytes| saved::unpack_session(self.http.endpoint(), &bytes))
+            .map(|bytes| saved::unpack_account(self.http.endpoint(), &bytes))
             .transpose()
     }
 

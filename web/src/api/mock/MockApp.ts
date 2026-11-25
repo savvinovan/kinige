@@ -78,6 +78,14 @@ export class MockApp {
     return this.s.run("syncNow", "", () => undefined);
   }
 
+  syncEnd(call: "syncSignOut" | "syncDeleteAccount", status: "loginRequired" | "deleted"): Promise<SyncView> {
+    return this.s.run(call, "", () => {
+      this.sync = { ...this.sync, status };
+      for (const listener of this.syncListeners) listener();
+      return this.sync;
+    });
+  }
+
   syncReissueStatus(): Promise<RecoveryKitStatus> {
     return Promise.resolve(this.recoveryKit);
   }

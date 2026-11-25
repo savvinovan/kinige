@@ -287,6 +287,8 @@ export class TauriApi implements KinigeApi {
   readonly onSyncStatusChanged = sync.onSyncStatusChanged;
   readonly syncLogin = sync.syncLogin;
   readonly syncNow = sync.syncNow;
+  readonly syncSignOut = sync.syncSignOut;
+  readonly syncDeleteAccount = sync.syncDeleteAccount;
   readonly syncReissueStatus = sync.syncReissueStatus;
   readonly syncPrepareReissue = sync.syncPrepareReissue;
   readonly syncSaveReissue = sync.syncSaveReissue;

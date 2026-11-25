@@ -168,6 +168,8 @@ export interface KinigeApi {
   onSyncStatusChanged(handler: () => void): Promise<() => void>;
   syncLogin(server: string, login: string, password: string): Promise<SyncView>;
   syncNow(): Promise<void>;
+  syncSignOut(): Promise<SyncView>;
+  syncDeleteAccount(password: string): Promise<SyncView>;
   syncReissueStatus(): Promise<RecoveryKitStatus>;
   syncPrepareReissue(password: string): Promise<string>;
   syncSaveReissue(): Promise<boolean>;

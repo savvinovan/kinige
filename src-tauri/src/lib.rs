@@ -148,6 +148,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             desktop_sync::sync_status,
             desktop_sync::sync_login,
             desktop_sync::sync_now,
+            desktop_sync::session_end::sync_sign_out,
+            desktop_sync::session_end::sync_delete_account,
             desktop_sync::words::sync_reissue_status,
             desktop_sync::words::sync_prepare_reissue,
             desktop_sync::words::sync_save_reissue,

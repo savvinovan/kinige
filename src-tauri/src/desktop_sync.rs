@@ -1,6 +1,7 @@
 //! Account activation and one supervised sync worker for the open journal.
 
 mod download;
+pub(crate) mod session_end;
 pub(crate) mod words;
 
 use kinige_crypto::secret::Password;
@@ -8,8 +9,8 @@ use kinige_domain::sync_ui::{SyncStatus, SyncView};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::{Store, StoreError};
 use kinige_sync::{
-    AccountError, Accounts, HttpError, NativeVault, SecretVault, Session, SyncCycle, SyncError,
-    SyncHttp, SyncRunner, VaultError, claim_device_identity,
+    AccountError, Accounts, HttpError, NativeVault, SavedAccount, SecretVault, Session, SyncCycle,
+    SyncError, SyncHttp, SyncRunner, VaultError, claim_device_identity,
 };
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -57,6 +58,11 @@ impl DesktopSync {
             .clone()
     }
 
+    fn replace_view<R: Runtime>(&self, app: &AppHandle<R>, next: SyncView) {
+        *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
+        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+    }
+
     fn start_worker<R: Runtime>(
         &self,
         worker: &mut Option<JoinHandle<()>>,
@@ -67,8 +73,7 @@ impl DesktopSync {
         if let Some(previous) = worker.take() {
             previous.abort();
         }
-        *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
-        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+        self.replace_view(&app, next);
         let view = Arc::clone(&self.view);
         let wake = Arc::clone(&self.wake);
         *worker = Some(tokio::spawn(async move {
@@ -99,9 +104,13 @@ pub(crate) fn start<R: Runtime>(app: &AppHandle<R>) {
         };
         let result = resume(&app, store).await;
         match result {
-            Ok(Some((runner, view, account))) => {
-                runtime.account = Some(account);
-                device.start_worker(&mut runtime.worker, app.clone(), runner, view);
+            Ok(Some(saved)) => {
+                runtime.account = Some(saved.account);
+                if let Some(runner) = saved.runner {
+                    device.start_worker(&mut runtime.worker, app.clone(), runner, saved.view);
+                } else {
+                    device.replace_view(&app, saved.view);
+                }
             }
             Ok(None) if account.is_some() => {
                 set_status(&app, &device.view, SyncStatus::LoginRequired)
@@ -165,18 +174,37 @@ pub(crate) async fn sync_login<R: Runtime>(
     Ok(view)
 }
 
-async fn resume<R: Runtime>(
-    app: &AppHandle<R>,
-    store: Store,
-) -> ApiResult<Option<(SyncRunner, SyncView, Arc<DesktopAccount>)>> {
+struct Resume {
+    account: Arc<DesktopAccount>,
+    runner: Option<SyncRunner>,
+    view: SyncView,
+}
+
+async fn resume<R: Runtime>(app: &AppHandle<R>, store: Store) -> ApiResult<Option<Resume>> {
     let vault = vault(app, &store)?;
     let provider: Arc<dyn SecretVault> = vault.clone();
-    let Some((http, session)) = Accounts::resume(provider).await.map_err(account_error)? else {
+    let Some((http, saved)) = Accounts::resume_account(provider)
+        .await
+        .map_err(account_error)?
+    else {
         return Ok(None);
     };
     let account = DesktopAccount::new(http.clone(), vault.clone());
-    let (runner, view) = activated(store, http, session, &vault).await?;
-    Ok(Some((runner, view, account)))
+    let (runner, view) = match saved {
+        SavedAccount::Active(session) => {
+            let (runner, view) = activated(store, http, session, &vault).await?;
+            (Some(runner), view)
+        }
+        SavedAccount::Offline(session) => (
+            None,
+            session_end::offline_journal(store, &account, session).await?,
+        ),
+    };
+    Ok(Some(Resume {
+        runner,
+        view,
+        account,
+    }))
 }
 
 async fn activated(
@@ -297,6 +325,7 @@ fn account_error(error: AccountError) -> ApiError {
         AccountError::Http(HttpError::InvalidBase) => ErrorCode::SyncServerAddress,
         AccountError::Http(HttpError::Offline | HttpError::Server) => ErrorCode::SyncOffline,
         AccountError::WrongAccount | AccountError::WrongEndpoint => ErrorCode::SyncWrongAccount,
+        AccountError::Deleted => ErrorCode::SyncWrongAccount,
         AccountError::Crypto(kinige_crypto::CryptoError::Profile(_)) => ErrorCode::SyncKdfProfile,
         AccountError::Pending | AccountError::NoPending => ErrorCode::SyncCredentialPending,
         AccountError::SaveRequired => ErrorCode::SyncRecoverySaveRequired,

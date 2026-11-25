@@ -3,7 +3,10 @@
 use super::password::{NewPassword, WirePassword, encode_proof, secret_str};
 use super::pending::{self, SAVED};
 use super::saved::corrupt;
-use super::{AccountError, Accounts, SecretSlot, Session, blocking, fixed, login_id, take_token};
+use super::{
+    AccountError, Accounts, SavedAccount, SecretSlot, Session, blocking, fixed, login_id,
+    take_token,
+};
 use crate::http::{ACCOUNT_CAP, HttpError};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -29,11 +32,14 @@ impl Accounts {
         if self.load(SecretSlot::PendingCredentials).await?.is_some() {
             return Err(AccountError::Pending);
         }
-        let current = self.load_session().await?;
+        let current = self.load_account().await?;
+        if matches!(&current, Some(SavedAccount::Offline(session)) if session.deleted) {
+            return Err(AccountError::Deleted);
+        }
         let login = login_id(login)?;
         if current
             .as_ref()
-            .is_some_and(|session| session.login != login)
+            .is_some_and(|session| session.login() != login)
         {
             return Err(AccountError::WrongAccount);
         }
@@ -42,8 +48,10 @@ impl Accounts {
         if expected_account.is_some_and(|expected| reply.account_id != expected) {
             return Err(AccountError::WrongAccount);
         }
-        verify_existing_key(current.as_ref(), &reply.account_id, &dek)?;
-        let seen = current.map(|session| session.profile);
+        if let Some(session) = &current {
+            session.verify_key(&reply.account_id, &dek)?;
+        }
+        let seen = current.as_ref().map(SavedAccount::profile);
         let profile = Profile::for_new_password(reply.profile, seen, Profile::DEFAULT)?;
         let endpoint = self.http.endpoint().to_string();
         let (record, words) =
@@ -286,21 +294,6 @@ fn recovery_proof(old_words: &SecretBytes) -> Result<(RcAuthKey, KekRc), Account
         Words::parse(std::str::from_utf8(old_words.as_slice()).map_err(|_| HttpError::Auth)?)?;
     let recovery = words.rc_root()?;
     Ok((keys::rc_auth_key(&recovery)?, keys::rc_kek(&recovery)?))
-}
-
-fn verify_existing_key(
-    current: Option<&Session>,
-    account: &str,
-    dek: &Dek,
-) -> Result<(), AccountError> {
-    if current.is_some_and(|current| {
-        current.account_id != account
-            || current.dek.key_id() != dek.key_id()
-            || !current.dek.key().ct_eq(dek.key())
-    }) {
-        return Err(AccountError::WrongAccount);
-    }
-    Ok(())
 }
 
 #[derive(Serialize)]

@@ -16,6 +16,7 @@ pub enum SyncStatus {
     Current,
     Offline,
     LoginRequired,
+    Deleted,
     ClockSkew,
     UpdateRequired,
     Blocked,

@@ -33,7 +33,7 @@ impl Accounts {
         if self.load(SecretSlot::PendingCredentials).await?.is_some() {
             return Err(AccountError::Pending);
         }
-        if self.load_session().await?.is_some() {
+        if self.load_account().await?.is_some() {
             return Err(AccountError::WrongAccount);
         }
         let login = login_id(login)?;

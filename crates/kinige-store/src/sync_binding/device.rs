@@ -1,4 +1,4 @@
-use super::invalid;
+use super::{PHASE, RETIRED, invalid};
 use crate::error::{read_err, write_err};
 use crate::hlc_state::{get_state, set_state};
 use crate::{Store, StoreError};
@@ -48,5 +48,26 @@ impl Store {
             set_state(&tx, "account_setup", "1").map_err(write_err)?;
             tx.commit().map_err(write_err)
         })
+    }
+
+    /// Stops publication after a confirmed server deletion. Local records, files and queued bytes stay available.
+    pub fn retire_deleted_sync(&self, account: &str) -> Result<(), StoreError> {
+        let account = account.to_string();
+        self.inner.writer.run_with_sync(move |conn, keys| {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            if get_state(&tx, "account_id").map_err(write_err)?.as_deref() != Some(&account) {
+                return Err(invalid("the journal is linked to another account"));
+            }
+            set_state(&tx, RETIRED, &account).map_err(write_err)?;
+            tx.execute("DELETE FROM sync_state WHERE key IN ('bound', ?1)", [PHASE])
+                .map_err(write_err)?;
+            // In-flight responses from the old session can no longer advance the cursor or apply a purge.
+            set_state(&tx, "generation", "0").map_err(write_err)?;
+            tx.commit().map_err(write_err)?;
+            *keys = None;
+            Ok(())
+        })?
     }
 }

@@ -8,6 +8,9 @@ export const onSyncStatusChanged: KinigeApi["onSyncStatusChanged"] = (handler) =
 export const syncLogin: KinigeApi["syncLogin"] = (server, login, password) =>
   call("sync_login", { server, login, password });
 export const syncNow: KinigeApi["syncNow"] = () => call("sync_now");
+export const syncSignOut: KinigeApi["syncSignOut"] = () => call("sync_sign_out");
+export const syncDeleteAccount: KinigeApi["syncDeleteAccount"] = (password) =>
+  call("sync_delete_account", { password });
 export const syncReissueStatus: KinigeApi["syncReissueStatus"] = () => call("sync_reissue_status");
 export const syncPrepareReissue: KinigeApi["syncPrepareReissue"] = (password) =>
   call("sync_prepare_reissue", { password });

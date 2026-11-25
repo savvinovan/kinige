@@ -81,4 +81,45 @@ describe("account and sync in the profile", () => {
     expect(await screen.findByText("Your new recovery words are active.")).toBeInTheDocument();
     expect(api.calls).toContain("syncSubmitReissue");
   });
+
+  it("requires explicit deletion with password and explains the backup retention", async () => {
+    const api = new MockApi();
+    await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
+    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>, { language: "en" });
+    const profile = screen.getByRole("button", { name: "Profile: Me" });
+    await waitFor(() => expect(profile).toHaveAccessibleDescription("Connecting to your server…"));
+    fireEvent.click(profile);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Account and sync" }));
+    const open = screen.getByRole("button", { name: "Delete server account" });
+    fireEvent.click(open);
+    expect(screen.getByText(/backups are kept for 30 days/)).toHaveTextContent("keeps its newest backup until it creates another");
+    expect(api.calls).not.toContain("syncDeleteAccount");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(open).toHaveFocus();
+    expect(api.calls).not.toContain("syncDeleteAccount");
+
+    fireEvent.click(open);
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic deletion password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete account permanently" }));
+    const deleted = "Your server account was deleted. You can keep using this local journal.";
+    expect(await screen.findByText(deleted, { selector: ".status-note__text" })).toBeInTheDocument();
+    expect(profile).toHaveAccessibleDescription(deleted);
+    expect(api.calls).toContain("syncDeleteAccount");
+    expect(api.calls.join()).not.toContain("synthetic deletion password");
+    expect(screen.queryByRole("button", { name: "Delete server account" })).not.toBeInTheDocument();
+  });
+
+  it("offers sign-in again after ending the session on the current device", async () => {
+    const api = new MockApi();
+    await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
+    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>);
+    const profile = screen.getByRole("button", { name: "Профиль: Я" });
+    await waitFor(() => expect(profile).toHaveAccessibleDescription("Подключаемся к серверу…"));
+    fireEvent.click(profile);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Аккаунт и синхронизация" }));
+    fireEvent.click(screen.getByRole("button", { name: "Выйти на этом устройстве" }));
+    expect(await screen.findByRole("button", { name: "Войти" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Логин")).toHaveValue("fixture");
+    expect(api.calls).toContain("syncSignOut");
+  });
 });

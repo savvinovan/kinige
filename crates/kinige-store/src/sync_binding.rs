@@ -18,6 +18,7 @@ const ENTITY: &str = "binding_entity";
 const AFTER: &str = "binding_after";
 const PULLING: &str = "pulling";
 const QUEUEING: &str = "queueing";
+const RETIRED: &str = "retired_account";
 const BIND_BATCH: u16 = 200;
 const ORDER: [Entity; 4] = [
     Entity::Chat,
@@ -50,6 +51,9 @@ impl Store {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
+            if get_state(&tx, RETIRED).map_err(write_err)?.is_some() {
+                return Err(invalid("the sync account was deleted"));
+            }
             match get_state(&tx, "account_id").map_err(write_err)? {
                 Some(bound) if bound != account => {
                     return Err(invalid("the journal is linked to another account"));
@@ -104,6 +108,9 @@ impl Store {
     pub fn sync_position(&self) -> Result<Option<SyncPosition>, StoreError> {
         self.read(|conn| {
             let tx = conn.unchecked_transaction().map_err(read_err)?;
+            if get_state(&tx, RETIRED).map_err(read_err)?.is_some() {
+                return Ok(None);
+            }
             get_state(&tx, "account_id")
                 .map_err(read_err)?
                 .map(|_| position(&tx))

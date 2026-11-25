@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { type KinigeApi, errorCode } from "../../api/KinigeApi";
 import type { ErrorCode } from "../../api/generated/ErrorCode";
@@ -7,6 +7,7 @@ import { Button } from "../controls/Button";
 import { TextField } from "../controls/TextField";
 import { Modal } from "../settings/Modal";
 import { StatusNote } from "../settings/StatusNote";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { RecoveryWordsDialog } from "./RecoveryWordsDialog";
 import "./sync.css";
 
@@ -19,16 +20,18 @@ interface Props {
 
 export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const { t } = useTranslation();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"login" | "logout" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
-  const [reissue, setReissue] = useState(false);
+  const [operation, setOperation] = useState<"reissue" | "delete" | null>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const credentials = view.status === "local" || view.status === "loginRequired";
   const unavailable = view.status === "blocked" || view.status === "clockSkew" || view.status === "updateRequired";
+  const accountActions = view.login && !credentials && view.status !== "deleted" && !unavailable;
 
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
+    setBusy("login");
     setError(null);
     const values = new FormData(event.currentTarget);
     const password = event.currentTarget.elements.namedItem("password");
@@ -42,24 +45,38 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
     } catch (reason) {
       setError(errorCode(reason));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
+  const logout = async () => {
+    if (busy) return;
+    setBusy("logout");
+    setError(null);
+    try {
+      onStatus(await api.syncSignOut());
+    } catch (reason) {
+      setError(errorCode(reason));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const closeOperation = () => setOperation(null);
 
   return (
     <>
     <Modal title={t("profile.sync")} closeLabel={t("common.close")} onClose={onClose} closable={!busy}>
       <div className="sync-account">
         <StatusNote icon={unavailable ? "alert" : "info"} tone={unavailable ? "error" : "quiet"} role="status">
-          {busy ? t("sync.signingIn") : t(`sync.status.${view.status}`)}
+          {busy === "login" ? t("sync.signingIn") : busy === "logout" ? t("sync.signingOut") : t(`sync.status.${view.status}`)}
         </StatusNote>
         {view.fileCredentials ? <StatusNote icon="alert" tone="quiet">{t("sync.fileCredentials")}</StatusNote> : null}
         {credentials ? (
           <form className="sync-account__form" onSubmit={(event) => void login(event)}>
-            <TextField name="server" label={t("sync.server")} caption={t("sync.server")} defaultValue={view.server ?? ""} type="url" autoComplete="url" maxLength={1024} required disabled={busy} />
-            <TextField name="login" label={t("sync.login")} caption={t("sync.login")} defaultValue={view.login ?? ""} autoComplete="username" maxLength={254} required disabled={busy} />
-            <TextField name="password" label={t("sync.password")} caption={t("sync.password")} type="password" autoComplete="current-password" required disabled={busy} />
-            <Button variant="secondary" type="submit" disabled={busy}>
+            <TextField name="server" label={t("sync.server")} caption={t("sync.server")} defaultValue={view.server ?? ""} type="url" autoComplete="url" maxLength={1024} required disabled={!!busy} />
+            <TextField name="login" label={t("sync.login")} caption={t("sync.login")} defaultValue={view.login ?? ""} autoComplete="username" maxLength={254} required disabled={!!busy} />
+            <TextField name="password" label={t("sync.password")} caption={t("sync.password")} type="password" autoComplete="current-password" required disabled={!!busy} />
+            <Button variant="secondary" type="submit" disabled={!!busy}>
               {busy ? t("sync.signingIn") : t("sync.signIn")}
             </Button>
           </form>
@@ -68,13 +85,17 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
             {view.login ? <p className="sync-account__identity">{view.login}</p> : null}
             {view.server ? <p className="sync-account__identity">{view.server}</p> : null}
             {view.status === "current" || view.status === "offline" ? (
-              <Button variant="secondary" onClick={() => {
+              <Button variant="secondary" disabled={!!busy} onClick={() => {
                 setError(null);
                 void api.syncNow().catch((reason: unknown) => setError(errorCode(reason)));
               }}>{t("sync.now")}</Button>
             ) : null}
-            {view.login && !unavailable ? (
-              <Button variant="secondary" onClick={() => setReissue(true)}>{t("sync.words.title")}</Button>
+            {accountActions ? (
+              <>
+                <Button variant="secondary" disabled={!!busy} onClick={() => setOperation("reissue")}>{t("sync.words.title")}</Button>
+                <Button variant="secondary" disabled={!!busy} onClick={() => void logout()}>{t("sync.signOut")}</Button>
+                <Button ref={deleteButton} variant="secondary" disabled={!!busy} onClick={() => setOperation("delete")}>{t("sync.deleteAccount.title")}</Button>
+              </>
             ) : null}
           </>
         )}
@@ -82,7 +103,13 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
         <p className="sync-account__privacy">{t("sync.privacy")}</p>
       </div>
     </Modal>
-    {reissue ? <RecoveryWordsDialog api={api} onClose={() => setReissue(false)} /> : null}
+    {operation === "reissue" ? <RecoveryWordsDialog api={api} onClose={closeOperation} /> : null}
+    {operation === "delete" ? (
+      <DeleteAccountDialog api={api} onClose={closeOperation} returnFocusRef={deleteButton} onDeleted={(next) => {
+        onStatus(next);
+        closeOperation();
+      }} />
+    ) : null}
     </>
   );
 }

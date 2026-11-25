@@ -9,7 +9,8 @@ mod vault;
 mod wire;
 
 pub use account::{
-    AccountError, Accounts, SecretSlot, SecretVault, Session, VaultError, save_recovery_pdf,
+    AccountError, Accounts, OfflineSession, SavedAccount, SecretSlot, SecretVault, Session,
+    VaultError, save_recovery_pdf,
 };
 pub use blobs::{BLOB_TRANSFER_CHUNK, BlobState, BlobStatus};
 pub use http::{HttpError, Rejection, SyncHttp, Token};

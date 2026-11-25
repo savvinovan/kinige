@@ -235,7 +235,16 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "now": "Sync now",
-    "fileCredentials": "System credential storage is unavailable. Kinige saves the journal key and session token in a file that only your user can access.",
+    "signOut": "Sign out here",
+    "signingOut": "Signing out…",
+    "deleteAccount": {
+      "title": "Delete server account",
+      "warning": "This permanently deletes the account and its synced journal from the server. You can still use the journal on this device.",
+      "retention": "With daily backups, backups are kept for 30 days and then rotated. Until rotation, your password protects the data in them. The server keeps its newest backup until it creates another.",
+      "confirm": "Delete account permanently",
+      "working": "Deleting your server account…"
+    },
+    "fileCredentials": "System credential storage is unavailable. Kinige keeps sync credentials in a file that only your user can access.",
     "privacy": "Kinige encrypts entries and attachments for sync. The server can see your login, identifiers, sync timestamps and encrypted file sizes. The local database, backups and Markdown copies are stored without encryption.",
     "words": {
       "title": "Replace recovery words",
@@ -259,6 +268,7 @@
       "current": "Your journal is up to date.",
       "offline": "The server is unreachable. You can keep writing here.",
       "loginRequired": "Sign in again to resume sync.",
+      "deleted": "Your server account was deleted. You can keep using this local journal.",
       "clockSkew": "The server rejected the device time. Check the system clock.",
       "updateRequired": "Update Kinige to resume sync.",
       "blocked": "Sync paused after an error."
