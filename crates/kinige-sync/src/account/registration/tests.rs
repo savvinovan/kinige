@@ -104,18 +104,40 @@ async fn a_canceled_save_never_sends_and_a_lost_reply_retries_the_same_request_a
     );
 
     let proof = tempfile::tempdir().unwrap();
-    let path = proof.path().join("synthetic-recovery-kit.txt");
+    let invalid = proof.path().join("missing").join("synthetic.pdf");
+    assert!(matches!(
+        accounts
+            .save_registration_words(move |phrase| {
+                crate::save_recovery_pdf(&invalid, &SecretBytes::new(phrase.as_bytes().to_vec()))?;
+                Ok(true)
+            })
+            .await,
+        Err(AccountError::RecoverySave)
+    ));
+    assert!(matches!(
+        accounts.submit_registration().await,
+        Err(AccountError::SaveRequired)
+    ));
+
+    let path = proof.path().join("synthetic-recovery-kit.pdf");
     let to_save = path.clone();
     assert!(
         accounts
             .save_registration_words(move |phrase| {
-                std::fs::write(to_save, phrase).map_err(|_| AccountError::Worker)?;
+                crate::save_recovery_pdf(&to_save, &SecretBytes::new(phrase.as_bytes().to_vec()))?;
                 Ok(true)
             })
             .await
             .unwrap()
     );
-    assert!(std::fs::read(&path).unwrap() == words.as_slice());
+    let pdf = std::fs::read_to_string(&path).unwrap();
+    for (index, word) in std::str::from_utf8(words.as_slice())
+        .unwrap()
+        .split_ascii_whitespace()
+        .enumerate()
+    {
+        assert!(pdf.contains(&format!("({}. {word}) Tj", index + 1)));
+    }
 
     let replies = tokio::spawn(async move {
         let (mut first, _) = listener.accept().await.unwrap();

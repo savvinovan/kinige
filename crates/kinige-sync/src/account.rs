@@ -1,7 +1,9 @@
 //! Account credentials (ADR-0001 §§8.2–8.8). Persistence uses the desktop's secret vault; SQLite never receives these bytes.
 
+mod recovery_pdf;
 mod registration;
 mod saved;
+pub use recovery_pdf::save_recovery_pdf;
 
 use crate::http::{ACCOUNT_CAP, HttpError, SyncHttp, Token};
 use base64::Engine;
@@ -49,6 +51,7 @@ pub enum AccountError {
     Pending,
     NoPending,
     SaveRequired,
+    RecoverySave,
     WrongAccount,
     WrongEndpoint,
 }
@@ -64,6 +67,7 @@ impl fmt::Display for AccountError {
             Self::Pending => f.write_str("a credential operation is already prepared"),
             Self::NoPending => f.write_str("no prepared credential operation"),
             Self::SaveRequired => f.write_str("save the recovery words to continue"),
+            Self::RecoverySave => f.write_str("could not save the recovery PDF"),
             Self::WrongAccount => f.write_str("the journal already uses another account"),
             Self::WrongEndpoint => f.write_str("credentials belong to another sync server"),
         }
