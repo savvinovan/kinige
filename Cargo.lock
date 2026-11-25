@@ -2690,6 +2690,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinige-sync"
+version = "0.9.3"
+dependencies = [
+ "base64 0.22.1",
+ "kinige-crypto",
+ "kinige-domain",
+ "kinige-store",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "libappindicator"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
