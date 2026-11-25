@@ -32,6 +32,20 @@ fn blobs_made_by_libsodium_js_open_and_ours_have_the_same_lengths() {
             theirs.len(),
             "size {size}"
         );
+        let length = size as u64;
+        let mut streamed = Vec::new();
+        blob::open_blob_to(theirs.as_slice(), &mut streamed, length, &key).expect("stream open");
+        assert_eq!(streamed, file);
+        streamed.clear();
+        blob::seal_blob_from(file.as_slice(), &mut streamed, length, &key).expect("stream seal");
+        assert_eq!(
+            blob::open_blob(&streamed, &key).expect("open streamed"),
+            file
+        );
+        assert_eq!(
+            blob::blob_ciphertext_size(length).expect("length"),
+            theirs.len() as u64
+        );
     }
     assert!(blob_bytes(CHUNK - 1).len() < blob_bytes(CHUNK).len());
 }
@@ -56,6 +70,9 @@ fn a_damaged_vector_blob_is_refused_everywhere_it_can_be_damaged() {
         blob::open_blob(&longer, &key).is_err(),
         "one byte after TAG_FINAL"
     );
+    for bytes in [&blob[..first_frame], &blob[..blob.len() - 1], &longer] {
+        assert!(blob::open_blob_to(bytes, std::io::sink(), CHUNK as u64, &key).is_err());
+    }
     for position in [
         0,
         23,
@@ -68,7 +85,25 @@ fn a_damaged_vector_blob_is_refused_everywhere_it_can_be_damaged() {
         let mut changed = blob.clone();
         changed[position] ^= 0x80;
         assert!(blob::open_blob(&changed, &key).is_err(), "byte {position}");
+        assert!(
+            blob::open_blob_to(changed.as_slice(), std::io::sink(), CHUNK as u64, &key).is_err(),
+            "stream byte {position}"
+        );
     }
+}
+
+#[test]
+fn a_valid_blob_with_a_different_plaintext_length_is_refused() {
+    let key = BlobKey::from_bytes([1; 32]);
+    let file = b"file";
+    let sealed = blob::seal_blob(file, &key).unwrap();
+    let mut staged = Vec::new();
+    for size in [3, 5, u64::MAX] {
+        assert!(blob::open_blob_to(sealed.as_slice(), &mut staged, size, &key).is_err());
+        assert!(staged.is_empty());
+    }
+    assert!(blob::seal_blob_from(&file[..], std::io::sink(), 3, &key).is_err());
+    assert!(blob::seal_blob_from(&file[..], std::io::sink(), 5, &key).is_err());
 }
 
 fn blob_bytes(size: usize) -> Vec<u8> {

@@ -33,6 +33,8 @@ pub enum CryptoError {
     Words(WordsError),
     /// A damaged attachment blob (§A.2).
     Blob(BlobError),
+    /// An attachment stream read or write failed. Only the error kind is retained.
+    BlobIo(std::io::ErrorKind),
     /// The caller's own input is outside the limits (a payload above 1 MiB, a wrong length): a bug of the caller, not of the wire.
     Input(&'static str),
     /// The binding failed where it cannot for valid input (out of memory in Argon2id, for one).
@@ -67,6 +69,8 @@ pub enum BlobError {
     TrailingBytes,
     /// A chunk did not authenticate.
     Chunk,
+    /// The stream length differs from the attachment metadata.
+    Length,
 }
 
 impl CryptoError {
@@ -86,6 +90,7 @@ impl CryptoError {
             CryptoError::Profile(_) => "profile",
             CryptoError::Words(_) => "words",
             CryptoError::Blob(_) => "blob",
+            CryptoError::BlobIo(_) => "blob_io",
             CryptoError::Input(_) => "input",
             CryptoError::Sodium => "sodium",
         }
