@@ -1,5 +1,7 @@
 //! Durable outgoing operations (ADR-0001 §6.1). The writer seals once, in the transaction that changed the record.
 
+mod ack;
+
 use crate::error::{read_err, write_err};
 use crate::hlc_state::get_state;
 #[cfg(feature = "test-hooks")]
@@ -9,7 +11,9 @@ use kinige_crypto::envelope;
 use kinige_crypto::header::{GroupStamp, Header, Kind};
 use kinige_crypto::{AccountId, CryptoError, Dek, Operation, seal_operation};
 use kinige_domain::sync::Versioned;
-use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::Transaction;
+#[cfg(feature = "test-hooks")]
+use rusqlite::TransactionBehavior;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
@@ -32,7 +36,7 @@ impl SyncKeys {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Entity {
     Chat,
     Message,
@@ -138,7 +142,17 @@ pub(crate) fn enqueue_upsert(
         );
         groups.insert(name.to_string(), group.raw.clone());
     }
-    let operation = Operation { header, groups };
+    insert_operation(tx, keys, entity, Operation { header, groups }, at)
+}
+
+pub(crate) fn insert_operation(
+    tx: &Transaction<'_>,
+    keys: &SyncKeys,
+    entity: Entity,
+    operation: Operation,
+    at: i64,
+) -> Result<(), StoreError> {
+    let id = &operation.header.id;
     let envelope = match seal_operation(&keys.account, &keys.dek, &operation) {
         Ok(envelope) => envelope,
         Err(CryptoError::PayloadTooLarge) if matches!(entity, Entity::Revision) => {
@@ -155,9 +169,13 @@ pub(crate) fn enqueue_upsert(
             ));
         }
     };
+    let kind = match operation.header.kind {
+        Kind::Upsert => "upsert",
+        Kind::Purged => "purged",
+    };
     tx.execute(
-        "INSERT INTO change_outbox (op_id, entity, entity_id, envelope, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        (&operation.header.op, entity.table(), id, envelope, at),
+        "INSERT INTO change_outbox (op_id, entity, entity_id, envelope, created_at, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        (&operation.header.op, entity.table(), id, envelope, at, kind),
     )
     .map_err(write_err)?;
     #[cfg(feature = "test-hooks")]
@@ -252,59 +270,6 @@ impl Store {
             .map_err(read_err)?
             .collect::<Result<_, _>>()
             .map_err(read_err)
-        })
-    }
-
-    /// Records an `ok` or `duplicate` result. A late ack from an earlier server generation is ignored.
-    pub fn record_sync_ack(
-        &self,
-        generation: u64,
-        op_id: &str,
-        seq: i64,
-    ) -> Result<(), StoreError> {
-        let op_id = op_id.to_string();
-        self.write(move |conn| {
-            let tx = conn
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(write_err)?;
-            if get_state(&tx, "generation").map_err(write_err)?.as_deref()
-                != Some(&generation.to_string())
-            {
-                return Ok(());
-            }
-            let pending: Option<(String, String, Option<i64>)> = tx
-                .query_row(
-                    "SELECT entity, entity_id, acked_seq FROM change_outbox WHERE op_id = ?1",
-                    [&op_id],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-                )
-                .optional()
-                .map_err(write_err)?;
-            let Some((entity, id, previous)) = pending else {
-                return Ok(());
-            };
-            if seq <= 0 || previous.is_some_and(|previous| previous != seq) {
-                return Err(StoreError::Write(
-                    "invalid sync acknowledgement sequence".into(),
-                ));
-            }
-            let entity = Entity::parse(&entity)
-                .ok_or_else(|| StoreError::Write("invalid sync outbox entity".into()))?;
-            tx.execute(
-                "UPDATE change_outbox SET acked_seq = ?1 WHERE op_id = ?2",
-                (seq, op_id),
-            )
-            .map_err(write_err)?;
-            tx.execute(
-                &format!(
-                    "UPDATE {} SET server_known = 1 WHERE id = ?1",
-                    entity.table()
-                ),
-                [id],
-            )
-            .map_err(write_err)?;
-            discard_covered(&tx, cursor(&tx)?)?;
-            tx.commit().map_err(write_err)
         })
     }
 }

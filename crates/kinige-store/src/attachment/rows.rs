@@ -239,16 +239,16 @@ pub(crate) fn delete_for_purge(
     message_id: &str,
     now_ms: i64,
 ) -> Result<Vec<PurgedFile>, StoreError> {
-    let found: Vec<(String, String, Option<String>)> = {
+    let found: Vec<(String, String, Option<String>, String)> = {
         let mut statement = tx
             .prepare_cached(
-                "SELECT a.id, a.hlc_json, l.file_name FROM attachment a \
+                "SELECT a.id, a.hlc_json, l.file_name, a.remote_blob_id FROM attachment a \
                  LEFT JOIN attachment_local l ON l.attachment_id = a.id WHERE a.message_id = ?1",
             )
             .map_err(write_err)?;
         let rows = statement
             .query_map([message_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
             })
             .map_err(write_err)?;
         rows.collect::<Result<_, _>>().map_err(write_err)?
@@ -257,16 +257,16 @@ pub(crate) fn delete_for_purge(
     // otherwise a newer device could still restore the row, so the whole entry stays as it is (`ReadOnly`, nothing written).
     if found
         .iter()
-        .any(|(_, hlc_json, _)| !deleted_group_supported(hlc_json))
+        .any(|(_, hlc_json, _, _)| !deleted_group_supported(hlc_json))
     {
         return Err(StoreError::ReadOnly);
     }
     let mut files = Vec::with_capacity(found.len());
-    for (id, hlc_json, file_name) in found {
+    for (id, hlc_json, file_name, blob) in found {
         tx.execute(
-            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
-             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL)",
-            (&id, purged_of_best_effort(&hlc_json)?, now_ms, message_id),
+            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, remote_blob_id) \
+             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL, ?5)",
+            (&id, purged_of_best_effort(&hlc_json)?, now_ms, message_id, blob),
         )
         .map_err(write_err)?;
         tx.execute(

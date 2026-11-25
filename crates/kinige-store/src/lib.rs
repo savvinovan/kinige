@@ -47,6 +47,7 @@ mod settings_leftovers;
 mod stickers;
 mod sync_binding;
 mod sync_outbox;
+mod sync_purge;
 mod sync_receive;
 mod tags;
 #[cfg(feature = "test-hooks")]

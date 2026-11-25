@@ -60,18 +60,6 @@ fn purge(
     now_ms: i64,
 ) -> Result<Vec<PurgedFile>, StoreError> {
     let message_snapshot = purged_of_best_effort(&target.hlc_json)?;
-    // The day is marked so that the Markdown copy removes the entry's attachment files from the day folder.
-    let place: Option<(String, String)> = tx
-        .query_row(
-            "SELECT chat_id, journal_date FROM message WHERE id = ?1",
-            [&target.id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(write_err)?;
-    if let Some((chat_id, journal_date)) = place {
-        mark_dirty(tx, &chat_id, &journal_date).map_err(write_err)?;
-    }
     let files = delete_for_purge(tx, &target.id, now_ms)?;
     tx.execute(
         "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
@@ -111,21 +99,39 @@ fn purge(
         [&target.id],
     )
     .map_err(write_err)?;
+    erase_message(tx, &target.id)?;
+    Ok(files)
+}
+
+/// Removes a message and its local indexes. The caller handles the child records and attachment files.
+pub(crate) fn erase_message(tx: &Connection, id: &str) -> Result<(), StoreError> {
+    let place: Option<(String, String)> = tx
+        .query_row(
+            "SELECT chat_id, journal_date FROM message WHERE id = ?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(write_err)?;
+    if let Some((chat_id, journal_date)) = place {
+        mark_dirty(tx, &chat_id, &journal_date).map_err(write_err)?;
+    }
+    tx.execute("DELETE FROM message_tag WHERE message_id = ?1", [id])
+        .map_err(write_err)?;
+    crate::ext::remove(tx, id).map_err(write_err)?;
+    // The derived rows of the entry's reactions go with it: the group is part of the record, reactions are not records of their own.
+    crate::reactions::remove_rows(tx, id).map_err(write_err)?;
+    // The entry's traces in the agent access log go with it; the access row itself stays (ADR-0009).
+    crate::agent_log::delete_log_messages(tx, id).map_err(write_err)?;
     tx.execute(
-        "DELETE FROM message_tag WHERE message_id = ?1",
-        [&target.id],
+        "DELETE FROM sync_purge_request WHERE entity = 'message' AND entity_id = ?1",
+        [id],
     )
     .map_err(write_err)?;
-    crate::ext::remove(tx, &target.id).map_err(write_err)?;
-    // The derived rows of the entry's reactions go with it: the group is part of the record, reactions are not records of their own.
-    crate::reactions::remove_rows(tx, &target.id).map_err(write_err)?;
-    // The entry's traces in the agent access log go with it; the access row itself stays (ADR-0009).
-    crate::agent_log::delete_log_messages(tx, &target.id).map_err(write_err)?;
-    tx.execute("DELETE FROM message WHERE id = ?1", [&target.id])
+    tx.execute("DELETE FROM message WHERE id = ?1", [id])
         .map_err(write_err)?;
     // After the `message` row is deleted: a damaged index is rebuilt from the remaining entries, and the deleted one will not return to it.
-    crate::search::remove(tx, &target.id).map_err(write_err)?;
-    Ok(files)
+    crate::search::remove(tx, id).map_err(write_err)
 }
 
 impl Store {
@@ -180,9 +186,10 @@ impl Store {
                 return Err(StoreError::ReadOnly);
             }
             if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
-                return Err(StoreError::Write(
-                    "a bound journal must confirm a purge through sync".into(),
-                ));
+                purged_of_best_effort(&target.hlc_json)?;
+                crate::sync_purge::request(&tx, &id)?;
+                tx.commit().map_err(write_err)?;
+                return Ok(Vec::new());
             }
             let files = purge(&tx, &target, now_ms)?;
             tx.commit().map_err(write_err)?;

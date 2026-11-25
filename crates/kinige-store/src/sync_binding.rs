@@ -114,7 +114,7 @@ impl Store {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
-            keys_for_account(&tx, keys)?;
+            let seal_keys = keys_for_account(&tx, keys)?;
             let phase = stage(&tx)?;
             if phase != BindingStage::Queueing {
                 return Ok(phase);
@@ -142,6 +142,11 @@ impl Store {
             if current + 1 < ORDER.len() {
                 set_state(&tx, ENTITY, &(current + 1).to_string()).map_err(write_err)?;
                 set_state(&tx, AFTER, "").map_err(write_err)?;
+                tx.commit().map_err(write_err)?;
+                return Ok(BindingStage::Queueing);
+            }
+            if crate::sync_purge::queue_tombstones(&tx, seal_keys, limit, at)? == usize::from(limit)
+            {
                 tx.commit().map_err(write_err)?;
                 return Ok(BindingStage::Queueing);
             }
@@ -312,14 +317,6 @@ fn must_publish(tx: &Transaction<'_>, entity: Entity, row: &LocalRow) -> Result<
 }
 
 fn complete(tx: &Transaction<'_>) -> Result<(), StoreError> {
-    let has_purge: bool = tx
-        .query_row("SELECT EXISTS(SELECT 1 FROM tombstone)", [], |r| r.get(0))
-        .map_err(write_err)?;
-    if has_purge {
-        return Err(invalid(
-            "local tombstones must be resolved before publishing the journal",
-        ));
-    }
     tx.execute("DELETE FROM sync_remote_seen", [])
         .map_err(write_err)?;
     tx.execute(

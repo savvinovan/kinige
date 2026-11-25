@@ -91,7 +91,7 @@ impl MaintenanceShared {
         self.panic_next.store(true, Ordering::SeqCst);
     }
 
-    /// Wake the thread now (test): the next pass runs without waiting an hour.
+    /// Request a pass without waiting an hour, for example to sweep files after a confirmed purge.
     pub(crate) fn wake_now(&self) {
         *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.signal.notify_all();

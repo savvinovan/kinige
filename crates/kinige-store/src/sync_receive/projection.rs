@@ -2,6 +2,8 @@
 
 mod media;
 
+pub(super) use media::refresh_parent;
+
 use crate::StoreError;
 use crate::error::write_err;
 use crate::send::{mark_dirty, write_chat, write_message};

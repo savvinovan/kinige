@@ -166,6 +166,9 @@ impl Store {
             let rewritten =
                 message_ops::set_deleted(&loaded.groups(), deleted.then_some(now.ms), &hlc)?;
             apply(&tx, keys, &id, &rewritten, now.ms)?;
+            if !deleted {
+                crate::sync_purge::cancel_request(&tx, &id)?;
+            }
             mark_dirty(&tx, &loaded.columns.chat_id, &loaded.columns.journal_date)
                 .map_err(write_err)?;
             tx.commit().map_err(write_err)

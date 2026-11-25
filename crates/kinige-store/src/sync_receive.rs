@@ -2,6 +2,7 @@
 
 mod conflicts;
 mod projection;
+mod purge;
 
 use crate::error::write_err;
 use crate::hlc_state::{load_clock, save_clock, set_state};
@@ -43,6 +44,7 @@ pub struct PullPage {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct PullReport {
     pub applied: usize,
+    pub purged: usize,
     pub pending_unknown: usize,
     pub malformed: usize,
     /// How far the greatest authenticated stamp is ahead of the local clock, in milliseconds.
@@ -96,6 +98,9 @@ impl Store {
         })?;
         if report.applied != 0 {
             self.wake_mirror();
+        }
+        if report.purged != 0 {
+            self.inner.maintenance.wake_now();
         }
         Ok(report)
     }
@@ -182,21 +187,39 @@ fn apply_item(
     let Some(entity) = Entity::parse(&header.entity) else {
         return defer(tx, generation, item, report);
     };
+    // An invalid record may have touched its cascade before projection detected the problem.
+    tx.execute_batch("SAVEPOINT sync_item").map_err(write_err)?;
+    let purged = header.kind == Kind::Purged;
     let result = match header.kind {
         Kind::Upsert => apply_upsert(tx, keys, entity, Operation { header, groups }, now_ms),
-        Kind::Purged => {
-            return Err(StoreError::Write(
-                "received a purge that this client cannot apply yet".into(),
-            ));
-        }
+        Kind::Purged => header
+            .purged_of
+            .as_ref()
+            .ok_or(ProjectionError::Invalid)
+            .and_then(|snapshot| {
+                purge::apply(
+                    tx,
+                    entity,
+                    &header.id,
+                    snapshot,
+                    header.blob.as_deref(),
+                    now_ms,
+                )
+            }),
     };
     match result {
         Ok(()) => {
+            tx.execute_batch("RELEASE sync_item").map_err(write_err)?;
             acknowledge_echo(tx, item)?;
             report.applied += 1;
+            report.purged += usize::from(purged);
             Ok(())
         }
-        Err(ProjectionError::Invalid) => quarantine_malformed(tx, item, now_ms, report),
+        Err(ProjectionError::Invalid) => {
+            tx.execute_batch("ROLLBACK TO sync_item; RELEASE sync_item")
+                .map_err(write_err)?;
+            quarantine_malformed(tx, item, now_ms, report)
+        }
         Err(ProjectionError::Store(error)) => Err(error),
     }
 }
@@ -274,17 +297,8 @@ fn apply_upsert(
         );
     }
     let id = &operation.header.id;
-    let held: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM tombstone WHERE entity = ?1 AND id = ?2) OR \
-                EXISTS(SELECT 1 FROM quarantine WHERE entity = ?1 AND entity_id = ?2 AND reason != 'malformed')",
-        (entity.table(), id),
-        |row| row.get(0),
-    ).map_err(write_err)?;
-    if held {
-        return Err(StoreError::Write(
-            "the pull requires tombstone or quarantine resolution".into(),
-        )
-        .into());
+    if purge::on_upsert(tx, entity, id, &incoming, now_ms)? {
+        return Ok(());
     }
     let local = projection::load_record(tx, entity, id)?;
     let (record, changed, contests) = if let Some(local) = local {
@@ -324,6 +338,22 @@ fn apply_upsert(
     }
     sync_binding::observe(tx, entity, id, &incoming)?;
     Ok(())
+}
+
+/// A successful push can confirm the exact local purge envelope before a later pull echoes it.
+pub(crate) fn apply_purge_ack(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    header: &Header,
+    at: i64,
+) -> Result<(), StoreError> {
+    let snapshot = header.purged_of.as_ref().ok_or_else(integrity_error)?;
+    purge::apply(tx, entity, &header.id, snapshot, header.blob.as_deref(), at).map_err(|error| {
+        match error {
+            ProjectionError::Store(error) => error,
+            ProjectionError::Invalid => integrity_error(),
+        }
+    })
 }
 
 fn defer(

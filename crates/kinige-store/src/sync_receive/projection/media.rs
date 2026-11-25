@@ -93,7 +93,7 @@ pub(super) fn attachment(
     if let Some((old_parent, old_hash)) = previous {
         if old_hash != sha256 {
             tx.execute(
-                "UPDATE attachment_local SET state = 'missing' WHERE attachment_id = ?1",
+                "DELETE FROM attachment_local WHERE attachment_id = ?1",
                 [id],
             )
             .map_err(write_err)?;
@@ -105,7 +105,10 @@ pub(super) fn attachment(
     refresh_parent(tx, &parent)
 }
 
-fn refresh_parent(tx: &Transaction<'_>, parent: &str) -> Result<(), ProjectionError> {
+pub(in crate::sync_receive) fn refresh_parent(
+    tx: &Transaction<'_>,
+    parent: &str,
+) -> Result<(), ProjectionError> {
     let row: Option<(String, String, String)> = tx
         .prepare_cached("SELECT chat_id, journal_date, body_md FROM message WHERE id = ?1")
         .map_err(write_err)?
