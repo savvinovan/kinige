@@ -9,6 +9,7 @@ use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
 use crate::send::mark_dirty;
 use crate::stickers::is_sticker_entry;
+use crate::sync_outbox::{Entity, enqueue_upsert};
 use crate::view::load_view;
 use crate::{Now, Store, StoreError};
 use kinige_domain::add_group::rewrite_or_add_field;
@@ -76,7 +77,7 @@ impl Store {
         }
         let (id, changes, now) = (attachment_id.to_string(), changes.clone(), now.clone());
         let faults = Arc::clone(&self.inner.faults);
-        let (view, listed) = self.write(move |conn| {
+        let (view, listed) = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -117,6 +118,7 @@ impl Store {
                 ],
             )
             .map_err(write_err)?;
+            enqueue_upsert(&tx, keys, Entity::Attachment, &id, now.ms)?;
             if listed {
                 // The index and the copy depend on the name and the description only; hiding or showing a photo changes neither.
                 crate::search::reindex(&tx, &target.message_id, &target.body_md).map_err(write_err)?;

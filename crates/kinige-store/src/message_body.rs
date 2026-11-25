@@ -5,6 +5,7 @@ use crate::error::write_err;
 use crate::hlc_state::next_hlc;
 use crate::messages::{Loaded, apply};
 use crate::send::mark_dirty;
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use crate::{Now, StoreError};
 use kinige_domain::append::{CurrentBody, rewrite_body};
 use kinige_domain::history::edit_revision;
@@ -16,11 +17,12 @@ use uuid::Uuid;
 /// The same text -- nothing is written.
 pub(crate) fn edit_body(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     loaded: &Loaded,
     body_md: &str,
     now: &Now,
 ) -> Result<(), StoreError> {
-    replace_body(tx, loaded, body_md, now, true)
+    replace_body(tx, keys, loaded, body_md, now, true)
 }
 
 /// Removes the Telegram placeholder from an entry that has just got its file (slice 7, ADR-0014): the usual rewrite of `body` (new
@@ -28,15 +30,17 @@ pub(crate) fn edit_body(
 /// plus one known line. The caller has checked that the entry is unedited since import.
 pub(crate) fn replace_body_without_revision(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     loaded: &Loaded,
     body_md: &str,
     now: &Now,
 ) -> Result<(), StoreError> {
-    replace_body(tx, loaded, body_md, now, false)
+    replace_body(tx, keys, loaded, body_md, now, false)
 }
 
 fn replace_body(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     loaded: &Loaded,
     body_md: &str,
     now: &Now,
@@ -62,8 +66,7 @@ fn replace_body(
         &CurrentBody {
             groups_raw: &loaded.groups_raw,
             hlc_json: &loaded.hlc_json,
-            // The outbox appears in slice 11: then "confirmed" is both a column and an outbox row (ADR-0001 §3.4).
-            body_confirmed: loaded.server_known,
+            body_confirmed: loaded.group_confirmed(tx, "body")?,
         },
         body_md,
         now.ms,
@@ -74,7 +77,7 @@ fn replace_body(
         hlc_json: rewritten.hlc_json,
         schema_version: rewritten.schema_version,
     };
-    apply(tx, &loaded.id, &groups)?;
+    apply(tx, keys, &loaded.id, &groups, now.ms)?;
     if let Some(revision) = revision {
         tx.execute(
             "INSERT INTO message_revision (id, message_id, snapshot_json, saved_at, reason, hlc_json, server_known, \
@@ -91,6 +94,7 @@ fn replace_body(
             ],
         )
         .map_err(write_err)?;
+        enqueue_upsert(tx, keys, Entity::Revision, &revision.id, now.ms)?;
     }
     crate::tags::replace_tags(tx, &loaded.id, body_md).map_err(write_err)?;
     crate::search::reindex(tx, &loaded.id, body_md).map_err(write_err)?;

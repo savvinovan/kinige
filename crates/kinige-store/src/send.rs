@@ -3,7 +3,7 @@
 use crate::attachment::promote_draft;
 use crate::error::write_err;
 use crate::hlc_state::{get_state, load_clock, next_hlc, save_clock, set_state};
-use crate::sync_outbox::{Entity, enqueue_upsert};
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use crate::view::load_reply_to;
 use crate::{Now, Store, StoreError};
 use kinige_domain::MessageView;
@@ -123,11 +123,12 @@ pub(crate) fn mark_dirty(
 /// commits the transaction; sending from the main window and from the capture window takes the same path.
 pub(crate) fn insert_new_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
-    insert_built_message(tx, chat_id, body, now, groups::new_message)
+    insert_built_message(tx, keys, chat_id, body, now, groups::new_message)
 }
 
 /// A reply to an entry (slice 5): the same path, `core.reply_to_id` = the id of the target entry. The target is checked
@@ -135,13 +136,14 @@ pub(crate) fn insert_new_message(
 /// `ReplyTargetNotFound`, nothing is written.
 pub(crate) fn insert_reply_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     reply_to_id: &str,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
     check_reply_target(tx, chat_id, reply_to_id)?;
-    insert_built_message(tx, chat_id, body, now, |input, hlc| {
+    insert_built_message(tx, keys, chat_id, body, now, |input, hlc| {
         groups::new_reply_message(input, reply_to_id, hlc)
     })
 }
@@ -173,18 +175,20 @@ fn check_reply_target(
 /// The chat was already checked by the caller (the set visible to the agent), here only its existence.
 pub(crate) fn insert_agent_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     task: bool,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
-    insert_built_message(tx, chat_id, body, now, |input, hlc| {
+    insert_built_message(tx, keys, chat_id, body, now, |input, hlc| {
         groups::new_agent_message(input, task, hlc)
     })
 }
 
 fn insert_built_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     now: &Now,
@@ -216,6 +220,7 @@ fn insert_built_message(
     )
     .map_err(|e| StoreError::Internal(e.to_string()))?;
     insert_message(tx, &row).map_err(write_err)?;
+    enqueue_upsert(tx, keys, Entity::Message, &row.id, now.ms)?;
     crate::tags::replace_tags(tx, &row.id, &row.body_md).map_err(write_err)?;
     crate::search::reindex(tx, &row.id, &row.body_md).map_err(write_err)?;
     mark_dirty(tx, chat_id, &date).map_err(write_err)?;
@@ -297,12 +302,11 @@ impl Store {
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
             let mut view = match &reply_to_id {
-                Some(target) => insert_reply_message(&tx, &chat_id, &body, target, &now)?,
-                None => insert_new_message(&tx, &chat_id, &body, &now)?,
+                Some(target) => insert_reply_message(&tx, keys, &chat_id, &body, target, &now)?,
+                None => insert_new_message(&tx, keys, &chat_id, &body, &now)?,
             };
-            enqueue_upsert(&tx, keys, Entity::Message, &view.id, now.ms)?;
             if !ids.is_empty() {
-                view.attachments = promote_draft(&tx, &dirs, &key, &ids, &view.id, now.ms)?;
+                view.attachments = promote_draft(&tx, keys, &dirs, &key, &ids, &view.id, now.ms)?;
                 // The file names are part of the entry's search text: index again, now that the rows exist.
                 crate::search::reindex(&tx, &view.id, &view.body_md).map_err(write_err)?;
             }

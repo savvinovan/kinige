@@ -8,6 +8,7 @@ use crate::hlc_state::next_hlc;
 use crate::message_body::edit_body;
 use crate::send::mark_dirty;
 use crate::stickers::is_sticker_entry;
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert, message_group_confirmed};
 use crate::view::load_view;
 use crate::{Now, Store, StoreError};
 use kinige_domain::groups::normalize_body_or_empty;
@@ -63,14 +64,24 @@ impl Loaded {
         }
         Ok(())
     }
+
+    pub(crate) fn group_confirmed(
+        &self,
+        tx: &Transaction<'_>,
+        group: &str,
+    ) -> Result<bool, StoreError> {
+        message_group_confirmed(tx, &self.id, &self.hlc_json, group, self.server_known)
+    }
 }
 
 /// Writes the new group bytes and all the columns built from them. Immutable columns (`created_*`, `origin`,
 /// `ext_json`, `reply_to_id`) are not touched: their `core` group is not rewritten.
 pub(crate) fn apply(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     id: &str,
     rewritten: &Rewritten,
+    now_ms: i64,
 ) -> Result<MessageColumns, StoreError> {
     let columns = message_columns(&rewritten.groups_raw)?;
     let changed = tx
@@ -105,6 +116,7 @@ pub(crate) fn apply(
             "the entry to change disappeared".into(),
         ));
     }
+    enqueue_upsert(tx, keys, Entity::Message, id, now_ms)?;
     Ok(columns)
 }
 
@@ -143,7 +155,7 @@ impl Store {
 
     fn set_deleted(&self, id: &str, now: &Now, deleted: bool) -> Result<(), StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             if loaded.columns.deleted_at.is_some() == deleted {
@@ -153,7 +165,7 @@ impl Store {
             let hlc = next_hlc(&tx, now.ms)?;
             let rewritten =
                 message_ops::set_deleted(&loaded.groups(), deleted.then_some(now.ms), &hlc)?;
-            apply(&tx, &id, &rewritten)?;
+            apply(&tx, keys, &id, &rewritten, now.ms)?;
             mark_dirty(&tx, &loaded.columns.chat_id, &loaded.columns.journal_date)
                 .map_err(write_err)?;
             tx.commit().map_err(write_err)
@@ -168,7 +180,7 @@ impl Store {
         // Empty text is valid exactly when the entry has a live attachment (appendix §C.6); checked below, in the transaction.
         let body = normalize_body_or_empty(body)?;
         let (id, now) = (id.to_string(), now.clone());
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -179,7 +191,7 @@ impl Store {
             if body.is_empty() && live_count(&tx, &id)? == 0 {
                 return Err(StoreError::Empty);
             }
-            edit_body(&tx, &loaded, &body, &now)?;
+            edit_body(&tx, keys, &loaded, &body, &now)?;
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
@@ -198,7 +210,7 @@ impl Store {
         now: &Now,
     ) -> Result<MessageView, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -210,7 +222,7 @@ impl Store {
                         }
                     },
                 )?;
-            edit_body(&tx, &loaded, &body, &now)?;
+            edit_body(&tx, keys, &loaded, &body, &now)?;
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
@@ -229,7 +241,7 @@ impl Store {
         now: &Now,
     ) -> Result<MessageView, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -249,7 +261,7 @@ impl Store {
                 };
                 let hlc = next_hlc(&tx, now.ms)?;
                 let rewritten = message_ops::change_flag(&loaded.groups(), change, now.ms, &hlc)?;
-                apply(&tx, &id, &rewritten)?;
+                apply(&tx, keys, &id, &rewritten, now.ms)?;
             }
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
@@ -270,7 +282,7 @@ impl Store {
             return Err(StoreError::InvalidDate);
         }
         let (id, journal_date, now) = (id.to_string(), journal_date.to_string(), now.clone());
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -279,11 +291,10 @@ impl Store {
                 let rewritten = message_ops::set_journal_date(
                     &loaded.groups(),
                     &journal_date,
-                    // The outbox appears in slice 11: then "confirmed" is both a column and an outbox row (ADR-0001 §3.4).
-                    loaded.server_known,
+                    loaded.group_confirmed(&tx, "placement")?,
                     &hlc,
                 )?;
-                apply(&tx, &id, &rewritten)?;
+                apply(&tx, keys, &id, &rewritten, now.ms)?;
                 for day in [&loaded.columns.journal_date, &journal_date] {
                     mark_dirty(&tx, &loaded.columns.chat_id, day).map_err(write_err)?;
                 }
@@ -308,7 +319,7 @@ impl Store {
         now: &Now,
     ) -> Result<MessageView, StoreError> {
         let (id, chat_id, now) = (id.to_string(), chat_id.to_string(), now.clone());
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -330,11 +341,10 @@ impl Store {
                 let rewritten = message_ops::move_to_chat(
                     &loaded.groups(),
                     &chat_id,
-                    // The outbox appears in slice 11: then "confirmed" is both a column and an outbox row (ADR-0001 §3.4).
-                    loaded.server_known,
+                    loaded.group_confirmed(&tx, "placement")?,
                     &hlc,
                 )?;
-                apply(&tx, &id, &rewritten)?;
+                apply(&tx, keys, &id, &rewritten, now.ms)?;
                 let day = &loaded.columns.journal_date;
                 mark_dirty(&tx, &loaded.columns.chat_id, day).map_err(write_err)?;
                 mark_dirty(&tx, &chat_id, day).map_err(write_err)?;

@@ -4,6 +4,7 @@
 use crate::StoreError;
 use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use kinige_domain::attachment::sticker::clean_emoji;
 use kinige_domain::attachment::{
     AttachmentKind, AttachmentRow, AttachmentState, AttachmentSummary, AttachmentView,
@@ -116,22 +117,25 @@ pub(crate) struct StickerNote {
 /// v7) and `blob_key` (32 bytes from the OS CSPRNG), both made here, in the transaction of the send or the import (ADR-0001 §7).
 pub(crate) fn insert_attachment(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     message_id: &str,
     sort_index: u32,
     file: &NewFile,
     now_ms: i64,
 ) -> Result<AttachmentView, StoreError> {
     let hlc = next_hlc(tx, now_ms)?;
-    insert_attachment_at(tx, &hlc, message_id, sort_index, file)
+    insert_attachment_at(tx, keys, &hlc, message_id, sort_index, file, now_ms)
 }
 
 /// The same under an HLC the caller made: a bulk import keeps its clock in memory and saves it once.
 pub(crate) fn insert_attachment_at(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     hlc: &str,
     message_id: &str,
     sort_index: u32,
     file: &NewFile,
+    now_ms: i64,
 ) -> Result<AttachmentView, StoreError> {
     let mut key = [0u8; 32];
     getrandom::fill(&mut key)
@@ -167,6 +171,7 @@ pub(crate) fn insert_attachment_at(
         (&file.id, &file.file_name),
     )
     .map_err(write_err)?;
+    enqueue_upsert(tx, keys, Entity::Attachment, &row.id, now_ms)?;
     Ok(AttachmentView {
         id: row.id,
         kind: row.kind,

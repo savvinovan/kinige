@@ -5,10 +5,12 @@ use crate::hlc_state::get_state;
 #[cfg(feature = "test-hooks")]
 use crate::hlc_state::set_state;
 use crate::{Store, StoreError};
+use kinige_crypto::envelope;
 use kinige_crypto::header::{GroupStamp, Header, Kind};
 use kinige_crypto::{AccountId, Dek, Operation, seal_operation};
 use kinige_domain::sync::Versioned;
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 /// The writer owns the unwrapped DEK in memory. SQLite only stores the account id and sealed envelopes.
@@ -108,7 +110,7 @@ pub(crate) fn enqueue_upsert(
         purged_of: None,
         blob: None,
     };
-    let mut groups = std::collections::BTreeMap::new();
+    let mut groups = BTreeMap::new();
     for (name, group) in record.groups() {
         header.groups.insert(
             name.to_string(),
@@ -132,6 +134,59 @@ pub(crate) fn enqueue_upsert(
         after_enqueue();
     }
     Ok(())
+}
+
+/// Whether the current `body` or `placement` came from another device or is no longer pending (ADR-0001 §3.4).
+pub(crate) fn message_group_confirmed(
+    tx: &Transaction<'_>,
+    id: &str,
+    hlc_json: &str,
+    group: &str,
+    server_known: bool,
+) -> Result<bool, StoreError> {
+    let groups: BTreeMap<String, GroupStamp> = serde_json::from_str(hlc_json)
+        .map_err(|_| StoreError::Write("invalid saved sync stamps".into()))?;
+    let stamp = groups
+        .get(group)
+        .ok_or_else(|| StoreError::Write("saved sync group is missing its stamp".into()))?;
+    let (_, author) = kinige_domain::hlc::parse(&stamp.h)
+        .map_err(|_| StoreError::Write("invalid saved sync stamp".into()))?;
+    let device = get_state(tx, "device_id")
+        .map_err(write_err)?
+        .ok_or_else(|| StoreError::Write("the journal has no device id".into()))?;
+    if author != device {
+        return Ok(true);
+    }
+    if !server_known {
+        return Ok(false);
+    }
+
+    // These envelopes were sealed by this writer. The HLCs are visible in their header; no content is decrypted here.
+    let mut statement = tx
+        .prepare_cached(
+            "SELECT envelope FROM change_outbox WHERE entity = 'message' AND entity_id = ?1 \
+         AND acked_seq IS NULL ORDER BY rowid DESC",
+        )
+        .map_err(write_err)?;
+    let mut rows = statement.query([id]).map_err(write_err)?;
+    while let Some(row) = rows.next().map_err(write_err)? {
+        let bytes = row
+            .get_ref(0)
+            .map_err(write_err)?
+            .as_blob()
+            .map_err(|_| StoreError::Write("invalid saved sync envelope".into()))?;
+        let header = envelope::peek(bytes)
+            .and_then(|peeked| Header::parse(peeked.header))
+            .map_err(|_| StoreError::Write("invalid saved sync envelope".into()))?;
+        if header
+            .groups
+            .get(group)
+            .is_some_and(|pending| pending.h == stamp.h)
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn discard_covered(tx: &Transaction<'_>, cursor: i64) -> Result<(), StoreError> {
