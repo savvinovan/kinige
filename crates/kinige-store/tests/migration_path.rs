@@ -148,7 +148,8 @@ fn a_populated_v11_journal_upgrades_only_after_a_readable_backup() {
     let path = db_path(dir.path());
     let old = Connection::open(&path).unwrap();
     old.execute(
-        "UPDATE message SET groups_raw = json_set(groups_raw, '$.future', json('{\"n\":1e+30,\"s\":\"new\"}')), \
+        "UPDATE message SET groups_raw = json_set(json_remove(groups_raw, '$.body.vv', '$.placement.vv'), \
+         '$.future', json('{\"n\":1e+30,\"s\":\"new\"}')), \
          hlc_json = json_set(hlc_json, '$.future', json_extract(hlc_json, '$.core')) WHERE id = ?1",
         [&message_id],
     ).unwrap();

@@ -264,6 +264,39 @@ fn an_envelope_echo_with_the_original_ciphertext_acknowledges_a_lost_push_respon
 }
 
 #[test]
+fn edits_and_date_changes_write_the_received_devices_lineage_into_their_envelopes() {
+    let first_dir = tempfile::tempdir().unwrap();
+    let second_dir = tempfile::tempdir().unwrap();
+    let first = journal(first_dir.path());
+    let second = journal(second_dir.path());
+    let now = moscow(T0);
+    let entry = first.send_message(INBOX_ID, "Initial", &now).unwrap();
+    let bytes = first.sync_outbox(4).unwrap().pop().unwrap().envelope;
+    let initial = open_operation(&bytes, &account(), &key(1)).unwrap();
+    second
+        .apply_sync_page(page(0, 1, vec![reported(1, &initial, bytes)]), &now)
+        .unwrap();
+    second
+        .edit_message(&entry.id, "Changed", &moscow(T0 + MINUTE))
+        .unwrap();
+    second
+        .set_message_date(&entry.id, "2026-10-06", &moscow(T0 + 2 * MINUTE))
+        .unwrap();
+    let final_op = pending(&second).pop().unwrap();
+    assert_eq!(final_op.header.id, entry.id);
+    for name in ["body", "placement"] {
+        let group: serde_json::Value = serde_json::from_str(&final_op.groups[name]).unwrap();
+        assert_eq!(
+            group["vv"],
+            serde_json::json!([
+                initial.header.groups[name].h,
+                final_op.header.groups[name].h
+            ])
+        );
+    }
+}
+
+#[test]
 fn two_independent_text_edits_keep_the_same_conflict_revision_on_both_stores() {
     let first_dir = tempfile::tempdir().unwrap();
     let second_dir = tempfile::tempdir().unwrap();

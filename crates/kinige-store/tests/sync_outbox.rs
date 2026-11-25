@@ -190,7 +190,7 @@ fn a_revision_that_exceeds_the_envelope_limit_stays_local_without_blocking_its_e
     let dir = tempfile::tempdir().unwrap();
     let store = open_without_mirror(dir.path());
     bind(&store);
-    let text = "\"".repeat((kinige_domain::groups::MAX_BODY_GROUP_BYTES - 100) / 2);
+    let text = "\"".repeat((kinige_domain::groups::MAX_BODY_GROUP_BYTES - 150) / 2);
     let entry = store.send_message(INBOX_ID, &text, &moscow(T0)).unwrap();
     store
         .edit_message(&entry.id, "New text", &moscow(T0 + MINUTE))

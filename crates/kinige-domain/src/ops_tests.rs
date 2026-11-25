@@ -191,8 +191,9 @@ fn placement_first_rewrite_covers_both_branches_of_the_chain() {
     assert_eq!(
         group_text(&confirmed.groups_raw, "placement"),
         format!(
-            r#"{{"base":"{}","chat_id":"{INBOX_ID}","journal_date":"2026-10-08","supersedes":[]}}"#,
-            hlc(NOW as u64)
+            r#"{{"base":"{}","chat_id":"{INBOX_ID}","journal_date":"2026-10-08","supersedes":[],"vv":["{}"]}}"#,
+            hlc(NOW as u64),
+            hlc(NOW as u64 + 1000)
         )
     );
     assert_only_changed(
@@ -209,8 +210,9 @@ fn placement_first_rewrite_covers_both_branches_of_the_chain() {
     assert_eq!(
         group_text(&own.groups_raw, "placement"),
         format!(
-            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-08","supersedes":["{}"]}}"#,
-            hlc(NOW as u64)
+            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-08","supersedes":["{}"],"vv":["{}"]}}"#,
+            hlc(NOW as u64),
+            hlc(NOW as u64 + 1000)
         )
     );
     let columns = message_columns(&own.groups_raw).unwrap();

@@ -209,19 +209,19 @@ fn an_entry_can_be_sent_without_text_only_with_an_attachment() {
         .send_entry(INBOX_ID, "", None, std::slice::from_ref(&photo.id), &now())
         .unwrap();
     assert_eq!(sent.body_md, "");
-    let groups: Value = serde_json::from_str(
-        &raw(dir.path())
-            .query_row(
-                "SELECT groups_raw FROM message WHERE id = ?1",
-                [&sent.id],
-                |r| r.get::<_, String>(0),
-            )
-            .unwrap(),
-    )
-    .unwrap();
+    let (groups, stamp): (String, String) = raw(dir.path())
+        .query_row(
+            "SELECT groups_raw, json_extract(hlc_json, '$.body.h') FROM message WHERE id = ?1",
+            [&sent.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let groups: Value = serde_json::from_str(&groups).unwrap();
     assert_eq!(
         groups["body"].to_string(),
-        r#"{"base":null,"body_md":"","edited_at":null,"supersedes":[]}"#
+        format!(
+            r#"{{"base":null,"body_md":"","edited_at":null,"supersedes":[],"vv":["{stamp}"]}}"#
+        )
     );
 
     // Appending from the capture window to this entry (the photo has no text yet): the addition is the whole text, with no blank

@@ -191,6 +191,8 @@ fn inbox_row_carries_all_six_groups_and_constant_core() {
         )
         .unwrap();
     let groups = parse_groups_raw(&groups_raw).unwrap();
+    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
+    let body_stamp = hlcs["body"]["h"].as_str().unwrap();
     assert_eq!(
         groups.keys().map(String::as_str).collect::<Vec<_>>(),
         ["core", "deleted", "meta", "order", "privacy", "state"]
@@ -392,9 +394,10 @@ fn group_bytes_and_hlc_of_a_sent_message_are_complete() {
     );
     assert_eq!(
         groups["body"].get(),
-        r#"{"base":null,"body_md":"Привет","edited_at":null,"supersedes":[]}"#
+        format!(
+            r#"{{"base":null,"body_md":"Привет","edited_at":null,"supersedes":[],"vv":["{body_stamp}"]}}"#
+        )
     );
-    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
     for group in ["core", "body", "flags", "placement", "deleted"] {
         assert_eq!(hlcs[group]["sv"], 1, "{group}");
         let hlc = hlcs[group]["h"].as_str().unwrap();

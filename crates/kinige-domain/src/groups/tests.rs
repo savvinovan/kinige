@@ -41,7 +41,9 @@ fn new_message_group_bytes_are_exact() {
     );
     assert_eq!(
         get("body"),
-        r#"{"base":null,"body_md":"Купить **молоко**\n- [ ] позвонить маме","edited_at":null,"supersedes":[]}"#
+        format!(
+            r#"{{"base":null,"body_md":"Купить **молоко**\n- [ ] позвонить маме","edited_at":null,"supersedes":[],"vv":["{HLC}"]}}"#
+        )
     );
     assert_eq!(
         get("flags"),
@@ -50,7 +52,7 @@ fn new_message_group_bytes_are_exact() {
     assert_eq!(
         get("placement"),
         format!(
-            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-09","supersedes":[]}}"#
+            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-09","supersedes":[],"vv":["{HLC}"]}}"#
         )
     );
     assert_eq!(get("deleted"), r#"{"deleted_at":null}"#);
@@ -147,7 +149,7 @@ fn body_is_normalized() {
 
 /// The canonical bytes of the `body` group for a text.
 fn body_group_len(text: &str) -> usize {
-    jcs::canonical_bytes(&body_group(text)).unwrap().len()
+    jcs::canonical_bytes(&body_group(text, HLC)).unwrap().len()
 }
 
 #[test]

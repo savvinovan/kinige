@@ -59,9 +59,10 @@ fn append_within_ten_minutes_extends_the_same_entry_as_a_new_paragraph() {
     assert_eq!(
         group(&after, "body"),
         format!(
-            r#"{{"base":null,"body_md":"Идея: попробовать\n\nи ещё","edited_at":{},"supersedes":["{}"]}}"#,
+            r#"{{"base":null,"body_md":"Идея: попробовать\n\nи ещё","edited_at":{},"supersedes":["{}"],"vv":["{}"]}}"#,
             T0 + 3 * MINUTE,
-            body_hlc(&before)
+            body_hlc(&before),
+            body_hlc(&after)
         ),
         "bytes of the body group: canonical, the previous version in supersedes"
     );
@@ -124,10 +125,11 @@ fn append_to_a_server_confirmed_version_sets_base_and_empties_supersedes() {
     assert_eq!(after.server_known, 1);
     assert_eq!(after.body_base.as_deref(), Some(h0.as_str()));
     assert_eq!(after.body_supersedes, "[]");
+    let h1 = body_hlc(&after);
     assert_eq!(
         group(&after, "body"),
         format!(
-            r#"{{"base":"{h0}","body_md":"a\n\nb","edited_at":{},"supersedes":[]}}"#,
+            r#"{{"base":"{h0}","body_md":"a\n\nb","edited_at":{},"supersedes":[],"vv":["{h1}"]}}"#,
             T0 + MINUTE
         )
     );

@@ -18,6 +18,7 @@ use crate::hlc::HlcError;
 use std::fmt;
 
 pub use conflict::{ConflictRevision, Lineage, conflict_revision, needs_conflict_revision};
+pub(crate) use lineage::next_vv_from_parts;
 pub use lineage::{MAX_VV, next_vv, with_vv};
 pub use merge::{Contest, Merged, merge};
 pub use purge::{

@@ -52,8 +52,9 @@ fn placement_bytes_for_a_move_in_both_branches_of_the_chain() {
     assert_eq!(
         placement,
         format!(
-            r#"{{"base":"{}","chat_id":"{BOOKS}","journal_date":"2026-10-09","supersedes":[]}}"#,
-            hlc(NOW as u64)
+            r#"{{"base":"{}","chat_id":"{BOOKS}","journal_date":"2026-10-09","supersedes":[],"vv":["{}"]}}"#,
+            hlc(NOW as u64),
+            hlc(NOW as u64 + 1000)
         )
     );
 
