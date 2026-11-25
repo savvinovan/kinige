@@ -1,5 +1,6 @@
 //! Apply a pull page and advance its cursor together (ADR-0001 §5.4, §6.1 and appendix §A.4).
 
+mod clock_repair;
 mod conflicts;
 mod page;
 mod projection;

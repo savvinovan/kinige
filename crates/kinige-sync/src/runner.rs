@@ -271,6 +271,15 @@ impl SyncRunner {
                 }
             }
         }
+        if blocked == Some(SyncError::DeviceClock) && !needs_pull {
+            let repaired =
+                local(move || store.repair_refused_clock(position.generation, &Now::system()))
+                    .await?;
+            if repaired > 0 {
+                self.journal_changed.store(true, Ordering::Release);
+                return Ok(true);
+            }
+        }
         blocked.map_or(Ok(needs_pull), Err)
     }
 }

@@ -299,7 +299,8 @@ impl Store {
                     NOT EXISTS (SELECT 1 FROM tombstone t JOIN tombstone p ON p.id = t.cascade_of AND p.confirmed = 0 \
                     AND p.entity = CASE WHEN t.entity = 'message' THEN 'chat' ELSE 'message' END \
                     WHERE t.entity = o.entity AND t.id = o.entity_id)) AND \
-                    (?2 IS NULL OR (kind = 'upsert' AND entity = 'attachment') = ?2) ORDER BY rowid LIMIT ?1")
+                    (?2 IS NULL OR (kind = 'upsert' AND entity = 'attachment') = ?2) \
+                    ORDER BY skew_observed_at IS NOT NULL, rowid LIMIT ?1")
                 .map_err(read_err)?;
             let mut rows = rows.query((limit.min(1000), require_file)).map_err(read_err)?;
             let mut selected = Vec::new();

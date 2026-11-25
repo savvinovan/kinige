@@ -7,7 +7,7 @@ use kinige_crypto::header::Header;
 use kinige_domain::hlc;
 use rusqlite::{Transaction, TransactionBehavior};
 
-pub(super) const FLOOR: &str = "server_clock_floor";
+pub(crate) const FLOOR: &str = "server_clock_floor";
 
 pub(crate) fn store_floor(tx: &Transaction<'_>, newest: Option<&str>) -> Result<(), StoreError> {
     if let Some(newest) = newest {
@@ -23,17 +23,16 @@ pub(crate) fn store_floor(tx: &Transaction<'_>, newest: Option<&str>) -> Result<
 }
 
 pub(crate) fn latest_stamp(header: &Header) -> Option<&str> {
-    header
-        .groups
-        .values()
-        .map(|group| group.h.as_str())
-        .chain(
-            header
-                .purged_of
-                .iter()
-                .flat_map(|groups| groups.values().map(String::as_str)),
-        )
-        .max()
+    stamps(header).max()
+}
+
+pub(crate) fn stamps(header: &Header) -> impl Iterator<Item = &str> {
+    header.groups.values().map(|group| group.h.as_str()).chain(
+        header
+            .purged_of
+            .iter()
+            .flat_map(|groups| groups.values().map(String::as_str)),
+    )
 }
 
 impl Store {

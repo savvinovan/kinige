@@ -112,3 +112,120 @@ fn a_far_ahead_authenticated_stamp_drives_the_warning_without_poisoning_the_loca
     );
     assert_eq!(ops::clock(local_dir.path()), before);
 }
+
+#[test]
+fn after_clock_correction_only_definite_rejections_get_new_stamps_and_operation_ids() {
+    use kinige_crypto::{AccountId, open_operation};
+    use serde_json::Value;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open_without_mirror(dir.path());
+    let account = "d74c71a6-4ef8-460d-9c42-123c70daaa6e";
+    let account_id = AccountId::parse(account).unwrap();
+    let dek = Dek::new(1, DekKey::from_bytes([4; 32])).unwrap();
+    store.bind_sync_for_test(account, dek.clone(), 9).unwrap();
+    let good = moscow(T0);
+    let wrong = moscow(T0 + 3 * hlc::SKEW_MAX_MS as i64);
+    let corrected = moscow(T0 + MINUTE);
+    let note = store
+        .send_message(INBOX_ID, "Confirmed note", &good)
+        .unwrap();
+    let confirmed = store.sync_outbox(10).unwrap().pop().unwrap();
+    let opened = |bytes| open_operation(bytes, &account_id, &dek).unwrap();
+    let confirmed_op = opened(&confirmed.envelope);
+    let confirmed_body = &confirmed_op.header.groups["body"].h;
+    store.record_sync_ack(9, &confirmed.op_id, 1).unwrap();
+    store
+        .apply_sync_page(
+            kinige_store::PullPage {
+                generation: 9,
+                after: 0,
+                next: 1,
+                head: 1,
+                epoch: 0,
+                items: vec![],
+            },
+            &good,
+        )
+        .unwrap();
+    let waiting = store
+        .send_message(INBOX_ID, "A separate unconfirmed note", &good)
+        .unwrap();
+    let safe = store.sync_outbox(10).unwrap().pop().unwrap();
+    assert_eq!(opened(&safe.envelope).header.id, waiting.id);
+
+    store
+        .edit_message(&note.id, "First mistimed edit", &wrong)
+        .unwrap();
+    store
+        .edit_message(&note.id, "Latest mistimed edit", &wrong)
+        .unwrap();
+    store
+        .set_message_reaction(&note.id, "⭐", true, &wrong)
+        .unwrap();
+    let pending = store.sync_outbox(20).unwrap();
+    let prior = pending
+        .iter()
+        .filter(|op| op.op_id != safe.op_id)
+        .map(|op| {
+            store
+                .record_sync_clock_refusal(9, &op.op_id, &wrong)
+                .unwrap();
+            op.op_id.clone()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(prior.len(), 5);
+    assert_eq!(store.repair_refused_clock(9, &wrong).unwrap(), 0);
+    assert_eq!(store.repair_refused_clock(8, &corrected).unwrap(), 0);
+    assert_eq!(
+        store.repair_refused_clock(9, &corrected).unwrap(),
+        prior.len()
+    );
+    let rebuilt = store.sync_outbox(20).unwrap();
+    assert_eq!(rebuilt.len(), pending.len());
+    assert!(rebuilt.iter().all(|op| !prior.contains(&op.op_id)));
+    let original = rebuilt.iter().find(|op| op.op_id == safe.op_id).unwrap();
+    assert_eq!(original.envelope, safe.envelope);
+    let operations = rebuilt
+        .iter()
+        .filter(|op| op.op_id != safe.op_id)
+        .map(|op| opened(&op.envelope))
+        .collect::<Vec<_>>();
+    let latest = operations
+        .iter()
+        .filter(|op| op.header.id == note.id)
+        .find(|op| op.groups.contains_key("reactions"))
+        .unwrap();
+    let group_h = &latest.header.groups["reactions"].h;
+    let reactions: Value = serde_json::from_str(&latest.groups["reactions"]).unwrap();
+    assert_eq!(reactions["items"][0]["h"], *group_h);
+    let body: Value = serde_json::from_str(&latest.groups["body"]).unwrap();
+    assert_eq!(body["body_md"], "Latest mistimed edit");
+    assert_eq!(body["base"], *confirmed_body);
+    let body_stamp = &latest.header.groups["body"].h;
+    assert!(
+        body["vv"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h.as_str() == Some(body_stamp))
+    );
+    assert_eq!(
+        latest.header.groups["core"].h,
+        confirmed_op.header.groups["core"].h
+    );
+    for op in &operations {
+        assert!(op.header.groups.values().all(
+            |group| hlc::parse(&group.h).unwrap().0.l < corrected.ms as u64 + hlc::SKEW_MAX_MS
+        ));
+    }
+    let visible = store.list_messages(INBOX_ID, None, 10, &corrected).unwrap();
+    let actual = visible
+        .messages
+        .iter()
+        .find(|view| view.id == note.id)
+        .unwrap();
+    assert_eq!(actual.created_at, note.created_at);
+    assert_eq!(actual.body_md, "Latest mistimed edit");
+    assert_eq!(store.repair_refused_clock(9, &corrected).unwrap(), 0);
+}
