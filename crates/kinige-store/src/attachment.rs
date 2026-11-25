@@ -15,6 +15,7 @@ mod open;
 mod promote;
 mod rows;
 mod sweep;
+mod sync_blob;
 mod voice;
 mod waveform;
 
@@ -33,6 +34,7 @@ pub(crate) use rows::{
 };
 pub use sweep::SweepReport;
 pub(crate) use sweep::remove_other_processes;
+pub use sync_blob::SyncBlob;
 pub use waveform::MAX_DECODE_BYTES;
 
 use kinige_domain::hlc::is_uuid_v4;
@@ -155,6 +157,11 @@ pub(crate) fn delete_stored_files(
     for (id, file_name) in files {
         if let Some(path) = file_name.as_deref().and_then(|name| dirs.stored(name)) {
             let _ = fs::remove_file(path);
+        }
+        if let Some(file_id) = file_name.as_deref().and_then(stored_id) {
+            for thumb in dirs.thumb_paths(file_id) {
+                let _ = fs::remove_file(thumb);
+            }
         }
         if is_uuid_v4(id) {
             for thumb in dirs.thumb_paths(id) {

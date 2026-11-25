@@ -2,21 +2,24 @@
 //! and cached in `thumbs/`) and the file itself for the lightbox. The Tauri layer checks the window; this module answers
 //! only by attachment id, never by a path.
 
-use super::decode::make_thumbnail;
-use super::{Dirs, make_dir};
+use super::copy::open_regular;
+use super::decode::{make_thumbnail, probe_reader};
+use super::{Dirs, make_dir, stored_id};
 use crate::error::read_err;
 use crate::{Store, StoreError};
-use kinige_domain::attachment::{AttachmentKind, ImageFormat, MAX_FULL_BYTES};
+use kinige_domain::attachment::{AttachmentKind, ImageFormat, MAX_FILE_BYTES, MAX_FULL_BYTES};
 use kinige_domain::hlc::is_uuid_v4;
 use rusqlite::OptionalExtension;
 use std::fs;
-use std::io::Write;
+use std::io::{BufReader, Cursor, Read, Seek, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 
 /// How many threads build thumbnails and read files for the protocol.
 const WORKERS: usize = 2;
+const MAX_THUMB_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Which file of an attachment is wanted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +92,7 @@ impl Store {
         let dirs = self.dirs();
         match variant {
             MediaVariant::Full => full(&dirs, &found),
-            MediaVariant::Thumb => self.thumb(&dirs, id, &found),
+            MediaVariant::Thumb => self.thumb(&dirs, stored_id(&found.file_name)?, &found),
         }
     }
 
@@ -108,26 +111,28 @@ impl Store {
     }
 
     fn thumb(&self, dirs: &Dirs, id: &str, found: &Found) -> Option<Media> {
-        if found.kind != AttachmentKind::Image {
+        let format = claimed_format(found)?;
+        let source = dirs.stored(&found.file_name)?;
+        let mut source = open_regular(&source).ok()?;
+        if source.metadata().ok()?.len() > MAX_FILE_BYTES
+            || probe_reader(BufReader::new(&mut source))?.format != format
+        {
             return None;
         }
-        for (path, content_type) in dirs
+        source.rewind().ok()?;
+        for (path, format) in dirs
             .thumb_paths(id)
             .into_iter()
-            .zip(["image/jpeg", "image/png"])
+            .zip([ImageFormat::Jpeg, ImageFormat::Png])
         {
-            if let Ok(bytes) = fs::read(&path) {
-                return Some(Media {
-                    content_type,
-                    bytes,
-                });
+            if let Some(media) = read_media(&path, format, MAX_THUMB_BYTES, None) {
+                return Some(media);
             }
         }
         if self.inner.thumb_failed.lock().ok()?.contains(id) {
             return None;
         }
-        let source = dirs.stored(&found.file_name)?;
-        let Some(thumb) = make_thumbnail(&source, self.faults().decoder_panics()) else {
+        let Some(thumb) = make_thumbnail(source, format, self.faults().decoder_panics()) else {
             // Do not decode the same file again on every render; the next launch tries again.
             if let Ok(mut failed) = self.inner.thumb_failed.lock() {
                 failed.insert(id.to_string());
@@ -160,7 +165,8 @@ fn find(conn: &rusqlite::Connection, id: &str) -> Result<Option<Found>, StoreErr
     let sent = conn
         .query_row(
             "SELECT a.kind, a.mime, a.byte_size, l.file_name FROM attachment a \
-             JOIN attachment_local l ON l.attachment_id = a.id WHERE a.id = ?1",
+             JOIN attachment_local l ON l.attachment_id = a.id AND l.state = 'local' \
+             WHERE a.id = ?1 AND a.deleted_at IS NULL",
             [id],
             read,
         )
@@ -188,19 +194,33 @@ fn find(conn: &rusqlite::Connection, id: &str) -> Result<Option<Found>, StoreErr
 }
 
 /// The file for the lightbox: only an image whose detected format is JPEG, PNG, GIF or WebP, within the size the responder may
-/// hold in memory. The type comes from the stored format, never from the extension; SVG is not among the four.
+/// hold in memory. The claimed format must match the bytes that will be returned.
 fn full(dirs: &Dirs, found: &Found) -> Option<Media> {
-    let format = ImageFormat::from_mime(&found.mime)?;
-    let size = u64::try_from(found.byte_size).ok()?;
-    if found.kind != AttachmentKind::Image || size > MAX_FULL_BYTES {
+    read_media(
+        &dirs.stored(&found.file_name)?,
+        claimed_format(found)?,
+        MAX_FULL_BYTES,
+        Some(u64::try_from(found.byte_size).ok()?),
+    )
+}
+
+fn claimed_format(found: &Found) -> Option<ImageFormat> {
+    (found.kind == AttachmentKind::Image)
+        .then(|| ImageFormat::from_mime(&found.mime))
+        .flatten()
+}
+
+fn read_media(path: &Path, format: ImageFormat, cap: u64, expected: Option<u64>) -> Option<Media> {
+    let file = open_regular(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    if size > cap || expected.is_some_and(|expected| expected != size) {
         return None;
     }
-    let path = dirs.stored(&found.file_name)?;
-    // The row's size is a claim; the file is what is read, and it is checked too.
-    if fs::metadata(&path).ok()?.len() > MAX_FULL_BYTES {
+    let mut bytes = Vec::new();
+    file.take(size + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() as u64 != size || probe_reader(Cursor::new(&bytes))?.format != format {
         return None;
     }
-    let bytes = fs::read(path).ok()?;
     Some(Media {
         content_type: format.mime(),
         bytes,

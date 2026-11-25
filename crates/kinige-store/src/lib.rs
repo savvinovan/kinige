@@ -61,7 +61,9 @@ pub use agent::{AgentError, AgentReply, AgentRequest, AgentSettings};
 pub use agent_log::{LOG_DAYS, LOG_MAX_ROWS, LOG_PAGE};
 #[cfg(feature = "test-hooks")]
 pub use attachment::AttachFault;
-pub use attachment::{AudioFile, MAX_DECODE_BYTES, Media, MediaVariant, OpenTarget, SweepReport};
+pub use attachment::{
+    AudioFile, MAX_DECODE_BYTES, Media, MediaVariant, OpenTarget, SweepReport, SyncBlob,
+};
 pub use backup::{Integrity, backups_dir, list_backups, verify_database};
 pub use capture::{CONTEXT_LEN, CaptureView};
 pub use draft::MAX_DRAFT_BYTES;

@@ -6,7 +6,7 @@ use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat as ImageFormatCrate, ImageReader, Limits};
 use kinige_domain::attachment::ImageFormat;
 use std::fs::File;
-use std::io::{BufReader, Cursor};
+use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
@@ -38,14 +38,15 @@ pub(crate) struct Thumb {
 /// The format and size of a file if its content is a JPEG, PNG, GIF or WebP whose header reads. Only the header is read, under the
 /// allocation limit alone (an enormous image still gets its size; its thumbnail fails later).
 pub(crate) fn probe_image(path: &Path) -> Option<ImageInfo> {
-    catch_unwind(AssertUnwindSafe(|| probe(path))).unwrap_or(None)
+    probe_reader(BufReader::new(File::open(path).ok()?))
 }
 
-fn probe(path: &Path) -> Option<ImageInfo> {
-    let file = File::open(path).ok()?;
-    let mut reader = ImageReader::new(BufReader::new(file))
-        .with_guessed_format()
-        .ok()?;
+pub(super) fn probe_reader(reader: impl BufRead + Seek) -> Option<ImageInfo> {
+    catch_unwind(AssertUnwindSafe(|| probe(reader))).unwrap_or(None)
+}
+
+fn probe(reader: impl BufRead + Seek) -> Option<ImageInfo> {
+    let mut reader = ImageReader::new(reader).with_guessed_format().ok()?;
     let format = ours(reader.format()?)?;
     // Only the allocation limit (the `image` default, 512 MiB): no width or height limit, so an enormous image still gets its size.
     reader.limits(Limits::default());
@@ -70,14 +71,18 @@ fn probe(path: &Path) -> Option<ImageInfo> {
 
 /// The thumbnail of an image file: fit in 960 x 960 (never enlarged), orientation applied, EXIF dropped by re-encoding.
 /// `None` if the file does not decode inside the limits.
-pub(crate) fn make_thumbnail(path: &Path, panic_for_test: bool) -> Option<Thumb> {
+pub(super) fn make_thumbnail(
+    file: File,
+    expected: ImageFormat,
+    panic_for_test: bool,
+) -> Option<Thumb> {
     catch_unwind(AssertUnwindSafe(|| {
         // Hook for the safety-net test; absent in a release build (`debug_assertions` off).
         assert!(
             !(cfg!(debug_assertions) && panic_for_test),
             "check: panic in a decoder"
         );
-        thumbnail(path)
+        thumbnail(file, expected)
     }))
     .unwrap_or_else(|_| {
         log::error!("a decoder panicked, the thumbnail is skipped");
@@ -85,12 +90,13 @@ pub(crate) fn make_thumbnail(path: &Path, panic_for_test: bool) -> Option<Thumb>
     })
 }
 
-fn thumbnail(path: &Path) -> Option<Thumb> {
-    let file = File::open(path).ok()?;
+fn thumbnail(file: File, expected: ImageFormat) -> Option<Thumb> {
     let mut reader = ImageReader::new(BufReader::new(file))
         .with_guessed_format()
         .ok()?;
-    ours(reader.format()?)?;
+    if ours(reader.format()?)? != expected {
+        return None;
+    }
     let mut limits = Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
     limits.max_image_width = Some(MAX_SIDE);

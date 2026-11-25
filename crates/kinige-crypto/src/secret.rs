@@ -146,6 +146,27 @@ secret_key!(
     BlobKey
 );
 
+impl BlobKey {
+    pub fn from_lower_hex(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() != KEY_LEN * 2 {
+            return None;
+        }
+        let mut key = Self([0; KEY_LEN]);
+        let nibble = |byte| match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            _ => None,
+        };
+        for (dest, word) in key.0.iter_mut().zip(bytes.chunks_exact(2)) {
+            let [hi, lo] = word else {
+                return None;
+            };
+            *dest = nibble(*hi)? << 4 | nibble(*lo)?;
+        }
+        Some(key)
+    }
+}
+
 /// Moves a key out of a `Vec` the binding returned and zeroes the `Vec`.
 pub(crate) fn take_key(mut bytes: Vec<u8>) -> Result<[u8; KEY_LEN], CryptoError> {
     let key = <[u8; KEY_LEN]>::try_from(bytes.as_slice()).map_err(|_| CryptoError::Sodium);

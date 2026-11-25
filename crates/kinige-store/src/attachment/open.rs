@@ -2,7 +2,7 @@
 //! touch the stored file. Only a clone whose extension is on the allowlist of document types is opened; everything else is only
 //! revealed in the file manager, never run.
 
-use super::make_dir;
+use super::{make_dir, stored_id};
 use crate::error::read_err;
 use crate::{Store, StoreError};
 use kinige_domain::attachment::{extension, is_openable_document, mirror_file_names};
@@ -53,7 +53,11 @@ impl Store {
             Some(shown) => clone_name(shown, stored_ext),
             None => original.clone(),
         };
-        let dir = dirs.open_dir().join(attachment_id);
+        let mut dir = dirs.open_dir().join(attachment_id);
+        let file_id = stored_id(&file_name).ok_or(StoreError::AttachmentUnreadable)?;
+        if file_id != attachment_id {
+            dir.push(file_id);
+        }
         make_dir(&dir).map_err(|_| StoreError::AttachmentUnreadable)?;
         let path = dir.join(&name);
         if !path.is_file() {

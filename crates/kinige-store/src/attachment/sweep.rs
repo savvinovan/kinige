@@ -6,7 +6,7 @@ use super::{Dirs, delete_stored_files, is_stored_name, make_dir, stored_id};
 use crate::error::write_err;
 use crate::{Now, Store, StoreError};
 use kinige_domain::history::DAY_MS;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::Path;
@@ -76,7 +76,9 @@ fn sweep(
         }
     }
     for (id, file_name) in &drafts {
-        if !present.contains(file_name) && !restore(dirs, file_name) {
+        if !present.contains(file_name) && restore(dirs, file_name) {
+            present.insert(file_name.clone());
+        } else if !present.contains(file_name) {
             // A tile whose file is gone cannot be sent.
             tx.execute(
                 "DELETE FROM draft_attachment WHERE attachment_id = ?1",
@@ -86,7 +88,7 @@ fn sweep(
         }
     }
     tx.commit().map_err(write_err)?;
-    report.thumbs_removed = remove_orphan_thumbs(conn, dirs).map_err(write_err)?;
+    report.thumbs_removed = remove_orphan_thumbs(dirs, &present);
     Ok(report)
 }
 
@@ -221,11 +223,12 @@ pub(crate) fn remove_other_processes(root: &Path, own: &str) -> usize {
         .count()
 }
 
-/// Thumbnails `thumbs/<uuid>.jpg|png` whose attachment has no row.
-fn remove_orphan_thumbs(conn: &Connection, dirs: &Dirs) -> rusqlite::Result<usize> {
+/// Thumbnails `thumbs/<uuid>.jpg|png` whose source file is unavailable.
+fn remove_orphan_thumbs(dirs: &Dirs, files: &HashSet<String>) -> usize {
     let Ok(entries) = fs::read_dir(dirs.thumbs()) else {
-        return Ok(0);
+        return 0;
     };
+    let known: HashSet<&str> = files.iter().filter_map(|name| stored_id(name)).collect();
     let mut removed = 0;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -242,20 +245,11 @@ fn remove_orphan_thumbs(conn: &Connection, dirs: &Dirs) -> rusqlite::Result<usiz
         if !kinige_domain::hlc::is_uuid_v4(id) || !matches!(ext, "jpg" | "png") {
             continue;
         }
-        // A tile above the input field has a thumbnail too (the same id as the row it becomes on sending).
-        let known: Option<i64> = conn
-            .query_row(
-                "SELECT 1 FROM attachment WHERE id = ?1 \
-                 UNION ALL SELECT 1 FROM draft_attachment WHERE attachment_id = ?1",
-                [id],
-                |row| row.get(0),
-            )
-            .optional()?;
-        if known.is_none() && fs::remove_file(entry.path()).is_ok() {
+        if !known.contains(id) && fs::remove_file(entry.path()).is_ok() {
             removed += 1;
         }
     }
-    Ok(removed)
+    removed
 }
 
 /// Files of `.orphans/` older than 30 days are deleted for good.
