@@ -7,16 +7,19 @@
 // It runs twice: once at load (no user gesture) and once on the first trusted click or key (a user gesture), because an
 // AudioContext may stay suspended without one.
 import { openMicrophone } from "./fake-mic";
+import { INBOX_ID, KinigeApiError } from "../../web/src/api/KinigeApi";
+import { readVoiceForWaveform, sendVoice } from "../../web/src/api/tauriVoice";
 
 type Report = (text: string) => Promise<unknown>;
 
 const RECORD_MS = 5000;
 const GUARD_MS = 25000;
+const WAVEFORM_LIMIT = 16 * 1024 * 1024;
 const RECORDER_TYPES = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus"];
 const PLAYBACK_TYPES = [...RECORDER_TYPES, "audio/ogg; codecs=opus"];
 
 export function startProbe(report: Report): void {
-  void run("without a user gesture", report);
+  void run("without a user gesture", report, true);
   const onGesture = () => {
     window.removeEventListener("click", onGesture, true);
     window.removeEventListener("keydown", onGesture, true);
@@ -26,16 +29,41 @@ export function startProbe(report: Report): void {
   window.addEventListener("keydown", onGesture, true);
 }
 
-async function run(title: string, report: Report): Promise<void> {
+async function run(title: string, report: Report, checkWaveform = false): Promise<void> {
   const lines: string[] = [`KINIGE PROBE 7a, ${title}`];
   const add = (key: string, value: unknown) => lines.push(`${key}: ${String(value)}`);
   const guard = new Promise<void>((resolve) => window.setTimeout(resolve, GUARD_MS)).then(() => add("guard", "timed out"));
   try {
-    await Promise.race([facts(add), guard]);
+    await Promise.race([Promise.all([facts(add), checkWaveform && waveformBoundary(add)]), guard]);
   } catch (reason) {
     add("probe error", errorName(reason));
   }
   await report(lines.join("\n")).catch(() => undefined);
+}
+
+async function waveformBoundary(add: (key: string, value: unknown) => void): Promise<void> {
+  // A synthetic MP4 header and padding exercise the raw IPC transports without involving a codec or a device.
+  const fixture = new Uint8Array(WAVEFORM_LIMIT + 1).fill(0xa5);
+  fixture.set([0, 0, 0, 32, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+  const peaks = new Uint8Array(64);
+  const atLimit = fixture.subarray(0, WAVEFORM_LIMIT);
+  const note = await sendVoice(INBOX_ID, atLimit, 1000, null, peaks);
+  const attachment = note.attachments[0];
+  if (!attachment) throw new Error("missing fixture attachment");
+  const response = await readVoiceForWaveform(attachment.id);
+  const matches = response instanceof ArrayBuffer && response.byteLength === atLimit.byteLength
+    && new Uint8Array(response).every((byte, index) => byte === atLimit[index]);
+  add("waveform IPC at 16 MiB", matches ? "exact ArrayBuffer" : "wrong type, length or content");
+
+  const overLimit = await sendVoice(INBOX_ID, fixture, 1000, null, peaks);
+  const oversized = overLimit.attachments[0];
+  if (!oversized) throw new Error("missing oversized fixture attachment");
+  try {
+    await readVoiceForWaveform(oversized.id);
+    add("waveform IPC at 16 MiB + 1 byte", "unexpected success");
+  } catch (reason) {
+    add("waveform IPC at 16 MiB + 1 byte", reason instanceof KinigeApiError ? reason.code : errorName(reason));
+  }
 }
 
 async function facts(add: (key: string, value: unknown) => void): Promise<void> {

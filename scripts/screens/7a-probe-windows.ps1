@@ -73,6 +73,9 @@ Say (Get-Content $target -Raw)
 $entries = @(Select-String -Path $target -Pattern '^KINIGE PROBE 7a').Count
 if ((Test-Path $first) -and (Get-Content $first -Raw) -notmatch 'navigator.mediaDevices') { Fail 'the first probe run left no report' }
 if ($entries -lt 2) { Fail "the probe left $entries report(s), expected 2 (without and with a gesture)" }
+$facts = Get-Content -Path $target -Encoding UTF8
+if ($facts -cnotcontains 'waveform IPC at 16 MiB: exact ArrayBuffer') { Fail 'waveform IPC failed at the 16 MiB limit' }
+if ($facts -cnotcontains 'waveform IPC at 16 MiB + 1 byte: attachment_too_large') { Fail 'waveform IPC accepted an oversized file or returned the wrong error' }
 
 Stop-App
 Say "scenario errors: $script:Fails"
