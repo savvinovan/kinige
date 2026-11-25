@@ -4,9 +4,11 @@
 mod account;
 mod blobs;
 mod http;
+mod runner;
 mod wire;
 
 pub use account::{AccountError, Accounts, SecretSlot, SecretVault, Session, VaultError};
 pub use blobs::{BLOB_TRANSFER_CHUNK, BlobState, BlobStatus};
 pub use http::{HttpError, Rejection, SyncHttp, Token};
+pub use runner::{SyncCycle, SyncError, SyncRunner};
 pub use wire::{Generation, PullResponse, PushOutcome, PushReceipt};

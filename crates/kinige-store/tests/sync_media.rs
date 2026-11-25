@@ -117,12 +117,16 @@ fn a_sealed_spool_survives_restart_and_downloads_only_appear_after_verification(
     assert_eq!(view.attachments[0].state, AttachmentState::Missing);
 
     let remote = source.sync_blob(&id).unwrap();
-    let spool = source.prepare_sync_blob_upload(&remote).unwrap();
+    let (spool, reused) = source.prepare_sync_blob_upload(&remote).unwrap();
+    assert!(!reused);
     let ciphertext = std::fs::read(&spool).unwrap();
     assert_eq!(ciphertext.len() as u64, remote.ciphertext_size);
     drop(source);
     let source = open_without_mirror(one.path());
-    assert_eq!(source.prepare_sync_blob_upload(&remote).unwrap(), spool);
+    assert_eq!(
+        source.prepare_sync_blob_upload(&remote).unwrap(),
+        (spool.clone(), true)
+    );
     assert_eq!(std::fs::read(spool).unwrap(), ciphertext);
     assert_eq!(remote, receiver.sync_blob(&id).unwrap());
     let mut tampered = ciphertext.clone();

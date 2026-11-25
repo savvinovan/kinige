@@ -71,6 +71,12 @@ pub struct OutboxEntry {
     pub envelope: Vec<u8>,
 }
 
+enum Ready {
+    All,
+    Records,
+    Files,
+}
+
 fn bound_keys<'a>(
     tx: &Transaction<'_>,
     keys: Option<&'a SyncKeys>,
@@ -257,7 +263,30 @@ pub(crate) fn discard_covered(tx: &Transaction<'_>, cursor: i64) -> Result<(), S
 impl Store {
     /// Reads unacknowledged rows in the order the writer created them. A push may read the same rows again after a failure.
     pub fn sync_outbox(&self, limit: u16) -> Result<Vec<OutboxEntry>, StoreError> {
+        self.sync_outbox_matching(limit, Ready::All)
+    }
+
+    /// Records and tombstones can be published while an attachment is uploading.
+    pub fn sync_record_outbox(&self, limit: u16) -> Result<Vec<OutboxEntry>, StoreError> {
+        self.sync_outbox_matching(limit, Ready::Records)
+    }
+
+    /// Metadata for attachments needs its blob to be published before it can be pushed.
+    pub fn sync_file_outbox(&self, limit: u16) -> Result<Vec<OutboxEntry>, StoreError> {
+        self.sync_outbox_matching(limit, Ready::Files)
+    }
+
+    fn sync_outbox_matching(
+        &self,
+        limit: u16,
+        ready: Ready,
+    ) -> Result<Vec<OutboxEntry>, StoreError> {
         const MAX_BYTES: usize = 16 * 1024 * 1024;
+        let require_file = match ready {
+            Ready::All => None,
+            Ready::Records => Some(false),
+            Ready::Files => Some(true),
+        };
         self.read(|conn| {
             if crate::sync_binding::is_binding(conn).map_err(read_err)? {
                 return Ok(Vec::new());
@@ -266,9 +295,10 @@ impl Store {
                 .prepare_cached("SELECT op_id, envelope FROM change_outbox o WHERE acked_seq IS NULL AND (kind != 'purged' OR \
                     NOT EXISTS (SELECT 1 FROM tombstone t JOIN tombstone p ON p.id = t.cascade_of AND p.confirmed = 0 \
                     AND p.entity = CASE WHEN t.entity = 'message' THEN 'chat' ELSE 'message' END \
-                    WHERE t.entity = o.entity AND t.id = o.entity_id)) ORDER BY rowid LIMIT ?1")
+                    WHERE t.entity = o.entity AND t.id = o.entity_id)) AND \
+                    (?2 IS NULL OR (kind = 'upsert' AND entity = 'attachment') = ?2) ORDER BY rowid LIMIT ?1")
                 .map_err(read_err)?;
-            let mut rows = rows.query([limit.min(1000)]).map_err(read_err)?;
+            let mut rows = rows.query((limit.min(1000), require_file)).map_err(read_err)?;
             let mut selected = Vec::new();
             let mut bytes: usize = 0;
             while let Some(row) = rows.next().map_err(read_err)? {

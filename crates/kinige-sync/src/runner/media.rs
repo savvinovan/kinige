@@ -1,0 +1,122 @@
+use super::{SyncError, SyncRunner, local};
+use crate::{BLOB_TRANSFER_CHUNK, BlobState, HttpError, Rejection};
+use kinige_crypto::blob::blob_ciphertext_size;
+use kinige_crypto::{AccountId, open_operation};
+use kinige_domain::attachment::MAX_FILE_BYTES;
+use kinige_store::{OutboxEntry, StoreError};
+use serde::Deserialize;
+use std::io::{Read, Seek, SeekFrom};
+use tokio::io::AsyncWriteExt;
+use uuid::Uuid;
+
+impl SyncRunner {
+    /// Bring one remote attachment into the verified local media store.
+    pub async fn download_attachment(&self, attachment_id: &str) -> Result<(), SyncError> {
+        let _one_at_a_time = self.downloading.lock().await;
+        let store = self.store.clone();
+        let attachment = attachment_id.to_string();
+        let (blob, file) = local(move || {
+            let blob = store.sync_blob(&attachment)?;
+            let file = tempfile::tempfile_in(store.data_dir())
+                .map_err(|_| StoreError::AttachmentUnreadable)?;
+            Ok((blob, file))
+        })
+        .await?;
+        let mut file = tokio::fs::File::from_std(file);
+        let mut offset = 0;
+        while offset < blob.ciphertext_size {
+            let bytes = self
+                .http
+                .download_blob_chunk(
+                    &self.session.token,
+                    blob.remote_id,
+                    blob.ciphertext_size,
+                    offset,
+                )
+                .await?;
+            file.write_all(&bytes)
+                .await
+                .map_err(|_| SyncError::Store(kinige_domain::ErrorCode::AttachmentUnreadable))?;
+            offset += bytes.len() as u64;
+        }
+        file.flush()
+            .await
+            .map_err(|_| SyncError::Store(kinige_domain::ErrorCode::AttachmentUnreadable))?;
+        let mut file = file.into_std().await;
+        let store = self.store.clone();
+        local(move || {
+            file.rewind()
+                .map_err(|_| StoreError::AttachmentUnreadable)?;
+            store.install_sync_blob(&blob, file)
+        })
+        .await
+    }
+
+    pub(super) async fn publish_for(&self, row: &OutboxEntry) -> Result<bool, SyncError> {
+        let account = AccountId::parse(&self.session.account_id).ok_or(HttpError::BadResponse)?;
+        let operation = open_operation(&row.envelope, &account, &self.session.dek)
+            .map_err(|_| HttpError::BadResponse)?;
+        let core = operation.groups.get("core").ok_or(HttpError::BadResponse)?;
+        #[derive(Deserialize)]
+        struct Reference {
+            remote_blob_id: String,
+            byte_size: u64,
+        }
+        let reference: Reference =
+            serde_json::from_str(core).map_err(|_| HttpError::BadResponse)?;
+        if reference.byte_size > MAX_FILE_BYTES {
+            return Err(HttpError::TooLarge.into());
+        }
+        let id = Uuid::parse_str(&reference.remote_blob_id).map_err(|_| HttpError::BadResponse)?;
+        let size = blob_ciphertext_size(reference.byte_size).map_err(|_| HttpError::BadResponse)?;
+        let status = self.http.blob_status(&self.session.token, id).await?;
+        let already_published = status.state == BlobState::Published;
+        if status.state == BlobState::Deleted {
+            return Err(HttpError::Rejected(Rejection::Gone).into());
+        }
+        let published = if already_published {
+            if status.size != size {
+                return Err(HttpError::BadResponse.into());
+            }
+            true
+        } else {
+            let store = self.store.clone();
+            let ciphertext = local(move || {
+                let blob = store.sync_blob(&operation.header.id)?;
+                if blob.remote_id != id || blob.ciphertext_size != size {
+                    return Err(StoreError::AttachmentNotFound);
+                }
+                let (spool, saved) = store.prepare_sync_blob_upload(&blob)?;
+                let offset = if saved && status.size == size {
+                    status.received
+                } else {
+                    0
+                };
+                let count = (size - offset).min(BLOB_TRANSFER_CHUNK as u64) as usize;
+                let mut ciphertext = vec![0; count];
+                let mut file =
+                    std::fs::File::open(spool).map_err(|_| StoreError::AttachmentUnreadable)?;
+                file.seek(SeekFrom::Start(offset))
+                    .map_err(|_| StoreError::AttachmentUnreadable)?;
+                file.read_exact(&mut ciphertext)
+                    .map_err(|_| StoreError::AttachmentUnreadable)?;
+                Ok((ciphertext, offset))
+            })
+            .await?;
+            let status = self
+                .http
+                .upload_blob_chunk(&self.session.token, id, size, ciphertext.1, ciphertext.0)
+                .await?;
+            status.state == BlobState::Published
+        };
+        if published {
+            let store = self.store.clone();
+            local(move || {
+                store.forget_sync_blob_spool(id);
+                Ok(())
+            })
+            .await?;
+        }
+        Ok(published)
+    }
+}

@@ -44,8 +44,8 @@ impl Store {
         Ok(self.read(|conn| material(conn, attachment_id))?.attachment)
     }
 
-    /// The upload spool is stable across restarts. Its random stream header is generated exactly once for this blob id.
-    pub fn prepare_sync_blob_upload(&self, blob: &SyncBlob) -> Result<PathBuf, StoreError> {
+    /// The upload spool is stable across restarts. The second value says whether a saved spool already existed.
+    pub fn prepare_sync_blob_upload(&self, blob: &SyncBlob) -> Result<(PathBuf, bool), StoreError> {
         let material = self.read(|conn| material(conn, &blob.attachment_id))?;
         if material.attachment != *blob {
             return Err(StoreError::AttachmentNotFound);
@@ -55,7 +55,7 @@ impl Store {
         make_dir(&spool).map_err(io_error)?;
         let target = spool.join(blob.remote_id.hyphenated().to_string());
         if target.exists() {
-            return check_spool(target, blob.ciphertext_size);
+            return Ok((check_spool(target, blob.ciphertext_size)?, true));
         }
         let source = material
             .file_name
@@ -76,12 +76,24 @@ impl Store {
         }
         ciphertext.sync_all().map_err(io_error)?;
         drop(ciphertext);
-        match fs::hard_link(&temp.0, &target) {
-            Ok(()) => sync_dir(&spool),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+        let reused = match fs::hard_link(&temp.0, &target) {
+            Ok(()) => {
+                sync_dir(&spool);
+                false
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => true,
             Err(error) => return Err(io_error(error)),
-        }
-        check_spool(target, blob.ciphertext_size)
+        };
+        Ok((check_spool(target, blob.ciphertext_size)?, reused))
+    }
+
+    /// Publication is immutable. Release the local encrypted spool after the server confirms it.
+    pub fn forget_sync_blob_spool(&self, remote_id: Uuid) {
+        let spool = self
+            .data_dir()
+            .join("sync-blobs")
+            .join(remote_id.hyphenated().to_string());
+        let _ = fs::remove_file(spool);
     }
 
     /// Decrypt, check the length, SHA-256, and renderable image type, then install in one writer job.
