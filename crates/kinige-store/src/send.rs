@@ -3,6 +3,7 @@
 use crate::attachment::promote_draft;
 use crate::error::write_err;
 use crate::hlc_state::{get_state, load_clock, next_hlc, save_clock, set_state};
+use crate::sync_outbox::{Entity, enqueue_upsert};
 use crate::view::load_reply_to;
 use crate::{Now, Store, StoreError};
 use kinige_domain::MessageView;
@@ -291,7 +292,7 @@ impl Store {
         let ids = attachment_ids.to_vec();
         let dirs = self.dirs();
         let now = now.clone();
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -299,6 +300,7 @@ impl Store {
                 Some(target) => insert_reply_message(&tx, &chat_id, &body, target, &now)?,
                 None => insert_new_message(&tx, &chat_id, &body, &now)?,
             };
+            enqueue_upsert(&tx, keys, Entity::Message, &view.id, now.ms)?;
             if !ids.is_empty() {
                 view.attachments = promote_draft(&tx, &dirs, &key, &ids, &view.id, now.ms)?;
                 // The file names are part of the entry's search text: index again, now that the rows exist.

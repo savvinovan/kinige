@@ -2677,6 +2677,7 @@ dependencies = [
  "getrandom 0.4.3",
  "iana-time-zone",
  "image",
+ "kinige-crypto",
  "kinige-domain",
  "kinige-store",
  "libc",

@@ -45,6 +45,7 @@ mod send;
 mod settings;
 mod settings_leftovers;
 mod stickers;
+mod sync_outbox;
 mod tags;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
@@ -75,6 +76,7 @@ pub use recovery::{
 };
 pub use schema::LATEST_VERSION;
 pub use stickers::{NewPack, PackItem, PackStage, StickerSweep};
+pub use sync_outbox::OutboxEntry;
 #[cfg(feature = "test-hooks")]
 pub use test_hooks::db_at_version;
 pub use time::{Now, local_hhmm, offset_secs, utc_stamp};
@@ -295,16 +297,27 @@ impl Store {
         &self,
         job: impl FnOnce(&mut Connection) -> Result<T, StoreError> + Send + 'static,
     ) -> Result<T, StoreError> {
+        self.write_with_sync(move |conn, _| job(conn))
+    }
+
+    fn write_with_sync<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Connection, Option<&sync_outbox::SyncKeys>) -> Result<T, StoreError>
+        + Send
+        + 'static,
+    ) -> Result<T, StoreError> {
         let seen = self.search_generation();
         let heals = self.inner.search_heals.clone();
-        let result = self.write_raw(move |conn| {
+        let result = self.inner.writer.run_with_sync(move |conn, keys| {
             let _ = search::take_rebuilt();
-            let result = job(conn);
+            let result = job(conn, keys.as_ref());
             if search::take_rebuilt() && result.is_ok() {
                 heals.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             }
             result
         });
+        let result = result?;
+        self.note_if_corrupt(&result);
         if matches!(result, Err(StoreError::SearchIndex(_))) {
             let _ = self.heal_search_index(seen);
         }

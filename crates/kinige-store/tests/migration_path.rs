@@ -10,9 +10,12 @@ mod common;
 
 use common::old_db::downgrade_to;
 use common::*;
+use kinige_domain::TextSize;
+use kinige_domain::backup::pre_migration_name;
 use kinige_domain::groups::INBOX_ID;
-use kinige_store::{LATEST_VERSION, db_at_version};
+use kinige_store::{LATEST_VERSION, Store, StoreError, backups_dir, db_at_version, utc_stamp};
 use rusqlite::Connection;
+use std::fs;
 use std::path::Path;
 
 /// `(type, name, table, sql)` of every object in the database, in a fixed order.
@@ -123,6 +126,81 @@ fn from_version_four_the_old_database_keeps_an_intact_search_index_across_the_mi
             "from schema {version}: the index was not rebuilt"
         );
     }
+}
+
+#[test]
+fn a_populated_v11_journal_upgrades_only_after_a_readable_backup() {
+    let dir = tempfile::tempdir().unwrap();
+    let message_id = {
+        let store = open_without_mirror(dir.path());
+        let now = moscow(T0);
+        let entry = store.send_message(INBOX_ID, "Legacy note", &now).unwrap();
+        let purged = store.send_message(INBOX_ID, "Purged note", &now).unwrap();
+        store.delete_message(&purged.id, &now).unwrap();
+        store.purge_message(&purged.id, &now).unwrap();
+        store
+            .save_chat_draft(INBOX_ID, "Local draft", Some(&entry.id), &now)
+            .unwrap();
+        store.set_text_size(TextSize::Large).unwrap();
+        entry.id
+    };
+    downgrade_to(dir.path(), 11);
+    let path = db_path(dir.path());
+    let old = Connection::open(&path).unwrap();
+    old.execute(
+        "UPDATE message SET groups_raw = json_set(groups_raw, '$.future', json('{\"n\":1e+30,\"s\":\"new\"}')), \
+         hlc_json = json_set(hlc_json, '$.future', json_extract(hlc_json, '$.core')) WHERE id = ?1",
+        [&message_id],
+    ).unwrap();
+    let expected = legacy_rows(&old);
+    assert!(expected[0].contains(r#""future":{"n":1e+30,"s":"new"}"#));
+    assert!(expected[1].contains(r#""future":"#));
+    assert_eq!(expected[2], "large");
+    assert_eq!(expected[3], "Local draft");
+    assert_eq!(expected[4], message_id);
+    assert!(expected[5].contains(r#""deleted":"#));
+    drop(old);
+
+    let backup_dir = backups_dir(&path);
+    fs::write(&backup_dir, b"backup path intentionally blocked").unwrap();
+    let error = Store::open_at(options(dir.path()), &moscow(T0))
+        .err()
+        .unwrap();
+    assert!(
+        matches!(error, StoreError::Write(ref cause) if cause.starts_with("backup before the migration"))
+    );
+    assert_eq!(user_version(&path), 11);
+    let old = Connection::open(&path).unwrap();
+    assert!(old.prepare("SELECT op_id FROM change_outbox").is_err());
+    assert_eq!(legacy_rows(&old), expected);
+    drop(old);
+    fs::remove_file(&backup_dir).unwrap();
+
+    let store = open_without_mirror(dir.path());
+    assert_eq!(user_version(&path), LATEST_VERSION);
+    assert_eq!(legacy_rows(&Connection::open(&path).unwrap()), expected);
+    assert!(store.sync_outbox(10).unwrap().is_empty());
+    let copy = backup_dir.join(pre_migration_name(11, &utc_stamp(T0)));
+    let old_copy =
+        Connection::open_with_flags(&copy, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(user_version(&copy), 11);
+    assert_eq!(legacy_rows(&old_copy), expected);
+    let integrity: String = old_copy
+        .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(integrity, "ok");
+}
+
+fn legacy_rows(conn: &Connection) -> [String; 6] {
+    [
+        "SELECT groups_raw FROM message",
+        "SELECT hlc_json FROM message",
+        "SELECT value FROM app_setting WHERE key = 'text_size'",
+        "SELECT body FROM draft",
+        "SELECT reply_to_id FROM draft",
+        "SELECT purged_of FROM tombstone WHERE entity = 'message'",
+    ]
+    .map(|sql| conn.query_row(sql, [], |row| row.get(0)).unwrap())
 }
 
 fn schema_of(path: &Path) -> Schema {

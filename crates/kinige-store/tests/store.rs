@@ -33,6 +33,7 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             // Attachments (migration 7).
             "attachment",
             "attachment_local",
+            "change_outbox",
             "chat",
             "draft",
             "draft_attachment",
