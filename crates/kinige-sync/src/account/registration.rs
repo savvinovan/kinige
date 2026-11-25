@@ -1,5 +1,7 @@
 //! Registration's save gate and durable idempotent request (ADR-0001 §8.3 and appendix §A.5).
 
+mod collision;
+
 use super::pending::{SAVED, save_words, with_flags};
 use super::saved::corrupt;
 use super::{AccountError, Accounts, SecretSlot, Session, blocking, login_id, take_token};
@@ -18,6 +20,7 @@ use uuid::Uuid;
 const FIXED: usize = 4 + KEY_LEN;
 const MAX_ENDPOINT: usize = 4096;
 const LOGIN_TAKEN: u8 = 2;
+const ACCOUNT_ID_TAKEN: u8 = 4;
 
 impl Accounts {
     /// Saves the registration request before returning the 24-word phrase for display. The password is used only in memory.
@@ -94,6 +97,14 @@ impl Accounts {
                 self.persist(
                     SecretSlot::PendingCredentials,
                     with_flags(&stored, registration.flags | LOGIN_TAKEN)?,
+                )
+                .await?;
+                return Err(error.into());
+            }
+            Err(error @ HttpError::Rejected(Rejection::AccountIdTaken)) => {
+                self.persist(
+                    SecretSlot::PendingCredentials,
+                    with_flags(&stored, registration.flags | ACCOUNT_ID_TAKEN)?,
                 )
                 .await?;
                 return Err(error.into());
@@ -244,7 +255,10 @@ fn decode<'a>(endpoint: &str, stored: &'a SecretBytes) -> Result<Prepared<'a>, A
     let layout = raw.first_chunk::<4>().ok_or_else(corrupt)?;
     let &[version, flags, high, low] = layout;
     let length = usize::from(u16::from_be_bytes([high, low]));
-    if version != 1 || flags & !(SAVED | LOGIN_TAKEN) != 0 || length > MAX_ENDPOINT {
+    if version != 1
+        || flags & !(SAVED | LOGIN_TAKEN | ACCOUNT_ID_TAKEN) != 0
+        || length > MAX_ENDPOINT
+    {
         return Err(corrupt());
     }
     let key = raw
