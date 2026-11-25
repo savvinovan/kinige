@@ -1,5 +1,6 @@
 //! Registration's save gate and durable idempotent request (ADR-0001 §8.3 and appendix §A.5).
 
+use super::pending::{SAVED, save_words, with_flags};
 use super::saved::corrupt;
 use super::{AccountError, Accounts, SecretSlot, Session, blocking, login_id, take_token};
 use crate::http::{ACCOUNT_CAP, HttpError, Rejection};
@@ -16,7 +17,6 @@ use uuid::Uuid;
 // Vault data: version, flags, endpoint length, raw DEK, endpoint and original request JSON.
 const FIXED: usize = 4 + KEY_LEN;
 const MAX_ENDPOINT: usize = 4096;
-const SAVED: u8 = 1;
 const LOGIN_TAKEN: u8 = 2;
 
 impl Accounts {
@@ -48,16 +48,12 @@ impl Accounts {
         save: impl FnOnce(&str) -> Result<bool, AccountError> + Send + 'static,
     ) -> Result<bool, AccountError> {
         let memory = self.mutation.lock().await;
-        let words = memory.as_ref().ok_or(AccountError::SaveRequired)?;
         let stored = self
             .load(SecretSlot::PendingCredentials)
             .await?
             .ok_or(AccountError::NoPending)?;
         let registration = decode(self.http.endpoint(), &stored)?;
-        let phrase = SecretBytes::new(words.phrase().as_bytes().to_vec());
-        let written =
-            blocking(move || save(std::str::from_utf8(phrase.as_slice()).map_err(|_| corrupt())?))
-                .await?;
+        let written = save_words(memory.as_ref(), save).await?;
         if written {
             self.persist(
                 SecretSlot::PendingCredentials,
@@ -221,12 +217,6 @@ fn pack(
     record.extend(endpoint.as_bytes());
     record.extend(request);
     Ok(SecretBytes::new(record))
-}
-
-fn with_flags(stored: &SecretBytes, flags: u8) -> Result<SecretBytes, AccountError> {
-    let mut bytes = stored.as_slice().to_vec();
-    *bytes.get_mut(1).ok_or_else(corrupt)? = flags;
-    Ok(SecretBytes::new(bytes))
 }
 
 struct Prepared<'a> {

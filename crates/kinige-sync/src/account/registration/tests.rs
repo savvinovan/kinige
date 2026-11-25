@@ -1,38 +1,9 @@
 use super::*;
-use crate::{SecretVault, SyncHttp, Token, VaultError};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use crate::account::tests::{MemoryVault, read_request, reply, reply_status};
+use crate::{SecretVault, SyncHttp, Token};
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
-
-#[derive(Default)]
-struct MemoryVault(Mutex<HashMap<SecretSlot, Vec<u8>>>);
-
-impl SecretVault for MemoryVault {
-    fn load(&self, slot: SecretSlot) -> Result<Option<SecretBytes>, VaultError> {
-        Ok(self
-            .0
-            .lock()
-            .unwrap()
-            .get(&slot)
-            .cloned()
-            .map(SecretBytes::new))
-    }
-
-    fn replace(&self, slot: SecretSlot, bytes: &SecretBytes) -> Result<(), VaultError> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert(slot, bytes.as_slice().to_vec());
-        Ok(())
-    }
-
-    fn remove(&self, slot: SecretSlot) -> Result<(), VaultError> {
-        self.0.lock().unwrap().remove(&slot);
-        Ok(())
-    }
-}
+use tokio::net::TcpListener;
 
 #[tokio::test]
 async fn restart_restores_a_saved_key_and_server_even_without_connectivity() {
@@ -350,38 +321,4 @@ async fn a_lower_profile_is_refused_before_sending_the_password_proof() {
         )))
     ));
     server.await.unwrap();
-}
-
-async fn read_request(conn: &mut TcpStream, expected: &str) -> Vec<u8> {
-    let mut read = BufReader::new(conn);
-    let mut line = String::new();
-    read.read_line(&mut line).await.unwrap();
-    assert_eq!(line, expected);
-    let mut length = None;
-    loop {
-        line.clear();
-        assert_ne!(read.read_line(&mut line).await.unwrap(), 0);
-        if line == "\r\n" {
-            break;
-        }
-        if let Some(value) = line.strip_prefix("content-length: ") {
-            length = Some(value.trim().parse::<usize>().unwrap());
-        }
-    }
-    let mut body = vec![0; length.unwrap()];
-    read.read_exact(&mut body).await.unwrap();
-    body
-}
-
-async fn reply(conn: &mut TcpStream, body: &str) {
-    reply_status(conn, "200 OK", body).await;
-}
-
-async fn reply_status(conn: &mut TcpStream, status: &str, body: &str) {
-    let header = format!(
-        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    conn.write_all(header.as_bytes()).await.unwrap();
-    conn.write_all(body.as_bytes()).await.unwrap();
 }

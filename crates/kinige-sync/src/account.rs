@@ -1,8 +1,12 @@
 //! Account credentials (ADR-0001 §§8.2–8.8). Persistence uses the desktop's secret vault; SQLite never receives these bytes.
 
+mod pending;
 mod recovery_pdf;
 mod registration;
+mod reissue;
 mod saved;
+#[cfg(test)]
+mod tests;
 pub use recovery_pdf::save_recovery_pdf;
 
 use crate::http::{ACCOUNT_CAP, HttpError, SyncHttp, Token};
@@ -52,6 +56,7 @@ pub enum AccountError {
     NoPending,
     SaveRequired,
     RecoverySave,
+    CredentialsChanged,
     WrongAccount,
     WrongEndpoint,
 }
@@ -68,6 +73,7 @@ impl fmt::Display for AccountError {
             Self::NoPending => f.write_str("no prepared credential operation"),
             Self::SaveRequired => f.write_str("save the recovery words to continue"),
             Self::RecoverySave => f.write_str("could not save the recovery PDF"),
+            Self::CredentialsChanged => f.write_str("the account credentials have changed"),
             Self::WrongAccount => f.write_str("the journal already uses another account"),
             Self::WrongEndpoint => f.write_str("credentials belong to another sync server"),
         }
@@ -153,18 +159,30 @@ impl Accounts {
         expected_account: Option<&str>,
     ) -> Result<Session, AccountError> {
         let _serial = self.mutation.lock().await;
-        if self.load(SecretSlot::PendingCredentials).await?.is_some() {
-            return Err(AccountError::Pending);
-        }
         let login = login_id(login)?;
         let previous = self.load_session().await?;
         let previous = previous.as_ref();
         if previous.is_some_and(|session| session.login != login) {
             return Err(AccountError::WrongAccount);
         }
-        let (proof, salt, profile) = self
+        if let Some(stored) = self.load(SecretSlot::PendingCredentials).await? {
+            let previous = previous.ok_or(AccountError::Pending)?;
+            reissue::check_account(self.http.endpoint(), &stored, previous)?;
+        }
+        let proof = self
             .prove(&login, password, previous.map(|session| session.profile))
             .await?;
+        self.login_with_proof(login, previous, expected_account, &proof)
+            .await
+    }
+
+    async fn login_with_proof(
+        &self,
+        login: String,
+        previous: Option<&Session>,
+        expected_account: Option<&str>,
+        proof: &PasswordProof,
+    ) -> Result<Session, AccountError> {
         let replacing = previous.map(|session| session.token.as_base64());
         let reply: LoginReply = self
             .http
@@ -173,7 +191,7 @@ impl Accounts {
                 None,
                 &serde_json::json!({
                     "login": login,
-                    "auth_key": URL_SAFE_NO_PAD.encode(proof.0.as_bytes()),
+                    "auth_key": URL_SAFE_NO_PAD.encode(proof.auth.as_bytes()),
                     "replaces": replacing,
                 }),
                 ACCOUNT_CAP,
@@ -189,11 +207,23 @@ impl Accounts {
             return Err(HttpError::BadResponse.into());
         }
         let wrapped = fixed::<WRAP_LEN>(&reply.wrap_pw)?;
-        let dek = unwrap_pw(&wrapped, &proof.1, &account, reply.key_id, &salt, profile)?;
+        let dek = unwrap_pw(
+            &wrapped,
+            &proof.kek,
+            &account,
+            reply.key_id,
+            &proof.salt,
+            proof.profile,
+        )?;
+        if previous.is_some_and(|session| {
+            session.dek.key_id() != dek.key_id() || !session.dek.key().ct_eq(dek.key())
+        }) {
+            return Err(AccountError::WrongAccount);
+        }
         let session = Session {
             account_id: reply.account_id,
             login,
-            profile,
+            profile: proof.profile,
             credential_version: reply.credential_version,
             dek,
             token: take_token(reply.token)?,
@@ -207,7 +237,7 @@ impl Accounts {
         login: &str,
         password: Password,
         seen: Option<Profile>,
-    ) -> Result<((AuthKey, KekPw), [u8; SALT_LEN], Profile), AccountError> {
+    ) -> Result<PasswordProof, AccountError> {
         let params: LoginParams = self
             .http
             .json(
@@ -219,12 +249,16 @@ impl Accounts {
             .await?;
         let profile = Profile::from_server(params.profile, seen)?;
         let salt = fixed::<SALT_LEN>(&params.salt)?;
-        let proof = blocking(move || {
+        blocking(move || {
             let root = keys::derive_pw_root(&password, &salt, profile)?;
-            Ok((keys::pw_auth_key(&root)?, keys::pw_kek(&root)?))
+            Ok(PasswordProof {
+                auth: keys::pw_auth_key(&root)?,
+                kek: keys::pw_kek(&root)?,
+                salt,
+                profile,
+            })
         })
-        .await?;
-        Ok((proof, salt, profile))
+        .await
     }
 
     async fn load_session(&self) -> Result<Option<Session>, AccountError> {
@@ -262,6 +296,13 @@ impl Accounts {
 struct LoginParams {
     salt: String,
     profile: u8,
+}
+
+struct PasswordProof {
+    auth: AuthKey,
+    kek: KekPw,
+    salt: [u8; SALT_LEN],
+    profile: Profile,
 }
 
 #[derive(Deserialize)]
