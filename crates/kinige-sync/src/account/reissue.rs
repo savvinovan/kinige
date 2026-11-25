@@ -37,6 +37,7 @@ impl Accounts {
                 &proof,
             )
             .await?;
+        self.save_session(&current).await?;
         let account = AccountId::parse(&current.account_id).ok_or_else(corrupt)?;
         let (request, words) =
             blocking(move || prepare(account, &current.dek, &proof.auth)).await?;

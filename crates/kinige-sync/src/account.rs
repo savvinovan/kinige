@@ -1,5 +1,6 @@
 //! Account credentials (ADR-0001 §§8.2–8.8). Persistence uses the desktop's secret vault; SQLite never receives these bytes.
 
+mod password;
 mod pending;
 mod recovery_pdf;
 mod registration;
@@ -172,8 +173,11 @@ impl Accounts {
         let proof = self
             .prove(&login, password, previous.map(|session| session.profile))
             .await?;
-        self.login_with_proof(login, previous, expected_account, &proof)
-            .await
+        let session = self
+            .login_with_proof(login, previous, expected_account, &proof)
+            .await?;
+        self.save_session(&session).await?;
+        Ok(session)
     }
 
     async fn login_with_proof(
@@ -220,16 +224,14 @@ impl Accounts {
         }) {
             return Err(AccountError::WrongAccount);
         }
-        let session = Session {
+        Ok(Session {
             account_id: reply.account_id,
             login,
             profile: proof.profile,
             credential_version: reply.credential_version,
             dek,
             token: take_token(reply.token)?,
-        };
-        self.save_session(&session).await?;
-        Ok(session)
+        })
     }
 
     async fn prove(
