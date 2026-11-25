@@ -41,7 +41,7 @@ impl Accounts {
         let (stored, phrase) = blocking(move || prepare(&endpoint, &login, &password)).await?;
         self.persist(SecretSlot::PendingCredentials, stored).await?;
         let shown = SecretBytes::new(phrase.phrase().as_bytes().to_vec());
-        *words = Some(phrase);
+        words.shown = Some(phrase);
         Ok(shown)
     }
 
@@ -56,7 +56,7 @@ impl Accounts {
             .await?
             .ok_or(AccountError::NoPending)?;
         let registration = decode(self.http.endpoint(), &stored)?;
-        let written = save_words(memory.as_ref(), save).await?;
+        let written = save_words(memory.shown.as_ref(), save).await?;
         if written {
             self.persist(
                 SecretSlot::PendingCredentials,
@@ -123,7 +123,7 @@ impl Accounts {
         };
         self.save_session(&session).await?;
         self.forget(SecretSlot::PendingCredentials).await?;
-        *words = None;
+        words.shown = None;
         Ok(session)
     }
 
@@ -136,7 +136,7 @@ impl Accounts {
             }
             self.forget(SecretSlot::PendingCredentials).await?;
         }
-        *words = None;
+        words.shown = None;
         Ok(())
     }
 

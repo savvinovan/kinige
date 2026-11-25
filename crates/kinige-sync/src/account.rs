@@ -2,6 +2,7 @@
 
 mod password;
 mod pending;
+mod recovery;
 mod recovery_pdf;
 mod registration;
 mod reissue;
@@ -15,7 +16,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinige_crypto::ids::normalize_login;
 use kinige_crypto::keys::{self, SALT_LEN};
-use kinige_crypto::secret::{AuthKey, KekPw, Password, SecretBytes};
+use kinige_crypto::secret::{AuthKey, KekPw, Password, RcAuthKey, SecretBytes};
 use kinige_crypto::words::Words;
 use kinige_crypto::wrap::{WRAP_LEN, unwrap_pw};
 use kinige_crypto::{AccountId, CryptoError, Dek, Profile};
@@ -58,6 +59,7 @@ pub enum AccountError {
     SaveRequired,
     RecoverySave,
     CredentialsChanged,
+    ReenterRecoveryWords,
     WrongAccount,
     WrongEndpoint,
 }
@@ -75,6 +77,9 @@ impl fmt::Display for AccountError {
             Self::SaveRequired => f.write_str("save the recovery words to continue"),
             Self::RecoverySave => f.write_str("could not save the recovery PDF"),
             Self::CredentialsChanged => f.write_str("the account credentials have changed"),
+            Self::ReenterRecoveryWords => {
+                f.write_str("enter the previous recovery words to continue")
+            }
             Self::WrongAccount => f.write_str("the journal already uses another account"),
             Self::WrongEndpoint => f.write_str("credentials belong to another sync server"),
         }
@@ -114,8 +119,14 @@ pub struct Session {
 pub struct Accounts {
     http: SyncHttp,
     vault: Arc<dyn SecretVault>,
-    // The phrase is kept only in memory. The lock also serializes changes to the durable credential slots.
-    mutation: Mutex<Option<Words>>,
+    // The displayed phrase and the old recovery proof stay in memory, serialized with vault mutations.
+    mutation: Mutex<CredentialMemory>,
+}
+
+#[derive(Default)]
+struct CredentialMemory {
+    shown: Option<Words>,
+    old_recovery: Option<RcAuthKey>,
 }
 
 impl Accounts {
@@ -123,7 +134,7 @@ impl Accounts {
         Self {
             http,
             vault,
-            mutation: Mutex::new(None),
+            mutation: Mutex::new(CredentialMemory::default()),
         }
     }
 

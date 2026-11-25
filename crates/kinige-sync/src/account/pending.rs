@@ -1,6 +1,7 @@
 use super::saved::corrupt;
 use super::{AccountError, blocking};
 use crate::http::HttpError;
+use kinige_crypto::AccountId;
 use kinige_crypto::secret::SecretBytes;
 use kinige_crypto::words::Words;
 
@@ -44,6 +45,7 @@ pub(super) fn pack(
 }
 
 pub(super) struct Pending<'a> {
+    pub(super) account: &'a str,
     pub(super) flags: u8,
     pub(super) version: u64,
     pub(super) request: &'a [u8],
@@ -53,6 +55,19 @@ pub(super) fn unpack<'a>(
     kind: u8,
     endpoint: &str,
     account: &str,
+    stored: &'a SecretBytes,
+    allowed_flags: u8,
+) -> Result<Pending<'a>, AccountError> {
+    let prepared = inspect(kind, endpoint, stored, allowed_flags)?;
+    if prepared.account != account {
+        return Err(AccountError::WrongAccount);
+    }
+    Ok(prepared)
+}
+
+pub(super) fn inspect<'a>(
+    kind: u8,
+    endpoint: &str,
     stored: &'a SecretBytes,
     allowed_flags: u8,
 ) -> Result<Pending<'a>, AccountError> {
@@ -70,9 +85,11 @@ pub(super) fn unpack<'a>(
     if flags & !allowed_flags != 0 || version == 0 {
         return Err(corrupt());
     }
-    if bytes.get(12..48) != Some(account.as_bytes()) {
-        return Err(AccountError::WrongAccount);
-    }
+    let account = bytes
+        .get(12..48)
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .filter(|id| AccountId::parse(id).is_some())
+        .ok_or_else(corrupt)?;
     let end = 48 + usize::from(u16::from_be_bytes([high, low]));
     if bytes.get(48..end) != Some(endpoint.as_bytes()) {
         return Err(AccountError::WrongEndpoint);
@@ -82,6 +99,7 @@ pub(super) fn unpack<'a>(
         .filter(|bytes| !bytes.is_empty())
         .ok_or_else(corrupt)?;
     Ok(Pending {
+        account,
         flags,
         version,
         request,

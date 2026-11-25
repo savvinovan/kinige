@@ -50,7 +50,7 @@ impl Accounts {
         )?;
         self.persist(SecretSlot::PendingCredentials, stored).await?;
         let shown = SecretBytes::new(words.phrase().as_bytes().to_vec());
-        *memory = Some(words);
+        memory.shown = Some(words);
         Ok(shown)
     }
 
@@ -61,7 +61,7 @@ impl Accounts {
         let memory = self.mutation.lock().await;
         let (current, stored) = self.reissue_context().await?;
         let prepared = bound(self.http.endpoint(), &stored, &current)?;
-        let written = pending::save_words(memory.as_ref(), save).await?;
+        let written = pending::save_words(memory.shown.as_ref(), save).await?;
         if written {
             self.persist(
                 SecretSlot::PendingCredentials,
@@ -90,7 +90,7 @@ impl Accounts {
             )
             .await?;
         self.forget(SecretSlot::PendingCredentials).await?;
-        *memory = None;
+        memory.shown = None;
         Ok(())
     }
 
@@ -101,7 +101,7 @@ impl Accounts {
             return Err(AccountError::Pending);
         }
         self.forget(SecretSlot::PendingCredentials).await?;
-        *memory = None;
+        memory.shown = None;
         Ok(())
     }
 
@@ -142,7 +142,7 @@ impl Accounts {
             Err(error) => return Err(error.into()),
         };
         self.forget(SecretSlot::PendingCredentials).await?;
-        *memory = None;
+        memory.shown = None;
         Ok(valid)
     }
 
