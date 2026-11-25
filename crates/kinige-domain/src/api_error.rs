@@ -49,6 +49,11 @@ pub enum ErrorCode {
     DatabaseTooNew,
     /// The backup before a database upgrade could not be completed.
     MigrationBackupFailed,
+    SyncServerAddress,
+    SyncOffline,
+    SyncLoginRefused,
+    SyncWrongAccount,
+    SyncKdfProfile,
     /// The backup is not found or cannot be opened.
     BackupNotFound,
     /// The Markdown copy folder could not be renamed (busy with another program, no permissions): the restore did not start,

@@ -1,0 +1,19 @@
+.sync-account,
+.sync-account__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sync-account .button {
+  justify-self: start;
+}
+
+.sync-account__identity,
+.sync-account__privacy {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sync-account__privacy {
+  color: var(--color-text-secondary);
+}

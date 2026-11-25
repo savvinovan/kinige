@@ -10,6 +10,7 @@ import { WaveformSourceContext, type WaveformSource } from "../../voice/waveform
 import { DatabaseUpgradeScreen } from "../recovery/DatabaseUpgradeScreen";
 import { RecoveryScreen } from "../recovery/RecoveryScreen";
 import { TooNewScreen } from "../recovery/TooNewScreen";
+import { SyncAccountProvider } from "../sync/SyncAccountProvider";
 import { useInputModality } from "../useInputModality";
 import { MainWindow } from "./MainWindow";
 import { loadStartup } from "./startupSettings";
@@ -101,7 +102,9 @@ export function AppRoot({ api, initialSettings, startup }: AppRootProps) {
   if (!recovery) {
     return (
       <WaveformSourceContext.Provider value={waveforms}>
-        <MainWindow api={api} initialSettings={settings} />
+        <SyncAccountProvider api={api}>
+          <MainWindow api={api} initialSettings={settings} />
+        </SyncAccountProvider>
       </WaveformSourceContext.Provider>
     );
   }

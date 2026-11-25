@@ -1,0 +1,255 @@
+//! Account activation and one supervised sync worker for the open journal.
+
+use kinige_crypto::secret::Password;
+use kinige_domain::sync_ui::{SyncStatus, SyncView};
+use kinige_domain::{ApiError, ErrorCode};
+use kinige_store::{Store, StoreError};
+use kinige_sync::{
+    AccountError, Accounts, HttpError, NativeVault, SecretVault, Session, SyncCycle, SyncError,
+    SyncHttp, SyncRunner, VaultError,
+};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tokio::sync::{Mutex as AsyncMutex, Notify};
+use tokio::task::JoinHandle;
+
+type ApiResult<T> = Result<T, ApiError>;
+const STATUS_CHANGED: &str = "sync-status-changed";
+
+#[derive(Default)]
+pub(crate) struct DesktopSync {
+    worker: Arc<AsyncMutex<Option<JoinHandle<()>>>>,
+    view: Arc<Mutex<SyncView>>,
+    wake: Arc<Notify>,
+}
+
+impl DesktopSync {
+    fn view(&self) -> SyncView {
+        self.view
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn start_worker<R: Runtime>(
+        &self,
+        worker: &mut Option<JoinHandle<()>>,
+        app: AppHandle<R>,
+        runner: SyncRunner,
+        next: SyncView,
+    ) {
+        if let Some(previous) = worker.take() {
+            previous.abort();
+        }
+        *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
+        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+        *worker = Some(tokio::spawn(supervise(
+            app,
+            runner,
+            Arc::clone(&self.view),
+            Arc::clone(&self.wake),
+        )));
+    }
+}
+
+pub(crate) fn start<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    let store = app.state::<Store>().inner().clone();
+    tauri::async_runtime::spawn(async move {
+        let device = app.state::<DesktopSync>();
+        let mut worker = device.worker.lock().await;
+        if worker.is_some() {
+            return;
+        }
+        let Ok((true, account)) = local({
+            let store = store.clone();
+            move || store.sync_account()
+        })
+        .await
+        else {
+            return;
+        };
+        let result = resume(&app, store).await;
+        match result {
+            Ok(Some((runner, view))) => device.start_worker(&mut worker, app.clone(), runner, view),
+            Ok(None) if account.is_some() => {
+                set_status(&app, &device.view, SyncStatus::LoginRequired)
+            }
+            Ok(None) => {}
+            Err(_) => set_status(&app, &device.view, SyncStatus::Blocked),
+        }
+    });
+}
+
+#[tauri::command]
+pub(crate) fn sync_status(sync: State<'_, DesktopSync>) -> SyncView {
+    sync.view()
+}
+
+#[tauri::command]
+pub(crate) fn sync_now(sync: State<'_, DesktopSync>) {
+    sync.wake.notify_one();
+}
+
+#[tauri::command]
+pub(crate) async fn sync_login<R: Runtime>(
+    app: AppHandle<R>,
+    server: String,
+    login: String,
+    password: String,
+) -> ApiResult<SyncView> {
+    let password = Password::new(password.into_bytes());
+    let http = SyncHttp::new(&server).map_err(|error| account_error(AccountError::Http(error)))?;
+    if password.is_empty() || password.len() > 4096 || login.len() > 254 {
+        return Err(ErrorCode::SyncLoginRefused.into());
+    }
+    let store = app
+        .try_state::<Store>()
+        .ok_or_else(|| ApiError::from(ErrorCode::Internal))?
+        .inner()
+        .clone();
+    let device = app.state::<DesktopSync>();
+    let mut worker = device.worker.lock().await;
+    let bound = local({
+        let store = store.clone();
+        move || {
+            let (_, account) = store.sync_account()?;
+            store.mark_sync_setup_started()?;
+            Ok(account)
+        }
+    })
+    .await?;
+    let vault = vault(&app, &store)?;
+    let accounts = Accounts::new(http.clone(), vault.clone());
+    let session = accounts
+        .login_for_account(&login, password, bound.as_deref())
+        .await
+        .map_err(account_error)?;
+    let (runner, view) = activated(store, http, session, &vault).await?;
+    device.start_worker(&mut worker, app.clone(), runner, view.clone());
+    Ok(view)
+}
+
+async fn resume<R: Runtime>(
+    app: &AppHandle<R>,
+    store: Store,
+) -> ApiResult<Option<(SyncRunner, SyncView)>> {
+    let vault = vault(app, &store)?;
+    let provider: Arc<dyn SecretVault> = vault.clone();
+    let Some((http, session)) = Accounts::resume(provider).await.map_err(account_error)? else {
+        return Ok(None);
+    };
+    activated(store, http, session, &vault).await.map(Some)
+}
+
+async fn activated(
+    store: Store,
+    http: SyncHttp,
+    session: Session,
+    vault: &NativeVault,
+) -> ApiResult<(SyncRunner, SyncView)> {
+    let view = SyncView {
+        status: SyncStatus::Connecting,
+        login: Some(session.login.clone()),
+        server: Some(http.endpoint().to_string()),
+        file_credentials: vault.using_file_fallback(),
+    };
+    let runner = SyncRunner::new(http, store, session)
+        .await
+        .map_err(|error| match error {
+            SyncError::Store(code) => ApiError::from(code),
+            _ => ErrorCode::Internal.into(),
+        })?;
+    Ok((runner, view))
+}
+
+fn vault<R: Runtime>(app: &AppHandle<R>, store: &Store) -> ApiResult<Arc<NativeVault>> {
+    NativeVault::new(&app.config().identifier, store.data_dir())
+        .map(Arc::new)
+        .map_err(|error| account_error(AccountError::Vault(error)))
+}
+
+async fn local<T: Send + 'static>(
+    call: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
+) -> ApiResult<T> {
+    tokio::task::spawn_blocking(call)
+        .await
+        .map_err(|_| ApiError::from(ErrorCode::Internal))?
+        .map_err(|error| ApiError::from(error.code()))
+}
+
+async fn supervise<R: Runtime>(
+    app: AppHandle<R>,
+    runner: SyncRunner,
+    view: Arc<Mutex<SyncView>>,
+    wake: Arc<Notify>,
+) {
+    loop {
+        let outcome = runner.cycle().await;
+        let enforce_delay = matches!(outcome, Err(SyncError::Http(HttpError::RateLimited(_))));
+        let (status, delay) = match outcome {
+            Ok(SyncCycle::Pulling) => (SyncStatus::Pulling, 250),
+            Ok(SyncCycle::Preparing) => (SyncStatus::Preparing, 250),
+            Ok(SyncCycle::Working) => (SyncStatus::Syncing, 250),
+            Ok(SyncCycle::Current) => (SyncStatus::Current, 20_000),
+            Err(SyncError::Http(HttpError::Auth)) => (SyncStatus::LoginRequired, 0),
+            Err(SyncError::Http(HttpError::Offline | HttpError::Server)) => {
+                (SyncStatus::Offline, 30_000)
+            }
+            Err(SyncError::Http(HttpError::RateLimited(wait))) => {
+                let delay = wait.map_or(30, |wait| wait.as_secs().clamp(1, 86_400));
+                (SyncStatus::Offline, delay * 1000)
+            }
+            Err(SyncError::DeviceClock) => (SyncStatus::ClockSkew, 30_000),
+            Err(SyncError::PleaseUpdate) => (SyncStatus::UpdateRequired, 0),
+            Err(_) => (SyncStatus::Blocked, 0),
+        };
+        set_status(&app, &view, status);
+        if runner.take_journal_changed() {
+            let _ = app.emit_to(
+                crate::capture::MAIN_LABEL,
+                crate::capture::ENTRIES_CHANGED,
+                (),
+            );
+        }
+        if delay == 0 {
+            return;
+        }
+        let pause = tokio::time::sleep(Duration::from_millis(delay));
+        if enforce_delay {
+            pause.await;
+        } else {
+            tokio::select! {
+                () = pause => {}
+                () = wake.notified() => {}
+            }
+        }
+    }
+}
+
+fn set_status<R: Runtime>(app: &AppHandle<R>, view: &Mutex<SyncView>, status: SyncStatus) {
+    let mut view = view.lock().unwrap_or_else(PoisonError::into_inner);
+    if view.status != status {
+        view.status = status;
+        drop(view);
+        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+    }
+}
+
+fn account_error(error: AccountError) -> ApiError {
+    match error {
+        AccountError::InvalidLogin | AccountError::Http(HttpError::Auth) => {
+            ErrorCode::SyncLoginRefused
+        }
+        AccountError::Http(HttpError::InvalidBase) => ErrorCode::SyncServerAddress,
+        AccountError::Http(HttpError::Offline | HttpError::Server) => ErrorCode::SyncOffline,
+        AccountError::WrongAccount | AccountError::WrongEndpoint => ErrorCode::SyncWrongAccount,
+        AccountError::Crypto(kinige_crypto::CryptoError::Profile(_)) => ErrorCode::SyncKdfProfile,
+        AccountError::Vault(VaultError::Denied) => ErrorCode::SecretStoreDenied,
+        AccountError::Vault(VaultError::Unsupported) => ErrorCode::SecretStoreUnsupported,
+        AccountError::Vault(_) => ErrorCode::SecretStoreUnavailable,
+        _ => ErrorCode::Internal,
+    }
+    .into()
+}

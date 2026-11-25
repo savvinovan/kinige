@@ -33,6 +33,7 @@ import type { SearchPage } from "./generated/SearchPage";
 import type { Settings } from "./generated/Settings";
 import type { ShortcutKind } from "./generated/ShortcutKind";
 import type { StartupState } from "./generated/StartupState";
+import type { SyncView } from "./generated/SyncView";
 import type { JournalGif } from "./generated/JournalGif";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
@@ -162,6 +163,10 @@ export interface KinigeApi {
   /** The journal or the "Database is corrupted" window with a list of backups. */
   startupState(): Promise<StartupState>;
   confirmDatabaseUpgrade(): Promise<StartupState>;
+  syncStatus(): Promise<SyncView>;
+  onSyncStatusChanged(handler: () => void): Promise<() => void>;
+  syncLogin(server: string, login: string, password: string): Promise<SyncView>;
+  syncNow(): Promise<void>;
   /**
    * Restore from the backup `name` (only when the journal is not open; a repeated call during restoring is an error).
    * The reply is where the previous Markdown copy folder was moved.

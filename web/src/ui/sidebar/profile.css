@@ -65,6 +65,17 @@
   background: var(--color-accent-default);
 }
 
+.profile__dot[data-sync="offline"] {
+  background: var(--color-text-tertiary);
+}
+
+.profile__dot[data-sync="loginRequired"],
+.profile__dot[data-sync="clockSkew"],
+.profile__dot[data-sync="updateRequired"],
+.profile__dot[data-sync="blocked"] {
+  background: var(--color-status-error);
+}
+
 /* A long name is truncated with an ellipsis; the avatar and the chevron do not shrink. */
 .profile__name {
   flex: 1;

@@ -120,8 +120,33 @@ impl Accounts {
         self.load_session().await
     }
 
+    /// Reopen the configured endpoint and session without sending credentials or making a network request.
+    pub async fn resume(
+        vault: Arc<dyn SecretVault>,
+    ) -> Result<Option<(SyncHttp, Session)>, AccountError> {
+        blocking(move || {
+            let Some(bytes) = vault.load(SecretSlot::Session)? else {
+                return Ok(None);
+            };
+            let endpoint = saved::endpoint(&bytes)?;
+            let http = SyncHttp::new(endpoint)?;
+            let session = saved::unpack_session(http.endpoint(), &bytes)?;
+            Ok(Some((http, session)))
+        })
+        .await
+    }
+
     /// Checks the server's untrusted profile before running the KDF, then durably saves the unwrapped account and session.
     pub async fn login(&self, login: &str, password: Password) -> Result<Session, AccountError> {
+        self.login_for_account(login, password, None).await
+    }
+
+    pub async fn login_for_account(
+        &self,
+        login: &str,
+        password: Password,
+        expected_account: Option<&str>,
+    ) -> Result<Session, AccountError> {
         let _serial = self.mutation.lock().await;
         if self.load(SecretSlot::PendingCredentials).await?.is_some() {
             return Err(AccountError::Pending);
@@ -150,6 +175,9 @@ impl Accounts {
             )
             .await?;
         let account = AccountId::parse(&reply.account_id).ok_or(HttpError::BadResponse)?;
+        if expected_account.is_some_and(|expected| expected != reply.account_id) {
+            return Err(AccountError::WrongAccount);
+        }
         if reply.credential_version == 0
             || previous.is_some_and(|session| session.account_id != reply.account_id)
         {

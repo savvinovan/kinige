@@ -69,6 +69,12 @@ pub(super) fn unpack_session(endpoint: &str, bytes: &SecretBytes) -> Result<Sess
     })
 }
 
+pub(super) fn endpoint(bytes: &SecretBytes) -> Result<&str, AccountError> {
+    let saved: StoredSession<'_> =
+        serde_json::from_slice(bytes.as_slice()).map_err(|_| corrupt())?;
+    Ok(saved.endpoint)
+}
+
 pub(super) fn corrupt() -> AccountError {
     VaultError::Corrupt.into()
 }

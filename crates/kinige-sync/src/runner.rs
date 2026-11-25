@@ -6,6 +6,7 @@ use crate::{Generation, HttpError, PullResponse, PushOutcome, Session, SyncHttp}
 use kinige_domain::ErrorCode;
 use kinige_store::{BindingStage, Now, OutboxEntry, Store, StoreError, SyncPosition};
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Mutex;
 
 const RECORDS_PER_CYCLE: u16 = 128;
@@ -59,6 +60,7 @@ pub struct SyncRunner {
     session: Session,
     serial: Mutex<Option<SyncError>>,
     downloading: Mutex<()>,
+    journal_changed: AtomicBool,
 }
 
 impl SyncRunner {
@@ -73,6 +75,7 @@ impl SyncRunner {
             session,
             serial: Mutex::new(None),
             downloading: Mutex::new(()),
+            journal_changed: AtomicBool::new(false),
         })
     }
 
@@ -89,6 +92,11 @@ impl SyncRunner {
             *stopped = run.err();
         }
         run
+    }
+
+    /// Refresh the journal after a committed pull or a verified media change.
+    pub fn take_journal_changed(&self) -> bool {
+        self.journal_changed.swap(false, Ordering::AcqRel)
     }
 
     async fn run_cycle(&self) -> Result<SyncCycle, SyncError> {
@@ -114,14 +122,18 @@ impl SyncRunner {
                 let at_head = page.next >= page.head;
                 let progressing = page.next > page.after;
                 let update = now;
-                let next = local(move || {
+                let (next, applied) = local(move || {
                     if !at_head && !progressing {
                         return Err(StoreError::Read("sync page made no progress".into()));
                     }
-                    store.apply_sync_page(page, &update)?;
-                    store.sync_position()?.ok_or_else(binding_missing)
+                    let report = store.apply_sync_page(page, &update)?;
+                    let position = store.sync_position()?.ok_or_else(binding_missing)?;
+                    Ok((position, report.applied))
                 })
                 .await?;
+                if applied > 0 {
+                    self.journal_changed.store(true, Ordering::Release);
+                }
                 if !at_head {
                     return Ok(SyncCycle::Pulling);
                 }
@@ -197,6 +209,7 @@ impl SyncRunner {
                     seq,
                     accepted_purge,
                 } => {
+                    let purge = accepted_purge.is_some();
                     let store = store.clone();
                     local(move || {
                         store.record_sync_ack_with_snapshot(
@@ -208,6 +221,9 @@ impl SyncRunner {
                         )
                     })
                     .await?;
+                    if purge {
+                        self.journal_changed.store(true, Ordering::Release);
+                    }
                 }
                 PushOutcome::Purged => {
                     let store = store.clone();
@@ -219,6 +235,7 @@ impl SyncRunner {
                         )
                     })
                     .await?;
+                    self.journal_changed.store(true, Ordering::Release);
                     needs_pull = true;
                 }
                 PushOutcome::StalePurge | PushOutcome::Stale => needs_pull = true,

@@ -7,6 +7,7 @@ import type { ErrorCode } from "./generated/ErrorCode";
 export const ENTRIES_CHANGED = "entries-changed";
 export const OPEN_CHAT = "open-chat";
 export const DATABASE_CORRUPT = "database-corrupt";
+export const SYNC_STATUS_CHANGED = "sync-status-changed";
 /** The main window is being hidden by a close (`main_window::MAIN_WINDOW_HIDING`): a recording is stopped and kept first (KINIG-156). */
 export const MAIN_WINDOW_HIDING = "main-window-hiding";
 /** Settings changed and an entry is asked to be opened (`settings_window::SETTINGS_CHANGED`, `OPEN_MESSAGE`). */
@@ -45,6 +46,11 @@ const CODES = [
   "database_corrupt",
   "database_too_new",
   "migration_backup_failed",
+  "sync_server_address",
+  "sync_offline",
+  "sync_login_refused",
+  "sync_wrong_account",
+  "sync_kdf_profile",
   "backup_not_found",
   "mirror_folder_busy",
   "import_not_telegram",

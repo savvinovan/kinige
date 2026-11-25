@@ -31,6 +31,8 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 kinige-domain = { path = "../crates/kinige-domain" }
 kinige-store = { path = "../crates/kinige-store" }
+kinige-crypto = { path = "../crates/kinige-crypto" }
+kinige-sync = { path = "../crates/kinige-sync" }
 # tray-icon: the menu bar icon (Tauri core); image-png: the tray icon from a PNG embedded in the binary; macos-private-api: needed
 # by tauri-nspanel (the capture window is a non-activating NSPanel, ADR-0006) and enabled by the `macOSPrivateApi` flag in tauri.conf.json.
 tauri = { version = "2.12", features = ["tray-icon", "image-png", "macos-private-api"] }

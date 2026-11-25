@@ -41,6 +41,26 @@ pub struct SyncPosition {
 }
 
 impl Store {
+    /// Whether the desktop has started setting up sync for this journal and which account it already uses.
+    pub fn sync_account(&self) -> Result<(bool, Option<String>), StoreError> {
+        self.read(|conn| {
+            let account = get_state(conn, "account_id").map_err(read_err)?;
+            let configured = get_state(conn, "account_setup")
+                .map_err(read_err)?
+                .is_some();
+            Ok((configured || account.is_some(), account))
+        })
+    }
+
+    /// Check the credential vault at startup even if the app closed before first binding.
+    pub fn mark_sync_setup_started(&self) -> Result<(), StoreError> {
+        self.write(|conn| {
+            let tx = conn.transaction().map_err(write_err)?;
+            set_state(&tx, "account_setup", "1").map_err(write_err)?;
+            tx.commit().map_err(write_err)
+        })
+    }
+
     /// Installs an already unwrapped and securely saved DEK. On restart the same account resumes at the stored cursor.
     pub fn install_sync_key(&self, account: &str, dek: Dek) -> Result<SyncPosition, StoreError> {
         let id = AccountId::parse(account).ok_or_else(|| invalid("invalid sync account id"))?;

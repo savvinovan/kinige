@@ -1,17 +1,18 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import "../controls/controls.css";
 import { Icon, type IconName } from "../icons/Icon";
+import { AccountContext } from "../sync/accountContext";
 import { NavSlot } from "./ChatTile";
 import { initials } from "./initials";
 import "./profile.css";
 
-const ITEMS = ["settings", "import", "export", "about"] as const;
+const ITEMS = ["settings", "sync", "import", "export", "about"] as const;
 /** With the forest (slice 6) a "Show forest" / "Hide forest" item follows "Settings". */
-const ITEMS_WITH_FOREST = ["settings", "forest", "import", "export", "about"] as const;
+const ITEMS_WITH_FOREST = ["settings", "sync", "forest", "import", "export", "about"] as const;
 type Item = (typeof ITEMS_WITH_FOREST)[number];
 
-const ITEM_ICON: Record<Item, IconName> = { settings: "settings", forest: "forest", import: "download", export: "upload", about: "info" };
+const ITEM_ICON: Record<Item, IconName> = { settings: "settings", sync: "database", forest: "forest", import: "download", export: "upload", about: "info" };
 
 interface ProfileMenuProps {
   /** Name in the profile row; defaults to "Я" / "Me" from the translations. The avatar initials come from it. */
@@ -51,6 +52,7 @@ export function ProfileMenu({
   compact = false,
 }: ProfileMenuProps) {
   const { t } = useTranslation();
+  const sync = useContext(AccountContext);
   const displayName = name ?? t("profile.defaultName");
   const [open, setOpen] = useState(defaultOpen);
   const root = useRef<HTMLDivElement>(null);
@@ -58,6 +60,7 @@ export function ProfileMenu({
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const noteId = useId();
+  const syncStatusId = useId();
 
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
   const focusItem = (index: number) => {
@@ -124,7 +127,7 @@ export function ProfileMenu({
     }
   };
 
-  const handlers: Partial<Record<Item, () => void>> = { settings: onOpenSettings, forest: forestMenu?.onToggle, import: onOpenImport, about: onOpenAbout };
+  const handlers: Partial<Record<Item, () => void>> = { settings: onOpenSettings, sync: sync?.open, forest: forestMenu?.onToggle, import: onOpenImport, about: onOpenAbout };
   const itemAvailable = (item: Item) => handlers[item] !== undefined;
   const itemLabel = (item: Item) => (item === "forest" ? t(forestMenu?.hidden ? "profile.forestShow" : "profile.forestHide") : t(`profile.${item}`));
 
@@ -132,7 +135,7 @@ export function ProfileMenu({
     <div className={compact ? "profile profile--compact" : "profile"} ref={root}>
       {open ? (
         <div className="profile__menu" role="menu" id={menuId} aria-label={t("profile.menu")} ref={menu} onKeyDown={onMenuKeyDown}>
-          {(forestMenu ? ITEMS_WITH_FOREST : ITEMS).map((item) =>
+          {(forestMenu ? ITEMS_WITH_FOREST : ITEMS).filter((item) => item !== "sync" || sync).map((item) =>
             itemAvailable(item) ? (
               <button
                 key={item}
@@ -181,6 +184,7 @@ export function ProfileMenu({
         className="profile__button"
         ref={button}
         aria-label={t("profile.button", { name: displayName })}
+        aria-describedby={sync && sync.status !== "local" ? syncStatusId : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -192,7 +196,9 @@ export function ProfileMenu({
       >
         <span className="profile__avatar" aria-hidden="true">
           {initials(displayName, t("profile.defaultName"))}
-          {statusDot ? <span className="profile__dot" /> : null}
+          {statusDot || (sync && sync.status !== "local") ? (
+            <span className="profile__dot" data-sync={sync?.status} />
+          ) : null}
         </span>
         {compact ? null : (
           <>
@@ -203,6 +209,9 @@ export function ProfileMenu({
           </>
         )}
       </button>
+      {sync && sync.status !== "local" ? (
+        <span className="visually-hidden" id={syncStatusId}>{t(`sync.status.${sync.status}`)}</span>
+      ) : null}
     </div>
   );
 }

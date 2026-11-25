@@ -91,6 +91,7 @@ impl fmt::Display for HttpError {
 impl std::error::Error for HttpError {}
 
 /// A single HTTPS origin or reverse proxy prefix chosen by the user. Redirects are disabled on every call.
+#[derive(Clone)]
 pub struct SyncHttp {
     base: Url,
     client: Client,
@@ -110,6 +111,7 @@ impl SyncHttp {
                 .is_some_and(|host| matches!(host, "127.0.0.1" | "[::1]")),
             _ => false,
         } || base.host_str().is_none()
+            || base.as_str().len() > 1024
             || !base.username().is_empty()
             || base.password().is_some()
             || base.query().is_some()

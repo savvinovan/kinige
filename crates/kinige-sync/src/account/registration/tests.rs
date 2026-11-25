@@ -35,6 +35,30 @@ impl SecretVault for MemoryVault {
 }
 
 #[tokio::test]
+async fn restart_restores_a_saved_key_and_server_even_without_connectivity() {
+    let vault = Arc::new(MemoryVault::default());
+    let http = SyncHttp::new("https://kinige.example.invalid/sync/").unwrap();
+    let session = Session {
+        account_id: "a261e4bf-bae7-4845-bfe9-9eea4e4cd15a".into(),
+        login: "fixture".into(),
+        profile: Profile::P1,
+        credential_version: 2,
+        dek: Dek::new(1, DekKey::from_bytes([10; 32])).unwrap(),
+        token: Token::from_base64(&URL_SAFE_NO_PAD.encode([6; 32])).unwrap(),
+    };
+    let accounts = Accounts::new(http, vault.clone());
+    accounts.save_session(&session).await.unwrap();
+    drop(accounts);
+    let (restored_server, restored) = Accounts::resume(vault).await.unwrap().unwrap();
+    assert_eq!(
+        restored_server.endpoint(),
+        "https://kinige.example.invalid/sync/"
+    );
+    assert!(restored.dek.key().ct_eq(session.dek.key()));
+    assert_eq!(restored.credential_version, 2);
+}
+
+#[tokio::test]
 async fn a_canceled_save_never_sends_and_a_lost_reply_retries_the_same_request_after_restart() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());

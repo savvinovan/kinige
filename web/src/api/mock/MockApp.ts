@@ -3,6 +3,7 @@ import type { AppInfo } from "../generated/AppInfo";
 import type { Language } from "../generated/Language";
 import type { RestoreOutcome } from "../generated/RestoreOutcome";
 import type { StartupState } from "../generated/StartupState";
+import type { SyncView } from "../generated/SyncView";
 import type { MockState } from "./MockState";
 
 const ALLOWED_SCHEMES = ["http:", "https:", "mailto:"];
@@ -15,7 +16,9 @@ export class MockApp {
   restoredFrom: string | null = null;
   /** A restart for the restore was requested. */
   restartRequested = false;
+  sync: SyncView = { status: "local", login: null, server: null, fileCredentials: false };
   private readonly corruptListeners = new Set<() => void>();
+  private readonly syncListeners = new Set<() => void>();
   private readonly hidingListeners = new Set<() => void>();
 
   constructor(private readonly s: MockState) {}
@@ -50,6 +53,27 @@ export class MockApp {
       this.s.startup = { ...this.s.startup, databaseUpgradeRequired: false };
       return this.s.startup;
     });
+  }
+
+  syncStatus(): Promise<SyncView> {
+    return Promise.resolve(this.sync);
+  }
+
+  onSyncStatusChanged(handler: () => void): Promise<() => void> {
+    this.syncListeners.add(handler);
+    return Promise.resolve(() => { this.syncListeners.delete(handler); });
+  }
+
+  syncLogin(server: string, login: string): Promise<SyncView> {
+    return this.s.run("syncLogin", "", () => {
+      this.sync = { status: "connecting", login, server, fileCredentials: false };
+      for (const listener of this.syncListeners) listener();
+      return this.sync;
+    });
+  }
+
+  syncNow(): Promise<void> {
+    return this.s.run("syncNow", "", () => undefined);
   }
 
   restoreBackup(name: string): Promise<RestoreOutcome> {

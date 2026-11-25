@@ -49,7 +49,10 @@ impl SyncRunner {
                 .map_err(|_| StoreError::AttachmentUnreadable)?;
             store.install_sync_blob(&blob, file)
         })
-        .await
+        .await?;
+        self.journal_changed
+            .store(true, std::sync::atomic::Ordering::Release);
+        Ok(())
     }
 
     pub(super) async fn publish_for(&self, row: &OutboxEntry) -> Result<bool, SyncError> {
