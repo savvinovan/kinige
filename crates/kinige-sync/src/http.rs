@@ -4,7 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinige_crypto::secret::SecretBytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
-use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, redirect::Policy};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::fmt;
 use std::time::Duration;
@@ -56,6 +56,7 @@ pub enum Rejection {
     Gone,
     OffsetGap,
     SizeMismatch,
+    NotFound,
     #[serde(other)]
     Other,
 }
@@ -141,13 +142,22 @@ impl SyncHttp {
         path: &[&str],
         token: Option<&Token>,
     ) -> Result<RequestBuilder, HttpError> {
+        self.request(Method::POST, path, token)
+    }
+
+    pub(crate) fn request(
+        &self,
+        method: Method,
+        path: &[&str],
+        token: Option<&Token>,
+    ) -> Result<RequestBuilder, HttpError> {
         let mut url = self.base.clone();
         url.path_segments_mut()
             .map_err(|_| HttpError::InvalidBase)?
             .pop_if_empty()
             .push("v1")
             .extend(path);
-        let request = self.client.post(url);
+        let request = self.client.request(method, url);
         let Some(token) = token else {
             return Ok(request);
         };
@@ -189,6 +199,10 @@ impl SyncHttp {
 }
 
 pub(crate) async fn exchange(request: RequestBuilder, cap: usize) -> Result<Vec<u8>, HttpError> {
+    bounded(successful_response(request).await?, cap).await
+}
+
+pub(crate) async fn successful_response(request: RequestBuilder) -> Result<Response, HttpError> {
     let response = request.send().await.map_err(|_| HttpError::Offline)?;
     let status = response.status();
     match status {
@@ -201,9 +215,8 @@ pub(crate) async fn exchange(request: RequestBuilder, cap: usize) -> Result<Vec<
                 .and_then(|v| v.parse().ok());
             return Err(HttpError::RateLimited(wait.map(Duration::from_secs)));
         }
-        StatusCode::PAYLOAD_TOO_LARGE => return Err(HttpError::TooLarge),
         _ if status.is_server_error() => return Err(HttpError::Server),
-        _ if status.is_success() => return bounded(response, cap).await,
+        _ if status.is_success() => return Ok(response),
         _ => {}
     }
     #[derive(Deserialize)]
@@ -213,10 +226,13 @@ pub(crate) async fn exchange(request: RequestBuilder, cap: usize) -> Result<Vec<
     let body = bounded(response, ACCOUNT_CAP).await?;
     let error =
         serde_json::from_slice::<ErrorBody>(&body).map_or(Rejection::Other, |body| body.error);
+    if status == StatusCode::PAYLOAD_TOO_LARGE && error != Rejection::Quota {
+        return Err(HttpError::TooLarge);
+    }
     Err(HttpError::Rejected(error))
 }
 
-async fn bounded(mut response: Response, cap: usize) -> Result<Vec<u8>, HttpError> {
+pub(crate) async fn bounded(mut response: Response, cap: usize) -> Result<Vec<u8>, HttpError> {
     if response
         .headers()
         .get(CONTENT_ENCODING)
