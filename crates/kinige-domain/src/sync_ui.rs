@@ -20,6 +20,8 @@ pub enum SyncStatus {
     ClockSkew,
     ClockWarning,
     ClockBehind,
+    MediaQuota,
+    MediaUnavailable,
     UpdateRequired,
     Blocked,
 }

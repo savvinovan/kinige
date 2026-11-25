@@ -10,6 +10,20 @@ use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
 impl SyncRunner {
+    pub(super) async fn retire_replaced_blob(
+        &self,
+        position: SyncPosition,
+    ) -> Result<bool, SyncError> {
+        let store = self.store.clone();
+        let Some(blob) = local(move || store.next_retired_sync_blob(position)).await? else {
+            return Ok(false);
+        };
+        self.http.retire_blob(&self.session.token, blob).await?;
+        let store = self.store.clone();
+        local(move || store.record_retired_sync_blob(position.generation, blob)).await?;
+        Ok(true)
+    }
+
     pub(super) async fn probe_restored_blob(
         &self,
         position: SyncPosition,
@@ -82,7 +96,11 @@ impl SyncRunner {
         Ok(())
     }
 
-    pub(super) async fn publish_for(&self, row: &OutboxEntry) -> Result<bool, SyncError> {
+    pub(super) async fn publish_for(
+        &self,
+        position: SyncPosition,
+        row: &OutboxEntry,
+    ) -> Result<bool, SyncError> {
         let account = AccountId::parse(&self.session.account_id).ok_or(HttpError::BadResponse)?;
         let operation = open_operation(&row.envelope, &account, &self.session.dek)
             .map_err(|_| HttpError::BadResponse)?;
@@ -102,6 +120,18 @@ impl SyncRunner {
         let status = self.http.blob_status(&self.session.token, id).await?;
         let already_published = status.state == BlobState::Published;
         if status.state == BlobState::Deleted {
+            let store = self.store.clone();
+            let repaired = local(move || {
+                let blob = store.sync_blob(&operation.header.id)?;
+                if blob.remote_id != id {
+                    return Ok(false);
+                }
+                store.replace_retired_blob(position, &blob, &Now::system())
+            })
+            .await?;
+            if repaired {
+                return Ok(false);
+            }
             return Err(HttpError::Rejected(Rejection::Gone).into());
         }
         let published = if already_published {

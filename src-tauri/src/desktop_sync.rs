@@ -10,8 +10,8 @@ use kinige_domain::sync_ui::{SyncStatus, SyncView};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::{Store, StoreError};
 use kinige_sync::{
-    AccountError, Accounts, HttpError, NativeVault, SavedAccount, SecretVault, Session, SyncCycle,
-    SyncError, SyncHttp, SyncRunner, VaultError, claim_device_identity,
+    AccountError, Accounts, HttpError, NativeVault, Rejection, SavedAccount, SecretVault, Session,
+    SyncCycle, SyncError, SyncHttp, SyncRunner, VaultError, claim_device_identity,
 };
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -279,6 +279,16 @@ async fn supervise<R: Runtime>(
             Err(SyncError::Http(HttpError::RateLimited(wait))) => {
                 let delay = wait.map_or(30, |wait| wait.as_secs().clamp(1, 86_400));
                 (SyncStatus::Offline, delay * 1000)
+            }
+            Err(SyncError::Http(HttpError::Rejected(Rejection::Quota))) => {
+                (SyncStatus::MediaQuota, 30_000)
+            }
+            Err(SyncError::Http(HttpError::Rejected(Rejection::Gone | Rejection::NotFound)))
+            | Err(SyncError::Store(
+                ErrorCode::AttachmentUnreadable | ErrorCode::AttachmentNotFound,
+            )) => (SyncStatus::MediaUnavailable, 30_000),
+            Err(SyncError::Http(HttpError::Rejected(Rejection::Busy))) => {
+                (SyncStatus::Syncing, 5_000)
             }
             Err(SyncError::DeviceClock) => (SyncStatus::ClockSkew, 30_000),
             Err(SyncError::PleaseUpdate) => (SyncStatus::UpdateRequired, 0),

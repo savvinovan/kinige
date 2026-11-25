@@ -11,7 +11,7 @@ use kinige_crypto::blob::seal_blob;
 use kinige_crypto::envelope::peek;
 use kinige_crypto::header::Header;
 use kinige_crypto::secret::{BlobKey, DekKey};
-use kinige_crypto::{AccountId, Dek, open_operation};
+use kinige_crypto::{AccountId, Dek, open_operation, seal_operation};
 use kinige_domain::attachment::{AttachmentState, WAVEFORM_PEAKS};
 use kinige_domain::groups::INBOX_ID;
 use kinige_store::{BindingStage, MediaVariant, PullPage, PulledEnvelope, Store, StoreError};
@@ -300,7 +300,89 @@ fn after_a_server_restore_a_missing_blob_is_queued_under_a_new_key_and_id() {
     let new = open_operation(&current[0].envelope, &account_id, &dek).unwrap();
     let core: serde_json::Value = serde_json::from_str(&new.groups["core"]).unwrap();
     assert_eq!(core["remote_blob_id"], next.remote_id.to_string());
-    assert_ne!(core["blob_key"], old_key);
+    assert!(core["blob_key"] != old_key);
     assert!(store.next_sync_blob_probe(after).unwrap().is_none());
     assert_eq!(store.media(&id, MediaVariant::Full).unwrap().bytes, image);
+    assert!(store.next_retired_sync_blob(after).unwrap().is_none());
+    store.record_sync_ack(10, &current[0].op_id, 1).unwrap();
+    assert_eq!(
+        store.next_retired_sync_blob(after).unwrap(),
+        Some(old.remote_id)
+    );
+    store.record_retired_sync_blob(9, old.remote_id).unwrap();
+    assert_eq!(
+        store.next_retired_sync_blob(after).unwrap(),
+        Some(old.remote_id)
+    );
+    store.record_retired_sync_blob(10, old.remote_id).unwrap();
+    assert!(store.next_retired_sync_blob(after).unwrap().is_none());
+
+    store
+        .set_attachment_details(
+            &id,
+            &kinige_domain::attachment::AttachmentDetailsChanges {
+                name: None,
+                description: Some(Some("A local synthetic description".to_string())),
+                spoiler: None,
+            },
+            &now,
+        )
+        .unwrap();
+    let losing = store.sync_file_outbox(1).unwrap().pop().unwrap();
+    let mut winner = new;
+    let winner_id = uuid::Uuid::now_v7();
+    let mut winner_core = core;
+    winner_core["remote_blob_id"] = serde_json::json!(winner_id.to_string());
+    winner_core["blob_key"] = serde_json::json!("52".repeat(32));
+    let stamp = winner.header.groups.get_mut("core").unwrap();
+    let (clock, _) = kinige_domain::hlc::parse(&stamp.h).unwrap();
+    stamp.h = clock
+        .tick(clock.l)
+        .unwrap()
+        .format(&uuid::Uuid::new_v4().to_string());
+    winner.header.op = uuid::Uuid::new_v4().to_string();
+    winner.groups.insert(
+        "core".to_string(),
+        kinige_domain::jcs::canonical_string(&winner_core).unwrap(),
+    );
+    let sealed = seal_operation(&account_id, &dek, &winner).unwrap();
+    store
+        .apply_sync_page(
+            PullPage {
+                generation: 10,
+                after: 0,
+                next: 2,
+                head: 2,
+                epoch: 0,
+                items: vec![PulledEnvelope {
+                    seq: 2,
+                    entity: "attachment".into(),
+                    id: id.clone(),
+                    op: winner.header.op,
+                    envelope: sealed,
+                }],
+            },
+            &now,
+        )
+        .unwrap();
+    assert_eq!(store.sync_blob(&id).unwrap().remote_id, winner_id);
+    let merged = store.sync_file_outbox(1).unwrap().pop().unwrap();
+    assert_ne!(merged.op_id, losing.op_id);
+    let merged = open_operation(&merged.envelope, &account_id, &dek).unwrap();
+    assert!(merged.groups["core"].contains(&winner_id.to_string()));
+    assert!(merged.groups["description"].contains("A local synthetic description"));
+    let position = store.sync_position().unwrap().unwrap();
+    assert_eq!(
+        store.next_retired_sync_blob(position).unwrap(),
+        Some(old.remote_id)
+    );
+    store.record_retired_sync_blob(10, old.remote_id).unwrap();
+    drop(store);
+    let store = open_without_mirror(dir.path());
+    assert_eq!(
+        store.next_retired_sync_blob(position).unwrap(),
+        Some(next.remote_id)
+    );
+    store.record_retired_sync_blob(10, next.remote_id).unwrap();
+    assert!(store.next_retired_sync_blob(position).unwrap().is_none());
 }

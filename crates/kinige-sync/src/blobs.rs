@@ -29,6 +29,14 @@ pub struct BlobStatus {
 }
 
 impl SyncHttp {
+    /// The server delays removing the object until its backup retention window has passed.
+    pub async fn retire_blob(&self, token: &Token, id: Uuid) -> Result<(), HttpError> {
+        let request = self.request(Method::DELETE, &["blobs", &id.to_string()], Some(token))?;
+        serde_json::from_slice::<serde::de::IgnoredAny>(&exchange(request, ACCOUNT_CAP).await?)
+            .map(|_| ())
+            .map_err(|_| HttpError::BadResponse)
+    }
+
     pub async fn blob_status(&self, token: &Token, id: Uuid) -> Result<BlobStatus, HttpError> {
         let request = self.request(
             Method::GET,

@@ -305,6 +305,15 @@ fn apply_upsert(
     if message_contest {
         conflicts::preserve(tx, keys, id, known, &contests, now_ms)?;
     }
+    if entity == Entity::Attachment
+        && !record.is_read_only()
+        && let Some(core) = incoming.get("core")
+        && core.sv <= kinige_domain::groups::SCHEMA_VERSION
+        && record.get("core") == Some(core)
+        && crate::attachment::retired_blobs::confirm_pull(tx, id, core)?
+    {
+        crate::sync_outbox::enqueue_upsert(tx, Some(keys), entity, id, now_ms)?;
+    }
     sync_binding::observe(tx, entity, id, &incoming)?;
     Ok(())
 }

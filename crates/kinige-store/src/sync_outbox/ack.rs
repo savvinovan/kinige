@@ -98,6 +98,11 @@ impl Store {
                 )
                 .map_err(write_err)?;
                 clock::store_floor(&tx, clock::latest_stamp(&header))?;
+                crate::attachment::retired_blobs::confirm_push(
+                    &tx,
+                    &header,
+                    &generation.to_string(),
+                )?;
                 false
             };
             tx.execute(

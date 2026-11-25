@@ -86,7 +86,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
           <>
             {view.login ? <p className="sync-account__identity">{view.login}</p> : null}
             {view.server ? <p className="sync-account__identity">{view.server}</p> : null}
-            {view.status === "current" || view.status === "offline" ? (
+            {["current", "offline", "mediaQuota", "mediaUnavailable", "clockWarning", "clockBehind", "clockSkew"].includes(view.status) ? (
               <Button variant="secondary" disabled={!!busy} onClick={() => {
                 setError(null);
                 void api.syncNow().catch((reason: unknown) => setError(errorCode(reason)));

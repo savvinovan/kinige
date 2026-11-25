@@ -62,6 +62,8 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             // The sticker library (migration 11): local, not synced.
             "sticker",
             "sticker_pack",
+            "sync_blob_cleanup",
+            "sync_blob_replacement",
             "sync_local_revision",
             "sync_purge_request",
             "sync_remote_seen",
@@ -191,8 +193,6 @@ fn inbox_row_carries_all_six_groups_and_constant_core() {
         )
         .unwrap();
     let groups = parse_groups_raw(&groups_raw).unwrap();
-    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
-    let body_stamp = hlcs["body"]["h"].as_str().unwrap();
     assert_eq!(
         groups.keys().map(String::as_str).collect::<Vec<_>>(),
         ["core", "deleted", "meta", "order", "privacy", "state"]
@@ -392,6 +392,8 @@ fn group_bytes_and_hlc_of_a_sent_message_are_complete() {
         groups.keys().map(String::as_str).collect::<Vec<_>>(),
         ["body", "core", "deleted", "flags", "placement"]
     );
+    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
+    let body_stamp = hlcs["body"]["h"].as_str().unwrap();
     assert_eq!(
         groups["body"].get(),
         format!(

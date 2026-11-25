@@ -110,6 +110,39 @@ fn token() -> Token {
     Token::from_base64(&URL_SAFE_NO_PAD.encode([4; 32])).unwrap()
 }
 
+#[tokio::test]
+async fn retiring_a_blob_can_be_retried_after_the_server_releases_staging() {
+    let id = Uuid::new_v4();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        for (status, response) in [
+            ("409 Conflict", r#"{"error":"busy"}"#),
+            ("200 OK", "{}"),
+            ("200 OK", "{}"),
+        ] {
+            respond(&listener, status, "", response.as_bytes(), |head, body| {
+                assert!(head.starts_with(&format!("DELETE /v1/blobs/{id} HTTP/1.1")));
+                assert!(head.contains(&format!(
+                    "authorization: Bearer {}\r\n",
+                    token().as_base64()
+                )));
+                assert!(body.is_empty());
+            })
+            .await;
+        }
+    });
+    let http = SyncHttp::with_base(&endpoint, false).unwrap();
+    let token = token();
+    assert_eq!(
+        http.retire_blob(&token, id).await,
+        Err(HttpError::Rejected(Rejection::Busy))
+    );
+    http.retire_blob(&token, id).await.unwrap();
+    http.retire_blob(&token, id).await.unwrap();
+    server.await.unwrap();
+}
+
 async fn respond(
     listener: &TcpListener,
     status: &str,

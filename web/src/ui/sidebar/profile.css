@@ -71,6 +71,8 @@
 
 .profile__dot[data-sync="loginRequired"],
 .profile__dot[data-sync="clockWarning"],
+.profile__dot[data-sync="mediaQuota"],
+.profile__dot[data-sync="mediaUnavailable"],
 .profile__dot[data-sync="clockBehind"],
 .profile__dot[data-sync="clockSkew"],
 .profile__dot[data-sync="updateRequired"],

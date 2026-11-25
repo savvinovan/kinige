@@ -10,6 +10,7 @@ mod migration_14;
 mod migration_15;
 mod migration_16;
 mod migration_17;
+mod migration_18;
 pub(crate) mod upgrade;
 pub(crate) use migration_10::MIGRATION_10;
 
@@ -307,6 +308,7 @@ const MIGRATIONS: &[&str] = &[
     migration_15::MIGRATION_15,
     migration_16::MIGRATION_16,
     migration_17::MIGRATION_17,
+    migration_18::MIGRATION_18,
 ];
 
 /// The schema version this app understands.

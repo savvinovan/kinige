@@ -184,11 +184,14 @@ impl SyncRunner {
         if self.push(position, &ordinary).await? {
             return Ok(SyncCycle::Pulling);
         }
+        if self.retire_replaced_blob(position).await? {
+            return Ok(SyncCycle::Working);
+        }
         if self.probe_restored_blob(position).await? {
             return Ok(SyncCycle::Working);
         }
         if let Some(item) = media.first() {
-            if self.publish_for(item).await?
+            if self.publish_for(position, item).await?
                 && self.push(position, std::slice::from_ref(item)).await?
             {
                 return Ok(SyncCycle::Pulling);

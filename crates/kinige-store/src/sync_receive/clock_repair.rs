@@ -200,6 +200,18 @@ impl Repair<'_, '_> {
         if entity == Entity::Revision {
             self.fix_conflict_id(rewritten)?;
         }
+        if entity == Entity::Attachment
+            && let (Some(old), Some(new)) = (
+                original.header.groups.get("core"),
+                rewritten.header.groups.get("core"),
+            )
+            && old.h != new.h
+        {
+            self.tx.execute(
+                "UPDATE sync_blob_replacement SET core_hlc = ?3 WHERE attachment_id = ?1 AND core_hlc = ?2",
+                (&original.header.id, &old.h, &new.h),
+            ).map_err(write_err)?;
+        }
         let Some(mut live) = projection::load_record(self.tx, entity, &original.header.id)? else {
             return Ok(());
         };

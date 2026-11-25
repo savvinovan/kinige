@@ -14,6 +14,7 @@ mod faults;
 mod media;
 mod open;
 mod promote;
+pub(crate) mod retired_blobs;
 mod rows;
 mod sweep;
 mod sync_blob;

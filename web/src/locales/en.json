@@ -305,6 +305,8 @@
       "clockSkew": "The server rejected the device time. Check the system clock.",
       "clockWarning": "A sync timestamp is more than 10 minutes ahead of this device. Check the clocks on your devices.",
       "clockBehind": "This device is more than a day behind a sync timestamp. A newer version may replace edits you make here until you fix the clock.",
+      "mediaQuota": "The server has reached its attachment quota. Text entries can still sync.",
+      "mediaUnavailable": "Some attachments are unavailable. Text entries can still sync.",
       "updateRequired": "Update Kinige to resume sync.",
       "blocked": "Sync paused after an error."
     }

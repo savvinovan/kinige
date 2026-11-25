@@ -16,6 +16,36 @@ use uuid::Uuid;
 pub(crate) const BLOB_PROBE_AFTER: &str = "blob_probe_after";
 
 impl Store {
+    /// Handles an explicit retired-blob reply outside generation scans.
+    pub fn replace_retired_blob(
+        &self,
+        expected: SyncPosition,
+        blob: &SyncBlob,
+        now: &Now,
+    ) -> Result<bool, StoreError> {
+        let blob = blob.clone();
+        let at = now.ms;
+        let old = blob.remote_id;
+        let changed = self.write_with_sync(move |conn, keys| {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            keys_for_account(&tx, keys)?;
+            if expected.binding != BindingStage::Complete
+                || sync_binding::position(&tx)? != expected
+            {
+                return Ok(false);
+            }
+            let changed = replace_if_local(&tx, keys, &blob, at)?;
+            tx.commit().map_err(write_err)?;
+            Ok(changed)
+        })?;
+        if changed {
+            self.forget_sync_blob_spool(old);
+        }
+        Ok(changed)
+    }
+
     /// The next locally held blob to check after a restored server. The position is durable across restarts.
     pub fn next_sync_blob_probe(
         &self,
@@ -76,10 +106,7 @@ impl Store {
             {
                 return Ok(false);
             }
-            let changed = unavailable && rewrite_unavailable(&tx, &blob, at)?;
-            if changed {
-                enqueue_upsert(&tx, keys, Entity::Attachment, &blob.attachment_id, at)?;
-            }
+            let changed = unavailable && replace_if_local(&tx, keys, &blob, at)?;
             set_state(&tx, BLOB_PROBE_AFTER, &blob.attachment_id).map_err(write_err)?;
             tx.commit().map_err(write_err)?;
             Ok(changed)
@@ -89,6 +116,19 @@ impl Store {
         }
         Ok(())
     }
+}
+
+fn replace_if_local(
+    tx: &Transaction<'_>,
+    keys: Option<&crate::sync_outbox::SyncKeys>,
+    blob: &SyncBlob,
+    at: i64,
+) -> Result<bool, StoreError> {
+    let changed = rewrite_unavailable(tx, blob, at)?;
+    if changed {
+        enqueue_upsert(tx, keys, Entity::Attachment, &blob.attachment_id, at)?;
+    }
+    Ok(changed)
 }
 
 fn rewrite_unavailable(tx: &Transaction<'_>, blob: &SyncBlob, at: i64) -> Result<bool, StoreError> {
@@ -123,8 +163,9 @@ fn rewrite_unavailable(tx: &Transaction<'_>, blob: &SyncBlob, at: i64) -> Result
     tx.execute(
         "UPDATE attachment SET remote_blob_id = ?2, blob_key = ?3, groups_raw = ?4, hlc_json = ?5, schema_version = ?6 \
          WHERE id = ?1",
-        (id, remote_id, encoded, rewritten.groups_raw, rewritten.hlc_json, rewritten.schema_version),
+        (id, &remote_id, encoded, rewritten.groups_raw, rewritten.hlc_json, rewritten.schema_version),
     ).map_err(write_err)?;
+    super::retired_blobs::register(tx, id, blob.remote_id, &remote_id, &stamp)?;
     // The new full envelope covers every still-pending group on this attachment.
     tx.execute(
         "DELETE FROM change_outbox WHERE entity = 'attachment' AND entity_id = ?1 AND kind = 'upsert' AND acked_seq IS NULL",
