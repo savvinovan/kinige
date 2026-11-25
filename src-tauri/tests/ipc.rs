@@ -44,7 +44,16 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
     );
     for label in ["capture", "settings"] {
         let other = window(&fixture, label);
-        for command in ["sync_status", "sync_now", "sync_login"] {
+        for command in [
+            "sync_status",
+            "sync_now",
+            "sync_login",
+            "sync_reissue_status",
+            "sync_prepare_reissue",
+            "sync_save_reissue",
+            "sync_submit_reissue",
+            "sync_cancel_reissue",
+        ] {
             assert!(is_acl_denial(
                 &call(&other, command, json!({})).unwrap_err()
             ));
@@ -69,6 +78,22 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
         json!({"code":"sync_login_refused"})
     );
     assert!(call(&main, "sync_login", json!({"server":27, "login":null})).is_err());
+    assert_eq!(
+        call(&main, "sync_reissue_status", json!({})).unwrap(),
+        json!("none")
+    );
+    assert_eq!(
+        call(&main, "sync_prepare_reissue", json!({"password":""})).unwrap_err(),
+        json!({"code":"sync_login_refused"})
+    );
+    assert!(
+        call(
+            &main,
+            "sync_prepare_reissue",
+            json!({"password":["fixture"]})
+        )
+        .is_err()
+    );
 }
 
 #[test]

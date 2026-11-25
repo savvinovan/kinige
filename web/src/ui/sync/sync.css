@@ -17,3 +17,13 @@
 .sync-account__privacy {
   color: var(--color-text-secondary);
 }
+
+.sync-account__words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  list-style-position: inside;
+  overflow-wrap: anywhere;
+}

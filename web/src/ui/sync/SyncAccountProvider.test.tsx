@@ -38,4 +38,47 @@ describe("account and sync in the profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
     expect(api.calls).toContain("syncNow");
   });
+
+  it("requires PDF save and separate confirmation, then resumes a saved kit on reopening", async () => {
+    const api = new MockApi();
+    api.syncStatus = () => Promise.resolve({
+      status: "current", login: "fixture", server: "https://example.test", fileCredentials: false,
+    });
+    const save = api.syncSaveReissue;
+    let cancels = true;
+    api.syncSaveReissue = () => {
+      if (!cancels) return save();
+      cancels = false;
+      return Promise.resolve(false);
+    };
+    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>, { language: "en" });
+    const profile = screen.getByRole("button", { name: "Profile: Me" });
+    await waitFor(() => expect(profile).toHaveAccessibleDescription("Your journal is up to date."));
+    fireEvent.click(profile);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Account and sync" }));
+    const words = screen.getByRole("button", { name: "Replace recovery words" });
+    fireEvent.click(words);
+    expect(await screen.findByText(/no one can restore your journal from the server/)).toBeInTheDocument();
+    const password = await screen.findByLabelText("Password");
+    fireEvent.change(password, { target: { value: "synthetic credential" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show new words" }));
+    expect(await screen.findAllByRole("listitem")).toHaveLength(24);
+    expect(api.calls.join()).not.toContain("synthetic credential");
+    expect(screen.queryByRole("button", { name: "Saved" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save PDF…" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save PDF…" })).toBeEnabled());
+    expect(screen.queryByRole("button", { name: "Saved" })).not.toBeInTheDocument();
+    expect(api.calls).not.toContain("syncSubmitReissue");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save PDF…" }));
+    expect(await screen.findByRole("button", { name: "Saved" })).toBeEnabled();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(api.calls).not.toContain("syncSubmitReissue");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Replace recovery words" })).not.toBeInTheDocument();
+    fireEvent.click(words);
+    fireEvent.click(await screen.findByRole("button", { name: "Saved" }));
+    expect(await screen.findByText("Your new recovery words are active.")).toBeInTheDocument();
+    expect(api.calls).toContain("syncSubmitReissue");
+  });
 });

@@ -34,6 +34,7 @@ import type { Settings } from "./generated/Settings";
 import type { ShortcutKind } from "./generated/ShortcutKind";
 import type { StartupState } from "./generated/StartupState";
 import type { SyncView } from "./generated/SyncView";
+import type { RecoveryKitStatus } from "./generated/RecoveryKitStatus";
 import type { JournalGif } from "./generated/JournalGif";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
@@ -167,6 +168,11 @@ export interface KinigeApi {
   onSyncStatusChanged(handler: () => void): Promise<() => void>;
   syncLogin(server: string, login: string, password: string): Promise<SyncView>;
   syncNow(): Promise<void>;
+  syncReissueStatus(): Promise<RecoveryKitStatus>;
+  syncPrepareReissue(password: string): Promise<string>;
+  syncSaveReissue(): Promise<boolean>;
+  syncSubmitReissue(): Promise<boolean>;
+  syncCancelReissue(): Promise<void>;
   /**
    * Restore from the backup `name` (only when the journal is not open; a repeated call during restoring is an error).
    * The reply is where the previous Markdown copy folder was moved.

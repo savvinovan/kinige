@@ -7,6 +7,7 @@ import { Button } from "../controls/Button";
 import { TextField } from "../controls/TextField";
 import { Modal } from "../settings/Modal";
 import { StatusNote } from "../settings/StatusNote";
+import { RecoveryWordsDialog } from "./RecoveryWordsDialog";
 import "./sync.css";
 
 interface Props {
@@ -20,6 +21,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
+  const [reissue, setReissue] = useState(false);
   const credentials = view.status === "local" || view.status === "loginRequired";
   const unavailable = view.status === "blocked" || view.status === "clockSkew" || view.status === "updateRequired";
 
@@ -45,6 +47,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   };
 
   return (
+    <>
     <Modal title={t("profile.sync")} closeLabel={t("common.close")} onClose={onClose} closable={!busy}>
       <div className="sync-account">
         <StatusNote icon={unavailable ? "alert" : "info"} tone={unavailable ? "error" : "quiet"} role="status">
@@ -70,11 +73,16 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
                 void api.syncNow().catch((reason: unknown) => setError(errorCode(reason)));
               }}>{t("sync.now")}</Button>
             ) : null}
+            {view.login && !unavailable ? (
+              <Button variant="secondary" onClick={() => setReissue(true)}>{t("sync.words.title")}</Button>
+            ) : null}
           </>
         )}
         {error ? <StatusNote icon="alert" tone="error" role="alert">{t(`error.${error}`)}</StatusNote> : null}
         <p className="sync-account__privacy">{t("sync.privacy")}</p>
       </div>
     </Modal>
+    {reissue ? <RecoveryWordsDialog api={api} onClose={() => setReissue(false)} /> : null}
+    </>
   );
 }

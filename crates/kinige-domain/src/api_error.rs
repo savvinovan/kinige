@@ -54,6 +54,10 @@ pub enum ErrorCode {
     SyncLoginRefused,
     SyncWrongAccount,
     SyncKdfProfile,
+    SyncCredentialPending,
+    SyncRecoverySaveRequired,
+    SyncRecoverySaveFailed,
+    SyncCredentialsChanged,
     /// The backup is not found or cannot be opened.
     BackupNotFound,
     /// The Markdown copy folder could not be renamed (busy with another program, no permissions): the restore did not start,

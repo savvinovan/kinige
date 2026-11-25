@@ -2,6 +2,7 @@ import { KinigeApiError } from "../KinigeApi";
 import type { AppInfo } from "../generated/AppInfo";
 import type { Language } from "../generated/Language";
 import type { RestoreOutcome } from "../generated/RestoreOutcome";
+import type { RecoveryKitStatus } from "../generated/RecoveryKitStatus";
 import type { StartupState } from "../generated/StartupState";
 import type { SyncView } from "../generated/SyncView";
 import type { MockState } from "./MockState";
@@ -17,6 +18,7 @@ export class MockApp {
   /** A restart for the restore was requested. */
   restartRequested = false;
   sync: SyncView = { status: "local", login: null, server: null, fileCredentials: false };
+  private recoveryKit: RecoveryKitStatus = "none";
   private readonly corruptListeners = new Set<() => void>();
   private readonly syncListeners = new Set<() => void>();
   private readonly hidingListeners = new Set<() => void>();
@@ -74,6 +76,41 @@ export class MockApp {
 
   syncNow(): Promise<void> {
     return this.s.run("syncNow", "", () => undefined);
+  }
+
+  syncReissueStatus(): Promise<RecoveryKitStatus> {
+    return Promise.resolve(this.recoveryKit);
+  }
+
+  syncPrepareReissue(): Promise<string> {
+    return this.s.run("syncPrepareReissue", "", () => {
+      if (this.recoveryKit !== "none") throw new KinigeApiError("sync_credential_pending");
+      this.recoveryKit = "unsaved";
+      return Array.from({ length: 24 }, (_, index) => `sample-${index + 1}`).join(" ");
+    });
+  }
+
+  syncSaveReissue(): Promise<boolean> {
+    return this.s.run("syncSaveReissue", "", () => {
+      if (this.recoveryKit !== "unsaved") throw new KinigeApiError("sync_credential_pending");
+      this.recoveryKit = "saved";
+      return true;
+    });
+  }
+
+  syncSubmitReissue(): Promise<boolean> {
+    return this.s.run("syncSubmitReissue", "", () => {
+      if (this.recoveryKit !== "saved") throw new KinigeApiError("sync_recovery_save_required");
+      this.recoveryKit = "none";
+      return true;
+    });
+  }
+
+  syncCancelReissue(): Promise<void> {
+    return this.s.run("syncCancelReissue", "", () => {
+      if (this.recoveryKit !== "unsaved") throw new KinigeApiError("sync_credential_pending");
+      this.recoveryKit = "none";
+    });
   }
 
   restoreBackup(name: string): Promise<RestoreOutcome> {

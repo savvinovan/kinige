@@ -90,6 +90,11 @@ export class MockApi implements KinigeApi {
   onSyncStatusChanged: KinigeApi["onSyncStatusChanged"] = (handler) => this.app.onSyncStatusChanged(handler);
   syncLogin: KinigeApi["syncLogin"] = (server, login) => this.app.syncLogin(server, login);
   syncNow: KinigeApi["syncNow"] = () => this.app.syncNow();
+  syncReissueStatus: KinigeApi["syncReissueStatus"] = () => this.app.syncReissueStatus();
+  syncPrepareReissue: KinigeApi["syncPrepareReissue"] = () => this.app.syncPrepareReissue();
+  syncSaveReissue: KinigeApi["syncSaveReissue"] = () => this.app.syncSaveReissue();
+  syncSubmitReissue: KinigeApi["syncSubmitReissue"] = () => this.app.syncSubmitReissue();
+  syncCancelReissue: KinigeApi["syncCancelReissue"] = () => this.app.syncCancelReissue();
   restoreBackup: KinigeApi["restoreBackup"] = (name) => this.app.restoreBackup(name);
   onDatabaseCorrupt: KinigeApi["onDatabaseCorrupt"] = (handler) => this.app.onDatabaseCorrupt(handler);
   restartForRecovery: KinigeApi["restartForRecovery"] = () => this.app.restartForRecovery();

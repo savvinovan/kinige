@@ -1,6 +1,7 @@
 //! Account activation and one supervised sync worker for the open journal.
 
 mod download;
+pub(crate) mod words;
 
 use kinige_crypto::secret::Password;
 use kinige_domain::sync_ui::{SyncStatus, SyncView};
@@ -21,9 +22,31 @@ const STATUS_CHANGED: &str = "sync-status-changed";
 
 #[derive(Default)]
 pub(crate) struct DesktopSync {
-    worker: Arc<AsyncMutex<Option<JoinHandle<()>>>>,
+    runtime: AsyncMutex<SyncRuntime>,
     view: Arc<Mutex<SyncView>>,
     wake: Arc<Notify>,
+}
+
+#[derive(Default)]
+struct SyncRuntime {
+    worker: Option<JoinHandle<()>>,
+    account: Option<Arc<DesktopAccount>>,
+}
+
+struct DesktopAccount {
+    http: SyncHttp,
+    vault: Arc<NativeVault>,
+    accounts: Accounts,
+}
+
+impl DesktopAccount {
+    fn new(http: SyncHttp, vault: Arc<NativeVault>) -> Arc<Self> {
+        Arc::new(Self {
+            accounts: Accounts::new(http.clone(), vault.clone()),
+            http,
+            vault,
+        })
+    }
 }
 
 impl DesktopSync {
@@ -62,8 +85,8 @@ pub(crate) fn start<R: Runtime>(app: &AppHandle<R>) {
     let store = app.state::<Store>().inner().clone();
     tauri::async_runtime::spawn(async move {
         let device = app.state::<DesktopSync>();
-        let mut worker = device.worker.lock().await;
-        if worker.is_some() {
+        let mut runtime = device.runtime.lock().await;
+        if runtime.worker.is_some() {
             return;
         }
         let Ok((true, account)) = local({
@@ -76,7 +99,10 @@ pub(crate) fn start<R: Runtime>(app: &AppHandle<R>) {
         };
         let result = resume(&app, store).await;
         match result {
-            Ok(Some((runner, view))) => device.start_worker(&mut worker, app.clone(), runner, view),
+            Ok(Some((runner, view, account))) => {
+                runtime.account = Some(account);
+                device.start_worker(&mut runtime.worker, app.clone(), runner, view);
+            }
             Ok(None) if account.is_some() => {
                 set_status(&app, &device.view, SyncStatus::LoginRequired)
             }
@@ -114,7 +140,7 @@ pub(crate) async fn sync_login<R: Runtime>(
         .inner()
         .clone();
     let device = app.state::<DesktopSync>();
-    let mut worker = device.worker.lock().await;
+    let mut runtime = device.runtime.lock().await;
     let bound = local({
         let store = store.clone();
         move || {
@@ -124,27 +150,33 @@ pub(crate) async fn sync_login<R: Runtime>(
         }
     })
     .await?;
-    let vault = vault(&app, &store)?;
-    let accounts = Accounts::new(http.clone(), vault.clone());
-    let session = accounts
+    let account = match &runtime.account {
+        Some(active) if active.http.endpoint() == http.endpoint() => Arc::clone(active),
+        _ => DesktopAccount::new(http.clone(), vault(&app, &store)?),
+    };
+    let session = account
+        .accounts
         .login_for_account(&login, password, bound.as_deref())
         .await
         .map_err(account_error)?;
-    let (runner, view) = activated(store, http, session, &vault).await?;
-    device.start_worker(&mut worker, app.clone(), runner, view.clone());
+    let (runner, view) = activated(store, http, session, &account.vault).await?;
+    runtime.account = Some(account);
+    device.start_worker(&mut runtime.worker, app.clone(), runner, view.clone());
     Ok(view)
 }
 
 async fn resume<R: Runtime>(
     app: &AppHandle<R>,
     store: Store,
-) -> ApiResult<Option<(SyncRunner, SyncView)>> {
+) -> ApiResult<Option<(SyncRunner, SyncView, Arc<DesktopAccount>)>> {
     let vault = vault(app, &store)?;
     let provider: Arc<dyn SecretVault> = vault.clone();
     let Some((http, session)) = Accounts::resume(provider).await.map_err(account_error)? else {
         return Ok(None);
     };
-    activated(store, http, session, &vault).await.map(Some)
+    let account = DesktopAccount::new(http.clone(), vault.clone());
+    let (runner, view) = activated(store, http, session, &vault).await?;
+    Ok(Some((runner, view, account)))
 }
 
 async fn activated(
@@ -266,6 +298,10 @@ fn account_error(error: AccountError) -> ApiError {
         AccountError::Http(HttpError::Offline | HttpError::Server) => ErrorCode::SyncOffline,
         AccountError::WrongAccount | AccountError::WrongEndpoint => ErrorCode::SyncWrongAccount,
         AccountError::Crypto(kinige_crypto::CryptoError::Profile(_)) => ErrorCode::SyncKdfProfile,
+        AccountError::Pending | AccountError::NoPending => ErrorCode::SyncCredentialPending,
+        AccountError::SaveRequired => ErrorCode::SyncRecoverySaveRequired,
+        AccountError::RecoverySave => ErrorCode::SyncRecoverySaveFailed,
+        AccountError::CredentialsChanged => ErrorCode::SyncCredentialsChanged,
         AccountError::Vault(VaultError::Denied) => ErrorCode::SecretStoreDenied,
         AccountError::Vault(VaultError::Unsupported) => ErrorCode::SecretStoreUnsupported,
         AccountError::Vault(_) => ErrorCode::SecretStoreUnavailable,

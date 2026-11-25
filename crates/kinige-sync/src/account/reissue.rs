@@ -9,6 +9,7 @@ use kinige_crypto::secret::{Password, SecretBytes};
 use kinige_crypto::words::Words;
 use kinige_crypto::wrap::wrap_rc;
 use kinige_crypto::{AccountId, Dek};
+use kinige_domain::sync_ui::RecoveryKitStatus;
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
@@ -17,6 +18,22 @@ mod tests;
 const REISSUE: u8 = 2;
 
 impl Accounts {
+    pub async fn reissue_status(&self) -> Result<RecoveryKitStatus, AccountError> {
+        let _serial = self.mutation.lock().await;
+        let Some(current) = self.load_session().await? else {
+            return Ok(RecoveryKitStatus::None);
+        };
+        let Some(stored) = self.load(SecretSlot::PendingCredentials).await? else {
+            return Ok(RecoveryKitStatus::None);
+        };
+        match check_account(self.http.endpoint(), &stored, &current) {
+            Ok(prepared) if prepared.flags & SAVED != 0 => Ok(RecoveryKitStatus::Saved),
+            Ok(_) => Ok(RecoveryKitStatus::Unsaved),
+            Err(AccountError::Pending) => Ok(RecoveryKitStatus::None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Verifies the current password, then prepares a new set of words for the same account key.
     pub async fn prepare_reissue(&self, password: Password) -> Result<SecretBytes, AccountError> {
         let mut memory = self.mutation.lock().await;

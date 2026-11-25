@@ -30,3 +30,12 @@ pub struct SyncView {
     pub server: Option<String>,
     pub file_credentials: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "RecoveryKitStatus.ts")]
+pub enum RecoveryKitStatus {
+    None,
+    Unsaved,
+    Saved,
+}

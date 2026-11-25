@@ -299,6 +299,7 @@ pub const NEEDS_NATIVE_UI: &[&str] = &[
     "import_telegram_open",
     // The paperclip dialog.
     "attach_pick",
+    "sync_save_reissue",
     // Opens the system settings page of the microphone: never from a test (slice 7a).
     "open_microphone_settings",
     "capture_open_microphone_settings",
