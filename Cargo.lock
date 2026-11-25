@@ -2695,9 +2695,11 @@ dependencies = [
 name = "kinige-sync"
 version = "0.9.3"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "kinige-crypto",
  "kinige-domain",
+ "kinige-server",
  "kinige-store",
  "libc",
  "reqwest",

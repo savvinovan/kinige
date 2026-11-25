@@ -12,6 +12,8 @@ mod session_end;
 mod tests;
 pub use recovery_pdf::save_recovery_pdf;
 pub use session_end::{OfflineSession, SavedAccount};
+#[cfg(test)]
+pub(crate) use tests::MemoryVault;
 
 use crate::http::{ACCOUNT_CAP, HttpError, SyncHttp, Token};
 use base64::Engine;

@@ -6,7 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 
 #[derive(Default)]
-pub(super) struct MemoryVault(Mutex<HashMap<SecretSlot, Vec<u8>>>);
+pub(crate) struct MemoryVault(Mutex<HashMap<SecretSlot, Vec<u8>>>);
 
 impl SecretVault for MemoryVault {
     fn load(&self, slot: SecretSlot) -> Result<Option<SecretBytes>, VaultError> {

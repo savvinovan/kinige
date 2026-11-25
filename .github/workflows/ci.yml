@@ -442,6 +442,8 @@ jobs:
 
       - run: cargo clippy -p kinige-server --features pg-tests --all-targets -- -D warnings
       - run: cargo test -p kinige-server --features pg-tests
+      - name: Two desktop journals against Postgres
+        run: cargo test -p kinige-sync --lib desktop_journals_converge_against_postgres -- --ignored
 
       # The `real-server` code of the spike is not built by the `s4a` job (KINIG-102); this job builds it, so it is linted here.
       - name: Clippy of the simulation against the real server

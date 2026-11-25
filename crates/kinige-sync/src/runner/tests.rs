@@ -12,6 +12,7 @@ use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
 mod clock;
+mod postgres;
 
 const ACCOUNT: &str = "a261e4bf-bae7-4845-bfe9-9eea4e4cd15a";
 
