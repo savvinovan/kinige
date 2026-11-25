@@ -209,9 +209,19 @@ impl SyncRunner {
                     })
                     .await?;
                 }
-                PushOutcome::Purged | PushOutcome::StalePurge | PushOutcome::Stale => {
-                    needs_pull = true
+                PushOutcome::Purged => {
+                    let store = store.clone();
+                    local(move || {
+                        store.record_sync_purged_refusal(
+                            position.generation,
+                            &receipt.op,
+                            &Now::system(),
+                        )
+                    })
+                    .await?;
+                    needs_pull = true;
                 }
+                PushOutcome::StalePurge | PushOutcome::Stale => needs_pull = true,
                 PushOutcome::ClockSkew => {
                     blocked.get_or_insert(SyncError::DeviceClock);
                 }

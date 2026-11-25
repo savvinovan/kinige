@@ -3,6 +3,8 @@
 #![cfg(test)]
 
 mod common;
+#[path = "sync_purge/rejections.rs"]
+mod rejections;
 
 use common::old_db::downgrade_to;
 use common::ops::count_rows;

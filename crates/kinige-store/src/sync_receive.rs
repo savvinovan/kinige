@@ -4,6 +4,7 @@ mod conflicts;
 mod page;
 mod projection;
 mod purge;
+pub(crate) use purge::apply_purged_refusal;
 mod replay;
 
 pub use page::{PullPage, PullReport, PulledEnvelope};
@@ -279,6 +280,18 @@ fn apply_upsert(
             [id],
         )
         .map_err(write_err)?;
+    }
+    if entity == Entity::Message {
+        use crate::sync_purge::cancel_request;
+        if let Some(raw) = record.get("deleted")
+            && serde_json::from_str::<serde_json::Value>(&raw.raw).is_ok_and(|value| {
+                value
+                    .get("deleted_at")
+                    .is_some_and(serde_json::Value::is_null)
+            })
+        {
+            cancel_request(tx, id)?;
+        }
     }
     if message_contest {
         conflicts::preserve(tx, keys, id, known, &contests, now_ms)?;

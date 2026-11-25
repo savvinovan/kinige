@@ -25,6 +25,7 @@ pub(super) fn on_upsert(
     incoming: &Versioned,
     at: i64,
 ) -> Result<bool, ProjectionError> {
+    crate::sync_outbox::discard_superseded_purge(tx, entity, id, incoming)?;
     if let Some(mut tombstone) = tombstones::load(tx, entity, id)? {
         match envelope_vs_tombstone(&incoming.snapshot(), &tombstone.snapshot) {
             TombstoneVerdict::Drop => {
@@ -58,6 +59,22 @@ pub(super) fn on_upsert(
         }
     }
     Ok(false)
+}
+
+pub(crate) fn apply_purged_refusal(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    id: &str,
+    at: i64,
+) -> Result<(), StoreError> {
+    if id == INBOX_ID {
+        return Err(StoreError::InboxProtected);
+    }
+    let snapshot = tombstones::load(tx, entity, id)?
+        .filter(|tombstone| tombstone.confirmed)
+        .map_or_else(Snapshot::new, |tombstone| tombstone.snapshot);
+    apply(tx, entity, id, &snapshot, None, at)
+        .map_err(|_| StoreError::Write("could not preserve a purged sync record".into()))
 }
 
 pub(super) fn apply(
