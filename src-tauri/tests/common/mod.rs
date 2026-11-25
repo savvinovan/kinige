@@ -300,6 +300,8 @@ pub const NEEDS_NATIVE_UI: &[&str] = &[
     // The paperclip dialog.
     "attach_pick",
     "sync_save_reissue",
+    // The SaveKit action can open a native file chooser.
+    "sync_credentials_action",
     // Opens the system settings page of the microphone: never from a test (slice 7a).
     "open_microphone_settings",
     "capture_open_microphone_settings",

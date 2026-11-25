@@ -17,8 +17,8 @@ use kinige_crypto::wrap::{WRAP_LEN, unwrap_rc, wrap_rc};
 use kinige_crypto::{AccountId, Dek, Profile};
 use serde::{Deserialize, Serialize};
 
-const RECOVERY: u8 = 4;
-const SENT: u8 = 2;
+pub(super) const RECOVERY: u8 = 4;
+pub(super) const SENT: u8 = 2;
 
 impl Accounts {
     pub async fn prepare_recovery(
@@ -300,6 +300,17 @@ fn recovery_proof(old_words: &SecretBytes) -> Result<(RcAuthKey, KekRc), Account
 struct FetchRequest<'a> {
     login: &'a str,
     rc_auth_key: &'a str,
+}
+
+pub(super) fn prepared_login(request: &[u8]) -> Result<String, AccountError> {
+    let prepared: Prepared<'_> = serde_json::from_slice(request).map_err(|_| corrupt())?;
+    login_id(prepared.login).and_then(|login| {
+        if login == prepared.login {
+            Ok(login)
+        } else {
+            Err(corrupt())
+        }
+    })
 }
 
 #[derive(Deserialize)]

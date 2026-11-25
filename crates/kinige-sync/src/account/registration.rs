@@ -13,11 +13,13 @@ use kinige_crypto::secret::{DekKey, KEY_LEN, Password, SecretBytes};
 use kinige_crypto::words::Words;
 use kinige_crypto::wrap::{wrap_pw, wrap_rc};
 use kinige_crypto::{AccountId, Dek, Profile};
+use kinige_domain::sync_credentials::PendingCredentialStage;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 // Vault data: version, flags, endpoint length, raw DEK, endpoint and original request JSON.
-const FIXED: usize = 4 + KEY_LEN;
+pub(super) const FIXED: usize = 4 + KEY_LEN;
+pub(super) const REGISTRATION: u8 = 1;
 const MAX_ENDPOINT: usize = 4096;
 const LOGIN_TAKEN: u8 = 2;
 const ACCOUNT_ID_TAKEN: u8 = 4;
@@ -222,7 +224,7 @@ fn pack(
 ) -> Result<SecretBytes, AccountError> {
     let size = u16::try_from(endpoint.len()).map_err(|_| HttpError::InvalidBase)?;
     let mut record = Vec::with_capacity(FIXED + endpoint.len() + request.len());
-    record.extend([1, flags]);
+    record.extend([REGISTRATION, flags]);
     record.extend(size.to_be_bytes());
     record.extend(key.as_bytes());
     record.extend(endpoint.as_bytes());
@@ -255,7 +257,7 @@ fn decode<'a>(endpoint: &str, stored: &'a SecretBytes) -> Result<Prepared<'a>, A
     let layout = raw.first_chunk::<4>().ok_or_else(corrupt)?;
     let &[version, flags, high, low] = layout;
     let length = usize::from(u16::from_be_bytes([high, low]));
-    if version != 1
+    if version != REGISTRATION
         || flags & !(SAVED | LOGIN_TAKEN | ACCOUNT_ID_TAKEN) != 0
         || length > MAX_ENDPOINT
     {
@@ -287,6 +289,25 @@ fn decode<'a>(endpoint: &str, stored: &'a SecretBytes) -> Result<Prepared<'a>, A
         key,
         request,
     })
+}
+
+pub(super) fn describe(
+    endpoint: &str,
+    stored: &SecretBytes,
+) -> Result<(PendingCredentialStage, String), AccountError> {
+    let registration = decode(endpoint, stored)?;
+    let data: WireRegistration<'_> =
+        serde_json::from_slice(registration.request).map_err(|_| corrupt())?;
+    let stage = if registration.flags & LOGIN_TAKEN != 0 {
+        PendingCredentialStage::RegisterLoginTaken
+    } else if registration.flags & ACCOUNT_ID_TAKEN != 0 {
+        PendingCredentialStage::RegisterIdTaken
+    } else if registration.saved {
+        PendingCredentialStage::RegisterSaved
+    } else {
+        PendingCredentialStage::RegisterUnsaved
+    };
+    Ok((stage, data.login.to_string()))
 }
 
 #[cfg(test)]

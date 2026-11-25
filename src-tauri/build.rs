@@ -89,6 +89,8 @@ fn main() {
         "sync_save_reissue",
         "sync_submit_reissue",
         "sync_cancel_reissue",
+        "sync_credentials_status",
+        "sync_credentials_action",
         "import_telegram_open",
         "import_telegram_run",
         "import_telegram_stop",

@@ -101,6 +101,10 @@ export class MockApi implements KinigeApi {
   syncSaveReissue: KinigeApi["syncSaveReissue"] = () => this.app.syncSaveReissue();
   syncSubmitReissue: KinigeApi["syncSubmitReissue"] = () => this.app.syncSubmitReissue();
   syncCancelReissue: KinigeApi["syncCancelReissue"] = () => this.app.syncCancelReissue();
+  readonly syncCredentials: KinigeApi["syncCredentials"] = {
+    status: () => Promise.resolve({ minPasswordChars: 8, pending: null }),
+    act: () => Promise.reject(new KinigeApiError("unsupported")),
+  };
   restoreBackup: KinigeApi["restoreBackup"] = (name) => this.app.restoreBackup(name);
   onDatabaseCorrupt: KinigeApi["onDatabaseCorrupt"] = (handler) => this.app.onDatabaseCorrupt(handler);
   restartForRecovery: KinigeApi["restartForRecovery"] = () => this.app.restartForRecovery();

@@ -23,10 +23,14 @@ wait_for_window
 if wait_name 'Profile:' 3000; then
   PROFILE='Profile:'; ACCOUNT='Account and sync'; SERVER='Kinige server address'
   LOGIN='Login'; PASSWORD='Password'; SIGN_IN='Sign in'
+  REGISTER='Create an account'; RECOVER='Recover an account'; NEW_PASSWORD='New password'
+  PREVIOUS_WORDS='Previous 24 recovery words'
   ADDRESS_ERROR="Enter the Kinige server's HTTPS address."
 elif wait_name 'Профиль:' 3000; then
   PROFILE='Профиль:'; ACCOUNT='Аккаунт и синхронизация'; SERVER='Адрес сервера Kinige'
   LOGIN='Логин'; PASSWORD='Пароль'; SIGN_IN='Войти'
+  REGISTER='Создать аккаунт'; RECOVER='Восстановить аккаунт'; NEW_PASSWORD='Новый пароль'
+  PREVIOUS_WORDS='Предыдущие 24 слова восстановления'
   ADDRESS_ERROR='Введите HTTPS-адрес сервера Kinige.'
 else
   fail 'the profile button never appeared'
@@ -51,18 +55,34 @@ type_value() {
 
 open_account || exit 1
 shoot 01-account-normal
+
+open_credential_form() {
+  wait_name "$1" 5000 '' button || { fail "the account dialog has no $1 action"; return 1; }
+  drive main "{\"kind\":\"press\",$(driver_query "$1" button)}" || return 1
+  wait_name "$1" 5000 '' dialog || { fail "the $1 dialog did not open"; return 1; }
+  has "$NEW_PASSWORD" || { fail "the $1 dialog has no new password field"; return 1; }
+}
+
+open_credential_form "$REGISTER" || exit 1
+shoot 02-registration-normal
+drive main '{"kind":"key","key":"Escape"}' || exit 1
+wait_name "$REGISTER" 5000 gone dialog || { fail 'Escape did not close the registration dialog'; exit 1; }
 # The Rust client refuses an HTTP address before making any network request.
 type_value "$SERVER" 'http://127.0.0.1:1' || exit 1
 type_value "$LOGIN" 'screens-demo' || exit 1
 type_value "$PASSWORD" 'screens-fixture-only' || exit 1
 drive main "{\"kind\":\"press\",$(driver_query "$SIGN_IN" button)}" || exit 1
 wait_name "$ADDRESS_ERROR" 5000 || { fail 'the account dialog did not report the refused HTTP address'; exit 1; }
-shoot 02-account-address-error
+shoot 03-account-address-error
 
 drive main '{"kind":"key","key":"Escape"}' || exit 1
 wait_name "$ACCOUNT" 5000 gone dialog || { fail 'Escape did not close the account dialog'; exit 1; }
 set_text_size large || exit 1
 open_account || exit 1
 focus_on "$SERVER"
-shoot 03-account-large-keyboard-focus
+shoot 04-account-large-keyboard-focus
+open_credential_form "$RECOVER" || exit 1
+has "$PREVIOUS_WORDS" || { fail 'the recovery dialog has no previous words field'; exit 1; }
+focus_on "$PREVIOUS_WORDS"
+shoot 05-recovery-large-keyboard-focus
 finish

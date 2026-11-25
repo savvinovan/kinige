@@ -6,6 +6,39 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 
 #[tokio::test]
+async fn the_saved_registration_reopens_without_an_account_or_password_proof() {
+    let vault = Arc::new(MemoryVault::default());
+    let endpoint = "https://kinige.example.invalid/sync/";
+    let account = Accounts::new(SyncHttp::new(endpoint).unwrap(), vault.clone());
+    // This prepared operation predates a desktop minimum; continuing it does not take a password.
+    account
+        .prepare_registration(" fixture ", Password::new(b"old".to_vec()))
+        .await
+        .unwrap();
+    let (_, view) = Accounts::pending_setup(vault.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(view.stage, PendingCredentialStage::RegisterUnsaved);
+    assert_eq!(view.server, endpoint);
+    assert_eq!(view.login.as_deref(), Some("fixture"));
+    assert!(account.save_registration_words(|_| Ok(true)).await.unwrap());
+    drop(account);
+
+    let (http, view) = Accounts::pending_setup(vault.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(http.endpoint(), endpoint);
+    assert_eq!(view.stage, PendingCredentialStage::RegisterSaved);
+    let after_restart = Accounts::new(http, vault);
+    assert!(matches!(
+        after_restart.cancel_unsaved_registration().await,
+        Err(AccountError::Pending)
+    ));
+}
+
+#[tokio::test]
 async fn restart_restores_a_saved_key_and_server_even_without_connectivity() {
     let vault = Arc::new(MemoryVault::default());
     let http = SyncHttp::new("https://kinige.example.invalid/sync/").unwrap();

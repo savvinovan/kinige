@@ -46,6 +46,7 @@ import type { TelegramTokenState } from "./generated/TelegramTokenState";
 import type { TextSize } from "./generated/TextSize";
 import type { TrashItem } from "./generated/TrashItem";
 import type { WeekdaySource } from "./generated/WeekdaySource";
+import type { SyncCredentialsApi } from "./syncCredentials";
 
 /** The position and size of a feed page (`KinigeApi.listMessages`). */
 export interface ListMessagesOptions {
@@ -182,6 +183,7 @@ export interface KinigeApi {
   syncSaveReissue(): Promise<boolean>;
   syncSubmitReissue(): Promise<boolean>;
   syncCancelReissue(): Promise<void>;
+  readonly syncCredentials: SyncCredentialsApi;
   /**
    * Restore from the backup `name` (only when the journal is not open; a repeated call during restoring is an error).
    * The reply is where the previous Markdown copy folder was moved.

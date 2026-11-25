@@ -24,3 +24,9 @@ export const syncPrepareReissue: KinigeApi["syncPrepareReissue"] = (password) =>
 export const syncSaveReissue: KinigeApi["syncSaveReissue"] = () => call("sync_save_reissue");
 export const syncSubmitReissue: KinigeApi["syncSubmitReissue"] = () => call("sync_submit_reissue");
 export const syncCancelReissue: KinigeApi["syncCancelReissue"] = () => call("sync_cancel_reissue");
+import type { SyncCredentialsApi } from "./syncCredentials";
+
+export const syncCredentials: SyncCredentialsApi = {
+  status: () => call("sync_credentials_status"),
+  act: (action) => call("sync_credentials_action", { action }),
+};

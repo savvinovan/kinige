@@ -297,7 +297,7 @@ export class TauriApi implements KinigeApi {
   readonly syncSaveReissue = sync.syncSaveReissue;
   readonly syncSubmitReissue = sync.syncSubmitReissue;
   readonly syncCancelReissue = sync.syncCancelReissue;
-
+  readonly syncCredentials = sync.syncCredentials;
   importTelegramOpen(): Promise<ImportOpened | null> {
     return call("import_telegram_open");
   }

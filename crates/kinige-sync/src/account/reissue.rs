@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 mod tests;
 
-const REISSUE: u8 = 2;
+pub(super) const REISSUE: u8 = 2;
 
 impl Accounts {
     pub async fn reissue_status(&self) -> Result<RecoveryKitStatus, AccountError> {

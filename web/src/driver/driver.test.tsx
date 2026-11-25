@@ -230,6 +230,15 @@ describe("wait, has, text", () => {
     expect(answer.ok && answer.value).toEqual(expect.stringContaining("Password"));
     expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("synthetic-credential"));
   });
+
+  it("text omits the words in private fields and lists", async () => {
+    page(`<textarea data-screen-private aria-label="Previous words">previous fixture</textarea>
+      <ol data-screen-private aria-label="New words"><li>new fixture</li></ol>`);
+    const answer = await runStep({ kind: "text" });
+    expect(answer.ok && answer.value).toEqual(expect.stringContaining("Previous words"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("previous fixture"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("new fixture"));
+  });
 });
 
 describe("metrics", () => {

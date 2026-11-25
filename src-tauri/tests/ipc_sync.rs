@@ -32,6 +32,8 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
             "sync_save_reissue",
             "sync_submit_reissue",
             "sync_cancel_reissue",
+            "sync_credentials_status",
+            "sync_credentials_action",
         ] {
             assert!(is_acl_denial(
                 &call(&other, command, json!({})).unwrap_err()
@@ -83,4 +85,22 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
     assert!(call(&main, "sync_restore_quarantine", json!({"id":"wrong"})).is_err());
     assert!(call(&main, "sync_discard_quarantine", json!({"id":"wrong"})).is_err());
     assert!(call(&main, "sync_list_conflicts", json!({"id":"wrong"})).is_err());
+    let invoke_credentials =
+        |action| call(&main, "sync_credentials_action", json!({"action":action}));
+    assert_eq!(invoke_credentials(json!({"kind":"prepareRegistration","server":"https://example.test","login":"fixture","password":""})).unwrap_err(), json!({"code":"sync_new_password_length"}));
+    assert_eq!(invoke_credentials(json!({"kind":"prepareRecovery","server":"https://example.test","login":"fixture","oldWords":"","password":"my long passphrase"})).unwrap_err(), json!({"code":"sync_recovery_words_invalid"}));
+    assert_eq!(invoke_credentials(json!({"kind":"changePassword","currentPassword":"x","newPassword":"my long passphrase","revokeOthers":false})).unwrap_err(), json!({"code":"sync_login_refused"}));
+    assert!(invoke_credentials(json!({"kind":"saveKit","path":"/arbitrary/path"})).is_err());
+    assert!(invoke_credentials(json!({"kind":"arbitraryAction"})).is_err());
+    let options = call(&main, "sync_credentials_status", json!({})).unwrap();
+    assert!(
+        options["minPasswordChars"]
+            .as_u64()
+            .is_some_and(|min| min > 0)
+    );
+    assert!(options["pending"].is_null());
+    assert_eq!(
+        invoke_credentials(json!({"kind":"saveKit"})).unwrap_err(),
+        json!({"code":"sync_credential_pending"})
+    );
 }

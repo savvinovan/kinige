@@ -98,7 +98,7 @@ export function RecoveryWordsDialog({ api, onClose }: { api: KinigeApi; onClose:
           <>
             {words.length ? (
               <>
-                <ol className="sync-account__words" aria-label={t("sync.words.list")} lang="en">
+                <ol className="sync-account__words" aria-label={t("sync.words.list")} lang="en" data-screen-private="">
                   {words.map((word, index) => <li key={index}>{word}</li>)}
                 </ol>
                 <Button variant="secondary" disabled={busy} onClick={save}>{t("sync.words.save")}</Button>

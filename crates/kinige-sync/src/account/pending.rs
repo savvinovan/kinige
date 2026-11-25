@@ -1,11 +1,83 @@
 use super::saved::corrupt;
-use super::{AccountError, blocking};
-use crate::http::HttpError;
+use super::{
+    AccountError, Accounts, SecretSlot, SecretVault, blocking, password, recovery, registration,
+    reissue,
+};
+use crate::http::{HttpError, SyncHttp};
 use kinige_crypto::AccountId;
 use kinige_crypto::secret::SecretBytes;
 use kinige_crypto::words::Words;
+use kinige_domain::sync_credentials::{PendingCredentialStage as Stage, PendingCredentialView};
+use std::sync::Arc;
 
 pub(super) const SAVED: u8 = 1;
+const ACCOUNT_FIXED: usize = 48;
+
+impl Accounts {
+    /// Recover the endpoint and bounded, non-secret UI state without contacting the server.
+    pub async fn pending_setup(
+        vault: Arc<dyn SecretVault>,
+    ) -> Result<Option<(SyncHttp, PendingCredentialView)>, AccountError> {
+        blocking(move || {
+            let Some(stored) = vault.load(SecretSlot::PendingCredentials)? else {
+                return Ok(None);
+            };
+            let view = describe(&stored)?;
+            let http = SyncHttp::new(&view.server)?;
+            if http.endpoint() != view.server {
+                return Err(corrupt());
+            }
+            Ok(Some((http, view)))
+        })
+        .await
+    }
+}
+
+fn describe(stored: &SecretBytes) -> Result<PendingCredentialView, AccountError> {
+    let raw = stored.as_slice();
+    let &[kind, _, high, low] = raw.first_chunk::<4>().ok_or_else(corrupt)?;
+    let start = if kind == registration::REGISTRATION {
+        registration::FIXED
+    } else {
+        ACCOUNT_FIXED
+    };
+    let length = usize::from(u16::from_be_bytes([high, low]));
+    let server = raw
+        .get(start..start + length)
+        .and_then(|server| std::str::from_utf8(server).ok())
+        .ok_or_else(corrupt)?;
+    let (stage, login) = match kind {
+        registration::REGISTRATION => {
+            let (stage, login) = registration::describe(server, stored)?;
+            (stage, Some(login))
+        }
+        recovery::RECOVERY => {
+            let pending = inspect(kind, server, stored, SAVED | recovery::SENT)?;
+            let stage = if pending.flags & recovery::SENT != 0 {
+                Stage::RecoverSent
+            } else if pending.flags & SAVED != 0 {
+                Stage::RecoverSaved
+            } else {
+                Stage::RecoverUnsaved
+            };
+            (stage, Some(recovery::prepared_login(pending.request)?))
+        }
+        password::CHANGE => {
+            inspect(kind, server, stored, 0)?;
+            (Stage::ChangePassword, None)
+        }
+        reissue::REISSUE => {
+            inspect(kind, server, stored, SAVED)?;
+            (Stage::Reissue, None)
+        }
+        _ => return Err(corrupt()),
+    };
+    Ok(PendingCredentialView {
+        stage,
+        server: server.to_string(),
+        login,
+    })
+}
 
 pub(super) fn with_flags(stored: &SecretBytes, flags: u8) -> Result<SecretBytes, AccountError> {
     let mut bytes = stored.as_slice().to_vec();
@@ -34,7 +106,7 @@ pub(super) fn pack(
     if account.len() != 36 || version == 0 {
         return Err(corrupt());
     }
-    let mut bytes = Vec::with_capacity(48 + endpoint.len() + request.len());
+    let mut bytes = Vec::with_capacity(ACCOUNT_FIXED + endpoint.len() + request.len());
     bytes.extend([kind, 0]);
     bytes.extend(size.to_be_bytes());
     bytes.extend(version.to_be_bytes());
@@ -82,16 +154,19 @@ pub(super) fn inspect<'a>(
             .and_then(|bytes| bytes.try_into().ok())
             .ok_or_else(corrupt)?,
     );
-    if flags & !allowed_flags != 0 || version == 0 {
+    if flags & !allowed_flags != 0
+        || version == 0
+        || (kind == recovery::RECOVERY && flags & recovery::SENT != 0 && flags & SAVED == 0)
+    {
         return Err(corrupt());
     }
     let account = bytes
-        .get(12..48)
+        .get(12..ACCOUNT_FIXED)
         .and_then(|bytes| std::str::from_utf8(bytes).ok())
         .filter(|id| AccountId::parse(id).is_some())
         .ok_or_else(corrupt)?;
-    let end = 48 + usize::from(u16::from_be_bytes([high, low]));
-    if bytes.get(48..end) != Some(endpoint.as_bytes()) {
+    let end = ACCOUNT_FIXED + usize::from(u16::from_be_bytes([high, low]));
+    if bytes.get(ACCOUNT_FIXED..end) != Some(endpoint.as_bytes()) {
         return Err(AccountError::WrongEndpoint);
     }
     let request = bytes

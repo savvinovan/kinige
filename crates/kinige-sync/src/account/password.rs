@@ -12,7 +12,7 @@ use kinige_crypto::wrap::wrap_pw;
 use kinige_crypto::{AccountId, Dek, Profile};
 use serde::{Deserialize, Serialize};
 
-const CHANGE: u8 = 3;
+pub(super) const CHANGE: u8 = 3;
 
 impl Accounts {
     /// The caller collects the new password under the application's password policy.

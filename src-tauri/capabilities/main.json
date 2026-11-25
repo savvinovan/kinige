@@ -51,6 +51,8 @@
     "allow-sync-save-reissue",
     "allow-sync-submit-reissue",
     "allow-sync-cancel-reissue",
+    "allow-sync-credentials-status",
+    "allow-sync-credentials-action",
     "allow-import-telegram-open",
     "allow-import-telegram-run",
     "allow-import-telegram-stop",

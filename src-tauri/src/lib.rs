@@ -159,6 +159,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             desktop_sync::words::sync_save_reissue,
             desktop_sync::words::sync_submit_reissue,
             desktop_sync::words::sync_cancel_reissue,
+            desktop_sync::credentials::sync_credentials_status,
+            desktop_sync::credentials::sync_credentials_action,
             import::import_telegram_open,
             import::import_telegram_run,
             import::import_telegram_stop,

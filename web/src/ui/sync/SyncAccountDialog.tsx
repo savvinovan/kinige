@@ -1,12 +1,15 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { type KinigeApi, errorCode } from "../../api/KinigeApi";
 import type { ErrorCode } from "../../api/generated/ErrorCode";
+import type { CredentialOptions } from "../../api/generated/CredentialOptions";
 import type { SyncView } from "../../api/generated/SyncView";
 import { Button } from "../controls/Button";
 import { TextField } from "../controls/TextField";
 import { Modal } from "../settings/Modal";
 import { StatusNote } from "../settings/StatusNote";
+import { CredentialDialog, modeForStage } from "./CredentialDialog";
+import type { CredentialMode } from "./CredentialForms";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { QuarantineDialog } from "./QuarantineDialog";
 import { RecoveryWordsDialog } from "./RecoveryWordsDialog";
@@ -24,11 +27,26 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const [busy, setBusy] = useState<"login" | "logout" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [operation, setOperation] = useState<"reissue" | "delete" | "quarantine" | null>(null);
+  const [credentialOptions, setCredentialOptions] = useState<CredentialOptions | null>(null);
+  const [credentialMode, setCredentialMode] = useState<CredentialMode | null>(null);
+  const [credentialError, setCredentialError] = useState<ErrorCode | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const quarantineButton = useRef<HTMLButtonElement>(null);
   const credentials = view.status === "local" || view.status === "loginRequired";
   const unavailable = view.status === "blocked" || view.status === "clockSkew" || view.status === "updateRequired";
   const accountActions = view.login && !credentials && view.status !== "deleted" && !unavailable;
+  const pending = credentialOptions?.pending;
+  const pendingMode = pending ? modeForStage(pending.stage) : null;
+
+  useEffect(() => {
+    let active = true;
+    void api.syncCredentials.status().then((options) => {
+      if (active) setCredentialOptions(options);
+    }).catch((reason: unknown) => {
+      if (active) setCredentialError(errorCode(reason));
+    });
+    return () => { active = false; };
+  }, [api]);
 
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -73,7 +91,12 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
           {busy === "login" ? t("sync.signingIn") : busy === "logout" ? t("sync.signingOut") : t(`sync.status.${view.status}`)}
         </StatusNote>
         {view.fileCredentials ? <StatusNote icon="alert" tone="quiet">{t("sync.fileCredentials")}</StatusNote> : null}
-        {credentials ? (
+        {pendingMode ? (
+          <Button variant="secondary" disabled={!!busy} onClick={() => setCredentialMode(pendingMode)}>
+            {t(`sync.credentials.resume.${pendingMode}`)}
+          </Button>
+        ) : null}
+        {credentials && !pendingMode ? (
           <form className="sync-account__form" onSubmit={(event) => void login(event)}>
             <TextField name="server" label={t("sync.server")} caption={t("sync.server")} defaultValue={view.server ?? ""} type="url" autoComplete="url" maxLength={1024} required disabled={!!busy} />
             <TextField name="login" label={t("sync.login")} caption={t("sync.login")} defaultValue={view.login ?? ""} autoComplete="username" maxLength={254} required disabled={!!busy} />
@@ -92,8 +115,11 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
                 void api.syncNow().catch((reason: unknown) => setError(errorCode(reason)));
               }}>{t("sync.now")}</Button>
             ) : null}
-            {accountActions ? (
+            {accountActions && !pendingMode ? (
               <>
+                {credentialOptions && !pending ? (
+                  <Button variant="secondary" disabled={!!busy} onClick={() => setCredentialMode("change")}>{t("sync.credentials.change")}</Button>
+                ) : null}
                 <Button variant="secondary" disabled={!!busy} onClick={() => setOperation("reissue")}>{t("sync.words.title")}</Button>
                 <Button variant="secondary" disabled={!!busy} onClick={() => void logout()}>{t("sync.signOut")}</Button>
                 <Button ref={deleteButton} variant="secondary" disabled={!!busy} onClick={() => setOperation("delete")}>{t("sync.deleteAccount.title")}</Button>
@@ -101,6 +127,15 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
             ) : null}
           </>
         )}
+        {credentials && credentialOptions && !pending ? (
+          <div className="sync-account__found-actions">
+            {view.status === "local" ? (
+              <Button variant="secondary" disabled={!!busy} onClick={() => setCredentialMode("register")}>{t("sync.credentials.register")}</Button>
+            ) : null}
+            <Button variant="secondary" disabled={!!busy} onClick={() => setCredentialMode("recover")}>{t("sync.credentials.recover")}</Button>
+          </div>
+        ) : null}
+        {credentialError ? <StatusNote icon="alert" tone="error" role="alert">{t(`error.${credentialError}`)}</StatusNote> : null}
         {error ? <StatusNote icon="alert" tone="error" role="alert">{t(`error.${error}`)}</StatusNote> : null}
         {view.status !== "local" ? (
           <Button ref={quarantineButton} variant="secondary" disabled={!!busy} onClick={() => setOperation("quarantine")}>{t("sync.quarantine.title")}</Button>
@@ -108,6 +143,10 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
         <p className="sync-account__privacy">{t("sync.privacy")}</p>
       </div>
     </Modal>
+    {credentialOptions && credentialMode ? (
+      <CredentialDialog api={api} mode={credentialMode} view={view} options={credentialOptions} onOptions={setCredentialOptions}
+        onFinished={onStatus} onClose={() => setCredentialMode(null)} />
+    ) : null}
     {operation === "reissue" ? <RecoveryWordsDialog api={api} onClose={closeOperation} /> : null}
     {operation === "quarantine" ? <QuarantineDialog api={api} onClose={closeOperation} returnFocusRef={quarantineButton} /> : null}
     {operation === "delete" ? (

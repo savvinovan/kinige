@@ -100,7 +100,7 @@ pub(crate) async fn sync_cancel_reissue<R: Runtime>(app: AppHandle<R>) -> ApiRes
         .map_err(account_error)
 }
 
-fn save_pdf<R: Runtime>(app: &AppHandle<R>, words: &str) -> Result<bool, AccountError> {
+pub(super) fn save_pdf<R: Runtime>(app: &AppHandle<R>, words: &str) -> Result<bool, AccountError> {
     // Called off the event loop by Accounts, and the file dialog handles the native UI thread.
     let mut dialog = app
         .dialog()
