@@ -140,6 +140,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             actions::set_sidebar_collapsed,
             actions::add_recent_emoji,
             recovery::startup_state,
+            recovery::upgrade::confirm_database_upgrade,
             recovery::restore_backup,
             recovery::restart_for_recovery,
             import::import_telegram_open,
@@ -175,12 +176,14 @@ fn open_store<R: Runtime>(
     app: &AppHandle<R>,
     db_path: PathBuf,
     corruption: Arc<AtomicBool>,
+    require_migration_confirmation: bool,
 ) -> Result<Store, StoreError> {
     let mut options = StoreOptions::new(db_path.clone(), default_mirror_dir(app));
     options.on_corruption = Some(recovery::corruption_hook(app.clone(), db_path, corruption));
     // The first maintenance pass waits for the main window's page (`begin_maintenance` in `on_page_load`), so it is not on the
     // cold start path.
     options.defer_maintenance = true;
+    options.require_migration_confirmation = require_migration_confirmation;
     Store::open(options)
 }
 
@@ -229,16 +232,21 @@ fn start_services<R: Runtime>(
 
 /// After restoring from a copy: the database opens, the services start on the main thread (the icon and the panel are AppKit).
 pub(crate) fn resume_after_restore<R: Runtime>(app: &AppHandle<R>) -> Result<(), StoreError> {
-    let db_path = db_path(app).map_err(|e| StoreError::Internal(e.to_string()))?;
-    let corruption = app
-        .try_state::<Recovery>()
-        .map(|recovery| recovery.corruption_flag())
-        .unwrap_or_default();
-    let store = open_store(app, db_path, corruption)?;
+    let recovery = app.state::<Recovery>();
+    let store = open_store(
+        app,
+        recovery.db_path().to_path_buf(),
+        recovery.corruption_flag(),
+        false,
+    )?;
     let (tx, rx) = std::sync::mpsc::channel();
     let handle = app.clone();
     app.run_on_main_thread(move || {
-        let _ = tx.send(start_services(&handle, store).map_err(|e| e.to_string()));
+        let started = start_services(&handle, store).map_err(|e| e.to_string());
+        if started.is_ok() {
+            handle.state::<Store>().begin_maintenance();
+        }
+        let _ = tx.send(started);
     })
     .map_err(|e| StoreError::Internal(e.to_string()))?;
     rx.recv()
@@ -294,13 +302,14 @@ pub fn run() {
         // a reason to offer copies: the app does not start and says so.
         let mirror = default_mirror_dir(&handle);
         let mut too_new = false;
+        let mut needs_upgrade = false;
         // The "corruption found" flag is needed by the check hook, which starts together with the store, before `Recovery`.
         let corruption = Arc::new(AtomicBool::new(false));
         let store = if kinige_store::startup_check(&db_path) == kinige_store::StartupCheck::Recovery
         {
             None
         } else {
-            match open_store(&handle, db_path.clone(), corruption.clone()) {
+            match open_store(&handle, db_path.clone(), corruption.clone(), true) {
                 Ok(store) => Some(store),
                 Err(StoreError::Corrupt(_)) => {
                     log::error!("database is corrupt, offering copies");
@@ -311,11 +320,17 @@ pub fn run() {
                     too_new = true;
                     None
                 }
+                Err(StoreError::UpgradeRequired) => {
+                    needs_upgrade = true;
+                    None
+                }
                 Err(error) => return Err(Box::new(error)),
             }
         };
         let recovery = if too_new {
             Recovery::database_too_new(db_path)
+        } else if needs_upgrade {
+            Recovery::database_upgrade_required(db_path)
         } else {
             Recovery::new(db_path, store.is_none())
         };

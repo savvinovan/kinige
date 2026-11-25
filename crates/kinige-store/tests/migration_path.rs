@@ -162,13 +162,19 @@ fn a_populated_v11_journal_upgrades_only_after_a_readable_backup() {
     drop(old);
 
     let backup_dir = backups_dir(&path);
+    let mut interactive = options(dir.path());
+    interactive.require_migration_confirmation = true;
+    assert!(matches!(
+        Store::open_at(interactive, &moscow(T0)),
+        Err(StoreError::UpgradeRequired)
+    ));
+    assert_eq!(user_version(&path), 11);
+    assert!(!backup_dir.exists());
     fs::write(&backup_dir, b"backup path intentionally blocked").unwrap();
     let error = Store::open_at(options(dir.path()), &moscow(T0))
         .err()
         .unwrap();
-    assert!(
-        matches!(error, StoreError::Write(ref cause) if cause.starts_with("backup before the migration"))
-    );
+    assert!(matches!(error, StoreError::MigrationBackupFailed));
     assert_eq!(user_version(&path), 11);
     let old = Connection::open(&path).unwrap();
     assert!(old.prepare("SELECT op_id FROM change_outbox").is_err());

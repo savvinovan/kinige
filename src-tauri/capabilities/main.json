@@ -34,6 +34,7 @@
     "allow-set-sidebar-collapsed",
     "allow-add-recent-emoji",
     "allow-startup-state",
+    "allow-confirm-database-upgrade",
     "allow-restore-backup",
     "allow-restart-for-recovery",
     "allow-import-telegram-open",

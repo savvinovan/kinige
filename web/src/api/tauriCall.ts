@@ -44,6 +44,7 @@ const CODES = [
   "task_item_stale",
   "database_corrupt",
   "database_too_new",
+  "migration_backup_failed",
   "backup_not_found",
   "mirror_folder_busy",
   "import_not_telegram",

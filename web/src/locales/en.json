@@ -482,7 +482,12 @@
     "noneHint": "The backup folder is empty. Save the database file and write to the developer: entries may still be recoverable from it.",
     "mirrorNote": "The Markdown copy folder will be renamed to “…-before-restore-…” next to it: entries made after the backup snapshot are not lost.",
     "tooNewTitle": "The database was created by a newer version of Kinige",
-    "tooNewText": "Downgrading is not supported: update the app. Nothing has been changed or deleted."
+    "tooNewText": "Downgrading is not supported: update the app. Nothing has been changed or deleted.",
+    "upgradeTitle": "Update your journal database",
+    "upgradeBackup": "Kinige makes a backup before updating the database.",
+    "upgradeRollback": "Older versions of Kinige can only open the backup. Any entries you make after the update are absent from that backup.",
+    "upgrade": "Back up and update",
+    "upgrading": "Backing up and updating…"
   },
   "capture": {
     "label": "Quick note",
@@ -504,6 +509,7 @@
     "message_too_large": "The entry is too long.",
     "chat_not_found": "This chat was not found.",
     "store_write_failed": "Could not save the entry. The text is still in the field.",
+    "migration_backup_failed": "Kinige could not make the backup. The database is still in its original format. Check free disk space and access to the journal folder, then try again.",
     "store_read_failed": "Could not read your entries.",
     "link_not_allowed": "This link cannot be opened.",
     "folder_pick_failed": "Could not choose the folder.",

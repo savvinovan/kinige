@@ -44,13 +44,21 @@ export class MockApp {
     return Promise.resolve(this.s.startup);
   }
 
+  confirmDatabaseUpgrade(): Promise<StartupState> {
+    return this.s.run("confirmDatabaseUpgrade", "", () => {
+      if (!this.s.startup.databaseUpgradeRequired) throw new KinigeApiError("internal");
+      this.s.startup = { ...this.s.startup, databaseUpgradeRequired: false };
+      return this.s.startup;
+    });
+  }
+
   restoreBackup(name: string): Promise<RestoreOutcome> {
     return this.s.run("restoreBackup", name, () => {
       if (!this.s.startup.backups.some((b) => b.name === name)) throw new KinigeApiError("backup_not_found");
       this.restoredFrom = name;
       const folder = this.s.settings.mirror.folder;
       const previousMirror = folder ? `${folder}-before-restore-20261021T061200Z` : null;
-      this.s.startup = { needsRecovery: false, backups: [], databaseTooNew: false, corruptionFound: false };
+      this.s.startup = { needsRecovery: false, backups: [], databaseTooNew: false, databaseUpgradeRequired: false, corruptionFound: false };
       return { previousMirror };
     });
   }

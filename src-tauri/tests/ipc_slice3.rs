@@ -361,7 +361,7 @@ fn startup_state_reports_recovery_and_refuses_restore_when_the_journal_is_open()
     let main = window(&fixture, "main");
     assert_eq!(
         call(&main, "startup_state", json!({})).unwrap(),
-        json!({"needsRecovery": false, "backups": [], "databaseTooNew": false, "corruptionFound": false})
+        json!({"needsRecovery": false, "backups": [], "databaseTooNew": false, "databaseUpgradeRequired": false, "corruptionFound": false})
     );
     // "Restart for recovery" without found corruption (there is no mark) is rejected and sets no mark.
     assert_eq!(

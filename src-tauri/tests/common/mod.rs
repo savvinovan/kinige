@@ -183,20 +183,17 @@ pub fn fixture_with_corruption_hook() -> Fixture {
 
 /// An app in which the store is not open (the database is corrupt): only the recovery state is managed.
 pub fn fixture_without_store(db_path: &std::path::Path) -> Fixture {
-    let app = new_app();
-    app.manage(Recovery::new(db_path.to_path_buf(), true));
-    Fixture {
-        app,
-        registrar: Arc::new(FakeRegistrar::default()),
-        data: tempfile::tempdir().unwrap(),
-        secrets: Arc::default(),
-    }
+    fixture_with_startup_state(Recovery::new(db_path.to_path_buf(), true))
 }
 
 /// An app in which the database is newer than the app (§10.4): the store is not open, copies are not offered.
 pub fn fixture_too_new(db_path: &std::path::Path) -> Fixture {
+    fixture_with_startup_state(Recovery::database_too_new(db_path.to_path_buf()))
+}
+
+pub fn fixture_with_startup_state(recovery: Recovery) -> Fixture {
     let app = new_app();
-    app.manage(Recovery::database_too_new(db_path.to_path_buf()));
+    app.manage(recovery);
     Fixture {
         app,
         registrar: Arc::new(FakeRegistrar::default()),

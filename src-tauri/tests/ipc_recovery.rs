@@ -22,6 +22,39 @@ fn recovery(fixture: &Fixture) -> tauri::State<'_, Recovery> {
 }
 
 #[test]
+fn only_main_can_confirm_an_upgrade_and_failed_backup_keeps_the_gate_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("kinige.db");
+    kinige_store::db_at_version(&db, 11).unwrap();
+    std::fs::write(kinige_store::backups_dir(&db), "blocking backup folder").unwrap();
+    let fixture = fixture_with_startup_state(Recovery::database_upgrade_required(db.clone()));
+    let main = window(&fixture, "main");
+    let command = "confirm_database_upgrade";
+
+    for label in ["capture", "settings"] {
+        let other = window(&fixture, label);
+        assert!(is_acl_denial(
+            &call(&other, command, json!({})).unwrap_err()
+        ));
+    }
+    for _ in 0..2 {
+        let startup = call(&main, "startup_state", json!({})).unwrap();
+        assert_eq!(startup["databaseUpgradeRequired"], true);
+        assert_eq!(startup["needsRecovery"], false);
+        assert_eq!(
+            call(&main, command, json!({})).unwrap_err(),
+            json!({"code": "migration_backup_failed"})
+        );
+    }
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 11);
+    assert!(fixture.app.try_state::<Store>().is_none());
+}
+
+#[test]
 fn corruption_found_is_a_process_flag_not_a_leftover_marker_file() {
     let fixture = fixture();
     let main = window(&fixture, "main");
@@ -204,7 +237,7 @@ fn a_database_from_a_newer_app_offers_no_backups() {
     let main = window(&fixture, "main");
     assert_eq!(
         call(&main, "startup_state", json!({})).unwrap(),
-        json!({"needsRecovery": false, "backups": [], "databaseTooNew": true, "corruptionFound": false})
+        json!({"needsRecovery": false, "backups": [], "databaseTooNew": true, "databaseUpgradeRequired": false, "corruptionFound": false})
     );
     // There is nothing to restore from and no point.
     assert_eq!(

@@ -161,6 +161,7 @@ export interface KinigeApi {
   // ---- startup and database backups (slice 3) ----
   /** The journal or the "Database is corrupted" window with a list of backups. */
   startupState(): Promise<StartupState>;
+  confirmDatabaseUpgrade(): Promise<StartupState>;
   /**
    * Restore from the backup `name` (only when the journal is not open; a repeated call during restoring is an error).
    * The reply is where the previous Markdown copy folder was moved.

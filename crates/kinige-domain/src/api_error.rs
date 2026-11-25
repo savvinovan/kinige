@@ -47,6 +47,8 @@ pub enum ErrorCode {
     DatabaseCorrupt,
     /// The database was created by a newer version of the app (§10.4): downgrade is not supported, Kinige must be updated.
     DatabaseTooNew,
+    /// The backup before a database upgrade could not be completed.
+    MigrationBackupFailed,
     /// The backup is not found or cannot be opened.
     BackupNotFound,
     /// The Markdown copy folder could not be renamed (busy with another program, no permissions): the restore did not start,

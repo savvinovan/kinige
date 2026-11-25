@@ -1,5 +1,4 @@
-//! SQLite schema and migrations (`PRAGMA user_version`). The migration statements describe the additions of each slice.
-//! The columns `hlc_json`, `server_known`, `groups_raw` and `schema_version` are present from the first write (ADR-0001 §C).
+//! SQLite schema and migrations (`PRAGMA user_version`).
 
 use rusqlite::Connection;
 
@@ -9,6 +8,7 @@ mod migration_13;
 mod migration_14;
 mod migration_15;
 mod migration_16;
+pub(crate) mod upgrade;
 
 const MIGRATION_1: &str = "
 CREATE TABLE chat (

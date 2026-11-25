@@ -90,6 +90,8 @@ pub struct StartupState {
     pub backups: Vec<BackupInfo>,
     /// The database was created by a newer version of Kinige (§10.4): the journal is not open, backups will not help, the app must be updated.
     pub database_too_new: bool,
+    /// An existing database is waiting for confirmation before its backup and migration.
+    pub database_upgrade_required: bool,
     /// The journal is open, but the background check in this process has already found corruption in it. The Rust event
     /// "database is corrupted" may arrive before the page subscribes to it (the check runs at startup), so after
     /// subscribing the page asks for the state once more. It is not set while a restore is running.

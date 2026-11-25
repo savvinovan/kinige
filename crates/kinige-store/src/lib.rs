@@ -135,6 +135,8 @@ pub struct StoreOptions {
     pub start_maintenance: bool,
     /// The first maintenance pass waits for [`Store::begin_maintenance`] (the app calls it once the main window has loaded), or 20 s.
     pub defer_maintenance: bool,
+    /// Ask the caller to confirm before migrating an existing database.
+    pub require_migration_confirmation: bool,
     /// What to do when the integrity check finds corruption.
     pub on_corruption: Option<CorruptionHook>,
 }
@@ -148,6 +150,7 @@ impl StoreOptions {
             mirror_retry: Duration::from_secs(10),
             start_maintenance: true,
             defer_maintenance: false,
+            require_migration_confirmation: false,
             on_corruption: None,
         }
     }
@@ -193,41 +196,6 @@ pub struct Store {
     inner: Arc<Inner>,
 }
 
-/// Before migrating an existing database: an integrity check (synchronous) and a backup. A fresh database (no file or an
-/// empty one, schema version 0) and a database of the current version need no backup.
-fn prepare_migration(db_path: &Path, now: &Now) -> Result<(), StoreError> {
-    let exists = std::fs::metadata(db_path).is_ok_and(|m| m.len() > 0);
-    if !exists {
-        return Ok(());
-    }
-    let conn = open_connection(db_path, true)?;
-    let current: i64 = conn
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .map_err(read_err)?;
-    if current == 0 || current >= schema::LATEST_VERSION {
-        return Ok(());
-    }
-    match backup::check_integrity(&conn) {
-        // The search index is derived: its corruption does not block the migration (it is rebuilt on open or on the first query).
-        backup::Integrity::Ok | backup::Integrity::SearchIndex => {}
-        backup::Integrity::Corrupt => {
-            return Err(StoreError::Corrupt(
-                "integrity check before the migration".into(),
-            ));
-        }
-        // Not corruption: the database is busy or an I/O call failed. Migrating without a verdict is not allowed, and
-        // offering backups for a healthy database is even less so.
-        backup::Integrity::Unknown => {
-            return Err(StoreError::Read(
-                "could not check integrity before the migration".into(),
-            ));
-        }
-    }
-    // No backup, no migration: rolling the app back after a migration is not supported (PRD §10.4).
-    backup::before_migration(&conn, db_path, current, &time::utc_stamp(now.ms))
-        .map_err(|error| StoreError::Write(format!("backup before the migration: {error:?}")))
-}
-
 impl Store {
     /// Opens the database, applies migrations (a backup is taken before migrating an existing database), on the first
     /// launch creates `device_id`, the HLC clock and Inbox (idempotently), starts the writer, the background copy
@@ -241,7 +209,11 @@ impl Store {
         if let Some(parent) = options.db_path.parent() {
             data_dir::create(parent).map_err(|e| StoreError::Internal(e.to_string()))?;
         }
-        prepare_migration(&options.db_path, now)?;
+        schema::upgrade::prepare_migration(
+            &options.db_path,
+            now,
+            options.require_migration_confirmation,
+        )?;
         let mut conn = open_connection(&options.db_path, false)?;
         schema::migrate(&mut conn).map_err(|e| match e {
             schema::MigrateError::TooNew { found } => StoreError::TooNew(found),

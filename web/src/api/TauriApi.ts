@@ -281,6 +281,10 @@ export class TauriApi implements KinigeApi {
     return call("startup_state");
   }
 
+  confirmDatabaseUpgrade(): Promise<StartupState> {
+    return call("confirm_database_upgrade");
+  }
+
   restoreBackup(name: string): Promise<RestoreOutcome> {
     return call("restore_backup", { name });
   }

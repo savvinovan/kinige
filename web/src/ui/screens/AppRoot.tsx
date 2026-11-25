@@ -7,10 +7,12 @@ import type { Settings } from "../../api/generated/Settings";
 import type { StartupState } from "../../api/generated/StartupState";
 import { useLanguage } from "../../i18n/I18n";
 import { WaveformSourceContext, type WaveformSource } from "../../voice/waveformSource";
+import { DatabaseUpgradeScreen } from "../recovery/DatabaseUpgradeScreen";
 import { RecoveryScreen } from "../recovery/RecoveryScreen";
 import { TooNewScreen } from "../recovery/TooNewScreen";
 import { useInputModality } from "../useInputModality";
 import { MainWindow } from "./MainWindow";
+import { loadStartup } from "./startupSettings";
 
 interface AppRootProps {
   api: KinigeApi;
@@ -38,6 +40,7 @@ export function AppRoot({ api, initialSettings, startup }: AppRootProps) {
         : null,
   );
   const [settings, setSettings] = useState(initialSettings);
+  const [upgradeRequired, setUpgradeRequired] = useState(startup.databaseUpgradeRequired);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
 
@@ -72,6 +75,29 @@ export function AppRoot({ api, initialSettings, startup }: AppRootProps) {
 
   // The database was created by a newer version (§10.4): the journal is not open, backups are not offered.
   if (startup.databaseTooNew) return <TooNewScreen />;
+  if (upgradeRequired) {
+    const upgrade = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const state = await api.startupState();
+        const next = state.databaseUpgradeRequired ? await api.confirmDatabaseUpgrade() : state;
+        const loaded = await loadStartup(api, next);
+        setSettings(loaded.settings);
+        if (loaded.startup.needsRecovery) {
+          setRecovery({ mode: "startup", backups: loaded.startup.backups });
+        } else if (loaded.startup.corruptionFound) {
+          setRecovery({ mode: "running", backups: [] });
+        }
+        setUpgradeRequired(false);
+      } catch (reason) {
+        setError(errorCode(reason));
+      } finally {
+        setBusy(false);
+      }
+    };
+    return <DatabaseUpgradeScreen busy={busy} error={error ? t(`error.${error}`) : undefined} onConfirm={() => void upgrade()} />;
+  }
   if (!recovery) {
     return (
       <WaveformSourceContext.Provider value={waveforms}>

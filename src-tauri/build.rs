@@ -72,6 +72,7 @@ fn main() {
         "set_sidebar_collapsed",
         "add_recent_emoji",
         "startup_state",
+        "confirm_database_upgrade",
         "restore_backup",
         "restart_for_recovery",
         "import_telegram_open",

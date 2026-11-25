@@ -85,6 +85,7 @@ export class MockApi implements KinigeApi {
   getLanguage: KinigeApi["getLanguage"] = () => this.app.getLanguage();
   openExternalUrl: KinigeApi["openExternalUrl"] = (url) => this.app.openExternalUrl(url);
   startupState: KinigeApi["startupState"] = () => this.app.startupState();
+  confirmDatabaseUpgrade: KinigeApi["confirmDatabaseUpgrade"] = () => this.app.confirmDatabaseUpgrade();
   restoreBackup: KinigeApi["restoreBackup"] = (name) => this.app.restoreBackup(name);
   onDatabaseCorrupt: KinigeApi["onDatabaseCorrupt"] = (handler) => this.app.onDatabaseCorrupt(handler);
   restartForRecovery: KinigeApi["restartForRecovery"] = () => this.app.restartForRecovery();
