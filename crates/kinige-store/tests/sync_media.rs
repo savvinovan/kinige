@@ -109,6 +109,11 @@ fn a_sealed_spool_survives_restart_and_downloads_only_appear_after_verification(
         )
         .unwrap();
     assert_hidden(&receiver, &id);
+    assert_eq!(
+        receiver.next_sync_download("").unwrap().as_deref(),
+        Some(id.as_str())
+    );
+    assert!(receiver.next_sync_download(&id).unwrap().is_none());
     let view = receiver
         .list_messages(INBOX_ID, None, 20, &now)
         .unwrap()
@@ -139,6 +144,7 @@ fn a_sealed_spool_survives_restart_and_downloads_only_appear_after_verification(
     receiver
         .install_sync_blob(&remote, ciphertext.as_slice())
         .unwrap();
+    assert!(receiver.next_sync_download("").unwrap().is_none());
     assert_eq!(
         receiver.media(&id, MediaVariant::Full).unwrap().bytes,
         bytes

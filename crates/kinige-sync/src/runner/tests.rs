@@ -209,6 +209,132 @@ fn acknowledgements(items: &[Value]) -> Value {
     json!({"results": results})
 }
 
+#[tokio::test]
+async fn the_runner_downloads_over_bounded_ranges_and_installs_the_complete_file() {
+    let source = tempfile::tempdir().unwrap();
+    let incoming = tempfile::tempdir().unwrap();
+    let journal = |dir: &tempfile::TempDir| {
+        let mut options = StoreOptions::new(dir.path().join("kinige.db"), None);
+        options.start_maintenance = false;
+        options.start_mirror = false;
+        Store::open(options).unwrap()
+    };
+    let store = journal(&source);
+    let other = journal(&incoming);
+    let time = Now::system();
+    let content = vec![4; crate::BLOB_TRANSFER_CHUNK + 101];
+    let path = source.path().join("synthetic.txt");
+    std::fs::write(&path, &content).unwrap();
+    let draft = store.attach_path(INBOX_ID, &path, &time).unwrap();
+    store
+        .send_entry(
+            INBOX_ID,
+            "attachment fixture",
+            None,
+            std::slice::from_ref(&draft.id),
+            &time,
+        )
+        .unwrap();
+    let blob = store.sync_blob(&draft.id).unwrap();
+    let (spool, _) = store.prepare_sync_blob_upload(&blob).unwrap();
+    let ciphertext = std::fs::read(spool).unwrap();
+    store.install_sync_key(ACCOUNT, session().dek).unwrap();
+    store.start_binding_generation(9, 0).unwrap();
+    store
+        .apply_sync_page(
+            kinige_store::PullPage {
+                generation: 9,
+                after: 0,
+                next: 0,
+                head: 0,
+                epoch: 0,
+                items: vec![],
+            },
+            &time,
+        )
+        .unwrap();
+    for _ in 0..4 {
+        store.queue_binding_batch(64, &time).unwrap();
+    }
+    assert_eq!(
+        store.sync_position().unwrap().unwrap().binding,
+        BindingStage::Complete
+    );
+    let items = store
+        .sync_outbox(10)
+        .unwrap()
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let metadata = kinige_crypto::header::Header::parse(
+                kinige_crypto::envelope::peek(&row.envelope).unwrap().header,
+            )
+            .unwrap();
+            kinige_store::PulledEnvelope {
+                seq: index as i64 + 1,
+                entity: metadata.entity,
+                id: metadata.id,
+                op: row.op_id,
+                envelope: row.envelope,
+            }
+        })
+        .collect::<Vec<_>>();
+    let head = items.len() as i64;
+    other.install_sync_key(ACCOUNT, session().dek).unwrap();
+    other.start_binding_generation(9, 0).unwrap();
+    other
+        .apply_sync_page(
+            kinige_store::PullPage {
+                generation: 9,
+                after: 0,
+                next: head,
+                head,
+                epoch: 0,
+                items,
+            },
+            &time,
+        )
+        .unwrap();
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let server_url = format!("http://{}", listener.local_addr().unwrap());
+    let id = blob.remote_id;
+    let server = tokio::spawn(async move {
+        let size = ciphertext.len();
+        for (index, part) in ciphertext.chunks(crate::BLOB_TRANSFER_CHUNK).enumerate() {
+            let (stream, headers, _) = request(&listener).await;
+            assert!(headers.starts_with(&format!("GET /v1/blobs/{id} ")));
+            let from = index * crate::BLOB_TRANSFER_CHUNK;
+            let to = from + part.len() - 1;
+            assert!(headers.contains(&format!("range: bytes={from}-{to}\r\n")));
+            reply_bytes(
+                stream,
+                "206 Partial Content",
+                &format!("Content-Range: bytes {from}-{to}/{size}\r\n"),
+                part,
+            )
+            .await;
+        }
+    });
+    let runner = SyncRunner::new(
+        SyncHttp::with_base(&server_url, false).unwrap(),
+        other.clone(),
+        session(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        runner.next_download(String::new()).await.unwrap(),
+        Some(draft.id.clone())
+    );
+    runner.download_attachment(&draft.id).await.unwrap();
+    assert!(runner.next_download(String::new()).await.unwrap().is_none());
+    assert!(runner.take_journal_changed());
+    let installed = other.prepare_open(&draft.id).unwrap();
+    assert_eq!(std::fs::read(installed.path).unwrap(), content);
+    server.await.unwrap();
+}
+
 fn session() -> Session {
     Session {
         account_id: ACCOUNT.to_string(),
@@ -249,12 +375,16 @@ async fn request(listener: &TcpListener) -> (TcpStream, String, Vec<u8>) {
     (stream, header, request.split_off(split))
 }
 
-async fn reply(mut stream: TcpStream, data: Value) {
+async fn reply(stream: TcpStream, data: Value) {
     let bytes = serde_json::to_vec(&data).unwrap();
+    reply_bytes(stream, "200 OK", "", &bytes).await;
+}
+
+async fn reply_bytes(mut stream: TcpStream, status: &str, headers: &str, bytes: &[u8]) {
     let head = format!(
-        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
         bytes.len()
     );
     stream.write_all(head.as_bytes()).await.unwrap();
-    stream.write_all(&bytes).await.unwrap();
+    stream.write_all(bytes).await.unwrap();
 }

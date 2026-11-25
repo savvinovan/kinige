@@ -12,5 +12,5 @@ pub use account::{AccountError, Accounts, SecretSlot, SecretVault, Session, Vaul
 pub use blobs::{BLOB_TRANSFER_CHUNK, BlobState, BlobStatus};
 pub use http::{HttpError, Rejection, SyncHttp, Token};
 pub use runner::{SyncCycle, SyncError, SyncRunner};
-pub use vault::NativeVault;
+pub use vault::{NativeVault, claim_device_identity};
 pub use wire::{Generation, PullResponse, PushOutcome, PushReceipt};

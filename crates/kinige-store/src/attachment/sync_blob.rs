@@ -39,6 +39,22 @@ struct Material {
 }
 
 impl Store {
+    /// Visit live remote attachments without a local file, in stable order.
+    pub fn next_sync_download(&self, after: &str) -> Result<Option<String>, StoreError> {
+        self.read(|conn| {
+            conn.query_row(
+                "SELECT a.id FROM attachment a JOIN message m ON m.id = a.message_id \
+                 LEFT JOIN attachment_local l ON l.attachment_id = a.id \
+                 WHERE a.id > ?1 AND a.server_known = 1 AND a.deleted_at IS NULL AND m.deleted_at IS NULL \
+                 AND COALESCE(l.state, 'missing') != 'local' ORDER BY a.id LIMIT 1",
+                [after],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(read_err)
+        })
+    }
+
     /// Resolves an attachment to the current blob identity. A later install rechecks it against the writer.
     pub fn sync_blob(&self, attachment_id: &str) -> Result<SyncBlob, StoreError> {
         Ok(self.read(|conn| material(conn, attachment_id))?.attachment)

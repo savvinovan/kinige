@@ -10,6 +10,11 @@ use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
 impl SyncRunner {
+    pub async fn next_download(&self, after: String) -> Result<Option<String>, SyncError> {
+        let store = self.store.clone();
+        local(move || store.next_sync_download(&after)).await
+    }
+
     /// Bring one remote attachment into the verified local media store.
     pub async fn download_attachment(&self, attachment_id: &str) -> Result<(), SyncError> {
         let _one_at_a_time = self.downloading.lock().await;

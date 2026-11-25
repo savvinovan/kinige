@@ -1,12 +1,14 @@
 //! Account activation and one supervised sync worker for the open journal.
 
+mod download;
+
 use kinige_crypto::secret::Password;
 use kinige_domain::sync_ui::{SyncStatus, SyncView};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::{Store, StoreError};
 use kinige_sync::{
     AccountError, Accounts, HttpError, NativeVault, SecretVault, Session, SyncCycle, SyncError,
-    SyncHttp, SyncRunner, VaultError,
+    SyncHttp, SyncRunner, VaultError, claim_device_identity,
 };
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -44,12 +46,14 @@ impl DesktopSync {
         }
         *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
         let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
-        *worker = Some(tokio::spawn(supervise(
-            app,
-            runner,
-            Arc::clone(&self.view),
-            Arc::clone(&self.wake),
-        )));
+        let view = Arc::clone(&self.view);
+        let wake = Arc::clone(&self.wake);
+        *worker = Some(tokio::spawn(async move {
+            tokio::select! {
+                () = supervise(&app, &runner, &view, &wake) => {}
+                () = download::fetch(&app, &runner, &view) => {}
+            }
+        }));
     }
 }
 
@@ -147,8 +151,20 @@ async fn activated(
     store: Store,
     http: SyncHttp,
     session: Session,
-    vault: &NativeVault,
+    vault: &Arc<NativeVault>,
 ) -> ApiResult<(SyncRunner, SyncView)> {
+    let bound = local({
+        let store = store.clone();
+        move || store.sync_account()
+    })
+    .await?
+    .1;
+    if bound.is_some_and(|account| account != session.account_id) {
+        return Err(ErrorCode::SyncWrongAccount.into());
+    }
+    claim_device_identity(vault.clone(), store.clone())
+        .await
+        .map_err(|error| account_error(AccountError::Vault(error)))?;
     let view = SyncView {
         status: SyncStatus::Connecting,
         login: Some(session.login.clone()),
@@ -180,10 +196,10 @@ async fn local<T: Send + 'static>(
 }
 
 async fn supervise<R: Runtime>(
-    app: AppHandle<R>,
-    runner: SyncRunner,
-    view: Arc<Mutex<SyncView>>,
-    wake: Arc<Notify>,
+    app: &AppHandle<R>,
+    runner: &SyncRunner,
+    view: &Mutex<SyncView>,
+    wake: &Notify,
 ) {
     loop {
         let outcome = runner.cycle().await;
@@ -205,14 +221,8 @@ async fn supervise<R: Runtime>(
             Err(SyncError::PleaseUpdate) => (SyncStatus::UpdateRequired, 0),
             Err(_) => (SyncStatus::Blocked, 0),
         };
-        set_status(&app, &view, status);
-        if runner.take_journal_changed() {
-            let _ = app.emit_to(
-                crate::capture::MAIN_LABEL,
-                crate::capture::ENTRIES_CHANGED,
-                (),
-            );
-        }
+        set_status(app, view, status);
+        refresh_if_changed(app, runner);
         if delay == 0 {
             return;
         }
@@ -225,6 +235,16 @@ async fn supervise<R: Runtime>(
                 () = wake.notified() => {}
             }
         }
+    }
+}
+
+fn refresh_if_changed<R: Runtime>(app: &AppHandle<R>, runner: &SyncRunner) {
+    if runner.take_journal_changed() {
+        let _ = app.emit_to(
+            crate::capture::MAIN_LABEL,
+            crate::capture::ENTRIES_CHANGED,
+            (),
+        );
     }
 }
 

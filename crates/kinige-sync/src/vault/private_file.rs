@@ -13,11 +13,11 @@ impl PrivateFile {
         Self { directory }
     }
 
-    pub(super) fn read(&self) -> Result<Option<SecretBytes>, VaultError> {
+    pub(super) fn read(&self, name: &str) -> Result<Option<SecretBytes>, VaultError> {
         if !self.directory_is_private()? {
             return Ok(None);
         }
-        let path = self.session_path();
+        let path = self.directory.join(name);
         let file = match OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -44,7 +44,7 @@ impl PrivateFile {
         validate(contents).map(Some)
     }
 
-    pub(super) fn replace(&self, bytes: &SecretBytes) -> Result<(), VaultError> {
+    pub(super) fn replace(&self, name: &str, bytes: &SecretBytes) -> Result<(), VaultError> {
         match DirBuilder::new().mode(0o700).create(&self.directory) {
             Ok(()) => {
                 let parent = self.directory.parent().ok_or(VaultError::Unavailable)?;
@@ -72,24 +72,20 @@ impl PrivateFile {
             .sync_all()
             .map_err(|error| io_error(&error))?;
         temporary
-            .persist(self.session_path())
+            .persist(self.directory.join(name))
             .map_err(|error| io_error(&error.error))?;
         self.sync_directory()
     }
 
-    pub(super) fn remove(&self) -> Result<(), VaultError> {
+    pub(super) fn remove(&self, name: &str) -> Result<(), VaultError> {
         if !self.directory_is_private()? {
             return Ok(());
         }
-        match fs::remove_file(self.session_path()) {
+        match fs::remove_file(self.directory.join(name)) {
             Ok(()) => self.sync_directory(),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(io_error(&error)),
         }
-    }
-
-    fn session_path(&self) -> PathBuf {
-        self.directory.join("session")
     }
 
     fn directory_is_private(&self) -> Result<bool, VaultError> {
@@ -126,33 +122,36 @@ mod tests {
     fn an_atomic_private_value_can_be_replaced_and_removed() {
         let dir = tempfile::tempdir().unwrap();
         let vault = PrivateFile::new(dir.path().join("vault"));
-        assert!(vault.read().unwrap().is_none());
-        vault.replace(&SecretBytes::new(vec![1; 16])).unwrap();
-        assert_eq!(vault.read().unwrap().unwrap().as_slice(), &[1; 16]);
+        let name = "session";
+        assert!(vault.read(name).unwrap().is_none());
+        vault.replace(name, &SecretBytes::new(vec![1; 16])).unwrap();
+        assert_eq!(vault.read(name).unwrap().unwrap().as_slice(), &[1; 16]);
         assert_eq!(
-            fs::metadata(vault.session_path())
+            fs::metadata(vault.directory.join(name))
                 .unwrap()
                 .permissions()
                 .mode()
                 & 0o777,
             0o600
         );
-        vault.replace(&SecretBytes::new(vec![4; 32])).unwrap();
-        assert_eq!(vault.read().unwrap().unwrap().as_slice(), &[4; 32]);
-        vault.remove().unwrap();
-        vault.remove().unwrap();
-        assert!(vault.read().unwrap().is_none());
+        vault.replace(name, &SecretBytes::new(vec![4; 32])).unwrap();
+        assert_eq!(vault.read(name).unwrap().unwrap().as_slice(), &[4; 32]);
+        vault.remove(name).unwrap();
+        vault.remove(name).unwrap();
+        assert!(vault.read(name).unwrap().is_none());
     }
 
     #[test]
     fn an_insecure_file_or_link_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let vault = PrivateFile::new(dir.path().join("vault"));
-        vault.replace(&SecretBytes::new(vec![1; 16])).unwrap();
-        fs::set_permissions(vault.session_path(), fs::Permissions::from_mode(0o644)).unwrap();
-        assert!(matches!(vault.read(), Err(VaultError::Denied)));
-        fs::remove_file(vault.session_path()).unwrap();
-        std::os::unix::fs::symlink(dir.path().join("outside"), vault.session_path()).unwrap();
-        assert!(matches!(vault.read(), Err(VaultError::Denied)));
+        let name = "session";
+        let path = vault.directory.join(name);
+        vault.replace(name, &SecretBytes::new(vec![1; 16])).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(matches!(vault.read(name), Err(VaultError::Denied)));
+        fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("outside"), path).unwrap();
+        assert!(matches!(vault.read(name), Err(VaultError::Denied)));
     }
 }

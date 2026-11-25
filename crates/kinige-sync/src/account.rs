@@ -21,6 +21,7 @@ use tokio::sync::Mutex;
 pub enum SecretSlot {
     Session,
     PendingCredentials,
+    DeviceIdentity,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
