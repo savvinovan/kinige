@@ -1,6 +1,7 @@
 //! A new pull from zero after a stale cursor or a restored generation (ADR-0001 §6.3).
 
 use super::{AFTER, ENTITY, PHASE, PULLING, SyncPosition, invalid, position};
+use crate::attachment::BLOB_PROBE_AFTER;
 use crate::error::{read_err, write_err};
 use crate::hlc_state::{get_state, set_state};
 use crate::sync_outbox::keys_for_account;
@@ -68,6 +69,9 @@ impl Store {
             tx.execute("DELETE FROM sync_remote_seen", [])
                 .map_err(write_err)?;
             if !initial {
+                if changed {
+                    set_state(&tx, BLOB_PROBE_AFTER, "").map_err(write_err)?;
+                }
                 let cause = match (changed, stale) {
                     (true, true) => "both",
                     (true, false) => "generation",

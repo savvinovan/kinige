@@ -3,13 +3,35 @@ use crate::{BLOB_TRANSFER_CHUNK, BlobState, HttpError, Rejection};
 use kinige_crypto::blob::blob_ciphertext_size;
 use kinige_crypto::{AccountId, open_operation};
 use kinige_domain::attachment::MAX_FILE_BYTES;
-use kinige_store::{OutboxEntry, StoreError};
+use kinige_store::{Now, OutboxEntry, StoreError, SyncPosition};
 use serde::Deserialize;
 use std::io::{Read, Seek, SeekFrom};
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
 impl SyncRunner {
+    pub(super) async fn probe_restored_blob(
+        &self,
+        position: SyncPosition,
+    ) -> Result<bool, SyncError> {
+        let store = self.store.clone();
+        let Some(blob) = local(move || store.next_sync_blob_probe(position)).await? else {
+            return Ok(false);
+        };
+        let status = self
+            .http
+            .blob_status(&self.session.token, blob.remote_id)
+            .await?;
+        if status.state == BlobState::Published && status.size != blob.ciphertext_size {
+            return Err(HttpError::BadResponse.into());
+        }
+        let unavailable = matches!(status.state, BlobState::None | BlobState::Deleted);
+        let store = self.store.clone();
+        local(move || store.record_sync_blob_probe(position, &blob, unavailable, &Now::system()))
+            .await?;
+        Ok(true)
+    }
+
     pub async fn next_download(&self, after: String) -> Result<Option<String>, SyncError> {
         let store = self.store.clone();
         local(move || store.next_sync_download(&after)).await

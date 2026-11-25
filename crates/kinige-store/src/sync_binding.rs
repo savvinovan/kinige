@@ -1,5 +1,6 @@
 //! First binding (ADR-0001 §6.2). Pull reaches the head before local history is queued and made available for push.
 
+mod device;
 mod resync;
 
 pub(crate) use resync::observe_epoch;
@@ -41,51 +42,6 @@ pub struct SyncPosition {
 }
 
 impl Store {
-    /// If the native installation does not vouch for the database's device id, issue a new id for future writes.
-    /// Previously sealed envelopes are kept so accepted operations can still be retried or echoed.
-    pub fn reconcile_sync_device_identity(
-        &self,
-        native: Option<&str>,
-    ) -> Result<String, StoreError> {
-        let native = native.map(str::to_string);
-        self.write(move |conn| {
-            let tx = conn
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(write_err)?;
-            let current = get_state(&tx, "device_id")
-                .map_err(write_err)?
-                .filter(|id| kinige_domain::hlc::is_uuid_v4(id))
-                .ok_or_else(|| invalid("invalid journal device id"))?;
-            if native.as_deref() == Some(&current) {
-                return Ok(current);
-            }
-            let fresh = uuid::Uuid::new_v4().to_string();
-            set_state(&tx, "device_id", &fresh).map_err(write_err)?;
-            tx.commit().map_err(write_err)?;
-            Ok(fresh)
-        })
-    }
-
-    /// Whether the desktop has started setting up sync for this journal and which account it already uses.
-    pub fn sync_account(&self) -> Result<(bool, Option<String>), StoreError> {
-        self.read(|conn| {
-            let account = get_state(conn, "account_id").map_err(read_err)?;
-            let configured = get_state(conn, "account_setup")
-                .map_err(read_err)?
-                .is_some();
-            Ok((configured || account.is_some(), account))
-        })
-    }
-
-    /// Check the credential vault at startup even if the app closed before first binding.
-    pub fn mark_sync_setup_started(&self) -> Result<(), StoreError> {
-        self.write(|conn| {
-            let tx = conn.transaction().map_err(write_err)?;
-            set_state(&tx, "account_setup", "1").map_err(write_err)?;
-            tx.commit().map_err(write_err)
-        })
-    }
-
     /// Installs an already unwrapped and securely saved DEK. On restart the same account resumes at the stored cursor.
     pub fn install_sync_key(&self, account: &str, dek: Dek) -> Result<SyncPosition, StoreError> {
         let id = AccountId::parse(account).ok_or_else(|| invalid("invalid sync account id"))?;

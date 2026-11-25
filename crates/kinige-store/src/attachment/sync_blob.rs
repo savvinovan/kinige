@@ -21,7 +21,7 @@ use uuid::Uuid;
 /// The remote id and encrypted size implied by a stored attachment's authenticated metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncBlob {
-    attachment_id: String,
+    pub(super) attachment_id: String,
     pub remote_id: Uuid,
     pub ciphertext_size: u64,
 }

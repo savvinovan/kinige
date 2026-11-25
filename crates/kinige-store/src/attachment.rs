@@ -5,6 +5,7 @@
 //! `thumbs/<id>.jpg|png`, `open/<process>/<id>/<name>`. `<process>` is made at startup, so the sweep never touches a live copy.
 
 mod audio;
+mod blob_rescan;
 mod copy;
 mod decode;
 mod details;
@@ -20,6 +21,7 @@ mod voice;
 mod waveform;
 
 pub use audio::AudioFile;
+pub(crate) use blob_rescan::BLOB_PROBE_AFTER;
 pub(crate) use copy::{Hints, Source, Staged, io_error, stage};
 #[cfg(feature = "test-hooks")]
 pub use faults::AttachFault;

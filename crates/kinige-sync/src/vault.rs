@@ -324,8 +324,10 @@ mod tests {
             *self.0.lock().unwrap() = Some(value.as_slice().to_vec());
             Ok(())
         }
-        fn remove(&self, _slot: SecretSlot) -> Result<(), VaultError> {
-            unreachable!()
+        fn remove(&self, slot: SecretSlot) -> Result<(), VaultError> {
+            assert_eq!(slot, SecretSlot::DeviceIdentity);
+            *self.0.lock().unwrap() = None;
+            Ok(())
         }
     }
 

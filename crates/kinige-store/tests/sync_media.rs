@@ -7,14 +7,14 @@ mod common;
 use common::attach::{jpeg, write};
 use common::voice::{CLIP_MS, m4a};
 use common::*;
-use kinige_crypto::Dek;
 use kinige_crypto::blob::seal_blob;
 use kinige_crypto::envelope::peek;
 use kinige_crypto::header::Header;
 use kinige_crypto::secret::{BlobKey, DekKey};
+use kinige_crypto::{AccountId, Dek, open_operation};
 use kinige_domain::attachment::{AttachmentState, WAVEFORM_PEAKS};
 use kinige_domain::groups::INBOX_ID;
-use kinige_store::{MediaVariant, PullPage, PulledEnvelope, Store, StoreError};
+use kinige_store::{BindingStage, MediaVariant, PullPage, PulledEnvelope, Store, StoreError};
 use std::path::Path;
 
 #[test]
@@ -230,4 +230,77 @@ fn assert_hidden(store: &Store, id: &str) {
     for variant in [MediaVariant::Full, MediaVariant::Thumb] {
         assert!(store.media(id, variant).is_none(), "{variant:?}");
     }
+}
+
+#[test]
+fn after_a_server_restore_a_missing_blob_is_queued_under_a_new_key_and_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open_without_mirror(dir.path());
+    let account = "a261e4bf-bae7-4845-bfe9-9eea4e4cd15a";
+    let dek = Dek::new(1, DekKey::from_bytes([4; 32])).unwrap();
+    let account_id = AccountId::parse(account).unwrap();
+    store.bind_sync_for_test(account, dek.clone(), 9).unwrap();
+    let image = jpeg(64, 64);
+    let id = sent_image(&store, dir.path(), &image);
+    let old = store.sync_blob(&id).unwrap();
+    let old_key: String = raw(dir.path())
+        .query_row(
+            "SELECT blob_key FROM attachment WHERE id = ?1",
+            [&id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let outbox = store.sync_file_outbox(1).unwrap().pop().unwrap();
+    store.record_sync_ack(9, &outbox.op_id, 2).unwrap();
+    let before = store.sync_position().unwrap().unwrap();
+    store
+        .restart_sync_pull(before, 10, 0, false, vec![(9, 0), (10, T0)])
+        .unwrap();
+    let now = moscow(T0 + MINUTE);
+    let pulling = store.sync_position().unwrap().unwrap();
+    assert!(store.next_sync_blob_probe(pulling).unwrap().is_none());
+    store
+        .apply_sync_page(
+            PullPage {
+                generation: 10,
+                after: 0,
+                next: 0,
+                head: 0,
+                epoch: 0,
+                items: Vec::new(),
+            },
+            &now,
+        )
+        .unwrap();
+    for _ in 0..4 {
+        store.queue_binding_batch(100, &now).unwrap();
+    }
+    let after = store.sync_position().unwrap().unwrap();
+    assert_eq!(after.binding, BindingStage::Complete);
+    assert_eq!(
+        store.next_sync_blob_probe(after).unwrap(),
+        Some(old.clone())
+    );
+    store
+        .record_sync_blob_probe(before, &old, true, &now)
+        .unwrap();
+    assert_eq!(
+        store.sync_blob(&id).unwrap(),
+        old,
+        "a result from the previous generation did not update it"
+    );
+    store
+        .record_sync_blob_probe(after, &old, true, &now)
+        .unwrap();
+    let next = store.sync_blob(&id).unwrap();
+    assert_ne!(old.remote_id, next.remote_id);
+    assert_eq!(old.ciphertext_size, next.ciphertext_size);
+    let current = store.sync_file_outbox(2).unwrap();
+    assert_eq!(current.len(), 1);
+    let new = open_operation(&current[0].envelope, &account_id, &dek).unwrap();
+    let core: serde_json::Value = serde_json::from_str(&new.groups["core"]).unwrap();
+    assert_eq!(core["remote_blob_id"], next.remote_id.to_string());
+    assert_ne!(core["blob_key"], old_key);
+    assert!(store.next_sync_blob_probe(after).unwrap().is_none());
+    assert_eq!(store.media(&id, MediaVariant::Full).unwrap().bytes, image);
 }
