@@ -4,9 +4,11 @@ mod conflicts;
 mod page;
 mod projection;
 mod purge;
+mod replay;
 
 pub use page::{PullPage, PullReport, PulledEnvelope};
 pub(crate) use purge::quarantine_missing;
+pub use replay::ReplayReport;
 
 use crate::error::write_err;
 use crate::hlc_state::{load_clock, save_clock, set_state};

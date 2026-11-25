@@ -257,6 +257,7 @@ pub(crate) fn discard_covered(tx: &Transaction<'_>, cursor: i64) -> Result<(), S
 impl Store {
     /// Reads unacknowledged rows in the order the writer created them. A push may read the same rows again after a failure.
     pub fn sync_outbox(&self, limit: u16) -> Result<Vec<OutboxEntry>, StoreError> {
+        const MAX_BYTES: usize = 16 * 1024 * 1024;
         self.read(|conn| {
             if crate::sync_binding::is_binding(conn).map_err(read_err)? {
                 return Ok(Vec::new());
@@ -267,12 +268,22 @@ impl Store {
                     AND p.entity = CASE WHEN t.entity = 'message' THEN 'chat' ELSE 'message' END \
                     WHERE t.entity = o.entity AND t.id = o.entity_id)) ORDER BY rowid LIMIT ?1")
                 .map_err(read_err)?;
-            rows.query_map([limit], |row| {
-                Ok(OutboxEntry { op_id: row.get(0)?, envelope: row.get(1)? })
-            })
-            .map_err(read_err)?
-            .collect::<Result<_, _>>()
-            .map_err(read_err)
+            let mut rows = rows.query([limit.min(1000)]).map_err(read_err)?;
+            let mut selected = Vec::new();
+            let mut bytes: usize = 0;
+            while let Some(row) = rows.next().map_err(read_err)? {
+                let envelope = row.get_ref(1).map_err(read_err)?.as_blob()
+                    .map_err(|_| StoreError::Read("invalid stored sync envelope".into()))?;
+                if envelope.len() > envelope::MAX_ENVELOPE {
+                    return Err(StoreError::Read("stored sync envelope exceeds its limit".into()));
+                }
+                bytes = bytes.saturating_add(envelope.len());
+                if bytes > MAX_BYTES {
+                    break;
+                }
+                selected.push(OutboxEntry { op_id: row.get(0).map_err(read_err)?, envelope: envelope.to_vec() });
+            }
+            Ok(selected)
         })
     }
 }

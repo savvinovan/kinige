@@ -81,7 +81,7 @@ pub use schema::LATEST_VERSION;
 pub use stickers::{NewPack, PackItem, PackStage, StickerSweep};
 pub use sync_binding::{BindingStage, SyncPosition};
 pub use sync_outbox::OutboxEntry;
-pub use sync_receive::{PullPage, PullReport, PulledEnvelope};
+pub use sync_receive::{PullPage, PullReport, PulledEnvelope, ReplayReport};
 #[cfg(feature = "test-hooks")]
 pub use test_hooks::db_at_version;
 pub use time::{Now, local_hhmm, offset_secs, utc_stamp};
