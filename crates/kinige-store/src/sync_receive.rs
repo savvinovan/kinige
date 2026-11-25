@@ -1,0 +1,355 @@
+//! Apply a pull page and advance its cursor together (ADR-0001 §5.4, §6.1 and appendix §A.4).
+
+mod conflicts;
+mod projection;
+
+use crate::error::write_err;
+use crate::hlc_state::{get_state, load_clock, save_clock, set_state};
+use crate::sync_outbox::{Entity, SyncKeys, cursor, discard_covered, keys_for_account};
+use crate::{Now, Store, StoreError};
+use kinige_crypto::envelope::{MAX_ENVELOPE, authenticate};
+use kinige_crypto::header::{Header, Kind, parse_payload};
+use kinige_crypto::{CryptoError, Operation};
+use kinige_domain::hlc::{self, Clock, Skew};
+use kinige_domain::sync::{Group, Versioned};
+use projection::ProjectionError;
+use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
+use serde_json::Value;
+use uuid::Uuid;
+
+const PAGE_MAX_ITEMS: usize = 1000;
+const PAGE_MAX_ENVELOPE_BYTES: usize = 8 * 1024 * 1024;
+
+/// One reported item and its unchanged envelope bytes. Routing values came from the server transport.
+pub struct PulledEnvelope {
+    pub seq: i64,
+    pub entity: String,
+    pub id: String,
+    pub op: String,
+    pub envelope: Vec<u8>,
+}
+
+pub struct PullPage {
+    pub generation: u64,
+    pub after: i64,
+    pub next: i64,
+    pub head: i64,
+    pub epoch: i64,
+    pub items: Vec<PulledEnvelope>,
+}
+
+/// Counts for the UI; no journal text or raw envelopes.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PullReport {
+    pub applied: usize,
+    pub pending_unknown: usize,
+    pub malformed: usize,
+    /// How far the greatest authenticated stamp is ahead of the local clock, in milliseconds.
+    pub clock_ahead_ms: u64,
+}
+
+impl Store {
+    /// Commit the received records, deferred envelopes, the HLC, and the cursor together.
+    pub fn apply_sync_page(&self, page: PullPage, now: &Now) -> Result<PullReport, StoreError> {
+        validate_page(&page)?;
+        let now_ms = now.ms;
+        let report = self.write_with_sync(move |conn, keys| {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            let keys = keys_for_account(&tx, keys)?;
+            let generation = page.generation.to_string();
+            if get_state(&tx, "generation").map_err(write_err)?.as_deref()
+                != Some(generation.as_str())
+                || cursor(&tx)? != page.after
+            {
+                return Err(StoreError::Write(
+                    "the pull page does not follow the journal cursor".into(),
+                ));
+            }
+            let mut clock = load_clock(&tx)?
+                .ok_or_else(|| StoreError::Write("the journal has no clock state".into()))?;
+            let mut report = PullReport::default();
+            for item in &page.items {
+                apply_item(
+                    &tx,
+                    keys,
+                    &generation,
+                    item,
+                    now_ms,
+                    &mut clock,
+                    &mut report,
+                )?;
+            }
+            save_clock(&tx, clock).map_err(write_err)?;
+            set_state(&tx, "cursor", &page.next.to_string()).map_err(write_err)?;
+            set_state(&tx, "known_epoch", &page.epoch.to_string()).map_err(write_err)?;
+            set_state(&tx, "head", &page.head.to_string()).map_err(write_err)?;
+            discard_covered(&tx, page.next)?;
+            tx.commit().map_err(write_err)?;
+            Ok(report)
+        })?;
+        if report.applied != 0 {
+            self.wake_mirror();
+        }
+        Ok(report)
+    }
+}
+
+fn validate_page(page: &PullPage) -> Result<(), StoreError> {
+    let invalid = || StoreError::Write("invalid sync page layout".into());
+    if page.after < 0
+        || page.epoch < 0
+        || page.head < 0
+        || page.next < page.after
+        || page.next > page.head.max(page.after)
+        || page.items.len() > PAGE_MAX_ITEMS
+    {
+        return Err(invalid());
+    }
+    let mut previous = page.after;
+    let mut bytes = 0usize;
+    for item in &page.items {
+        if previous >= item.seq
+            || item.seq > page.next
+            || item.seq > page.head
+            || !hlc::is_uuid(&item.id)
+            || !hlc::is_uuid(&item.op)
+            || !valid_entity(&item.entity)
+            || item.envelope.len() > MAX_ENVELOPE
+            || bytes >= PAGE_MAX_ENVELOPE_BYTES
+        {
+            return Err(invalid());
+        }
+        previous = item.seq;
+        bytes += item.envelope.len();
+    }
+    Ok(())
+}
+
+fn valid_entity(entity: &str) -> bool {
+    !entity.is_empty()
+        && entity.len() <= 32
+        && entity
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+fn apply_item(
+    tx: &Transaction<'_>,
+    keys: &SyncKeys,
+    generation: &str,
+    item: &PulledEnvelope,
+    now_ms: i64,
+    clock: &mut Clock,
+    report: &mut PullReport,
+) -> Result<(), StoreError> {
+    let authentic = match authenticate(&item.envelope, &keys.account, &keys.dek) {
+        Ok(envelope) => envelope,
+        Err(CryptoError::UnknownFormat(_) | CryptoError::UnknownKeyId(_)) => {
+            return defer(tx, generation, item, report);
+        }
+        Err(_) => return Err(integrity_error()),
+    };
+    if let Ok(routing) = serde_json::from_slice::<Value>(authentic.header) {
+        for (field, declared) in [("entity", &item.entity), ("id", &item.id), ("op", &item.op)] {
+            if routing
+                .get(field)
+                .and_then(Value::as_str)
+                .is_some_and(|inside| inside != declared)
+            {
+                return Err(integrity_error());
+            }
+        }
+    }
+    let header = match Header::parse(authentic.header) {
+        Ok(header) => header,
+        Err(_) => return quarantine_malformed(tx, item, now_ms, report),
+    };
+    receive_stamps(clock, &header, now_ms, report)?;
+    let groups = match authentic
+        .unpad()
+        .and_then(|payload| parse_payload(payload.as_slice(), &header))
+    {
+        Ok(groups) => groups,
+        Err(_) => return quarantine_malformed(tx, item, now_ms, report),
+    };
+    let Some(entity) = Entity::parse(&header.entity) else {
+        return defer(tx, generation, item, report);
+    };
+    let result = match header.kind {
+        Kind::Upsert => apply_upsert(tx, keys, entity, Operation { header, groups }, now_ms),
+        Kind::Purged => {
+            return Err(StoreError::Write(
+                "received a purge that this client cannot apply yet".into(),
+            ));
+        }
+    };
+    match result {
+        Ok(()) => {
+            acknowledge_echo(tx, item)?;
+            report.applied += 1;
+            Ok(())
+        }
+        Err(ProjectionError::Invalid) => quarantine_malformed(tx, item, now_ms, report),
+        Err(ProjectionError::Store(error)) => Err(error),
+    }
+}
+
+fn receive_stamps(
+    clock: &mut Clock,
+    header: &Header,
+    now_ms: i64,
+    report: &mut PullReport,
+) -> Result<(), StoreError> {
+    let physical = u64::try_from(now_ms).unwrap_or(0);
+    let stamps = header
+        .groups
+        .values()
+        .map(|group| &group.h)
+        .chain(header.purged_of.iter().flatten().map(|(_, stamp)| stamp));
+    for stamp in stamps {
+        let (received, _) = hlc::parse(stamp).map_err(|_| integrity_error())?;
+        let (next, skew) = clock
+            .receive_checked(received, physical)
+            .map_err(|_| integrity_error())?;
+        *clock = next;
+        if skew != Skew::Fine {
+            report.clock_ahead_ms = report
+                .clock_ahead_ms
+                .max(received.l.saturating_sub(physical));
+        }
+    }
+    Ok(())
+}
+
+fn acknowledge_echo(tx: &Transaction<'_>, item: &PulledEnvelope) -> Result<(), StoreError> {
+    let found: Option<(Vec<u8>, Option<i64>)> = tx
+        .query_row(
+            "SELECT envelope, acked_seq FROM change_outbox WHERE op_id = ?1",
+            [&item.op],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(write_err)?;
+    if let Some((sent, acknowledged)) = found {
+        if sent != item.envelope || acknowledged.is_some_and(|seq| seq != item.seq) {
+            return Err(integrity_error());
+        }
+        tx.execute(
+            "UPDATE change_outbox SET acked_seq = ?1 WHERE op_id = ?2",
+            (item.seq, &item.op),
+        )
+        .map_err(write_err)?;
+    }
+    Ok(())
+}
+
+fn apply_upsert(
+    tx: &Transaction<'_>,
+    keys: &SyncKeys,
+    entity: Entity,
+    operation: Operation,
+    now_ms: i64,
+) -> Result<(), ProjectionError> {
+    let mut incoming = Versioned::new();
+    for (name, raw) in operation.groups {
+        let stamp = operation
+            .header
+            .groups
+            .get(&name)
+            .ok_or(ProjectionError::Invalid)?;
+        incoming.set(
+            &name,
+            Group {
+                hlc: stamp.h.clone(),
+                sv: stamp.sv,
+                raw,
+            },
+        );
+    }
+    let id = &operation.header.id;
+    let held: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM tombstone WHERE entity = ?1 AND id = ?2) OR \
+                EXISTS(SELECT 1 FROM quarantine WHERE entity = ?1 AND entity_id = ?2 AND reason != 'malformed')",
+        (entity.table(), id),
+        |row| row.get(0),
+    ).map_err(write_err)?;
+    if held {
+        return Err(StoreError::Write(
+            "the pull requires tombstone or quarantine resolution".into(),
+        )
+        .into());
+    }
+    let local = projection::load_record(tx, entity, id)?;
+    let (record, changed, contests) = if let Some(local) = local {
+        let merged = kinige_domain::sync::merge(&local, &incoming);
+        if !merged.equal_hlc_different_bytes.is_empty() {
+            log::warn!("sync found equal stamps with different group bytes");
+        }
+        (merged.record, merged.changed, merged.contests)
+    } else {
+        (incoming, true, Vec::new())
+    };
+    let message_contest = matches!(entity, Entity::Message) && !contests.is_empty();
+    let known = if message_contest {
+        tx.query_row(
+            "SELECT server_known FROM message WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(write_err)?
+    } else {
+        false
+    };
+    if changed {
+        projection::project(tx, entity, id, &record, now_ms)?;
+    } else {
+        tx.execute(
+            &format!(
+                "UPDATE {} SET server_known = 1 WHERE id = ?1",
+                entity.table()
+            ),
+            [id],
+        )
+        .map_err(write_err)?;
+    }
+    if message_contest {
+        conflicts::preserve(tx, keys, id, known, &contests, now_ms)?;
+    }
+    Ok(())
+}
+
+fn defer(
+    tx: &Transaction<'_>,
+    generation: &str,
+    item: &PulledEnvelope,
+    report: &mut PullReport,
+) -> Result<(), StoreError> {
+    tx.execute(
+        "INSERT INTO pending_unknown (generation, seq, entity, entity_id, op_id, envelope) VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+         ON CONFLICT (generation, seq) DO UPDATE SET envelope = excluded.envelope \
+         WHERE entity = excluded.entity AND entity_id = excluded.entity_id AND op_id = excluded.op_id AND envelope = excluded.envelope",
+        (generation, item.seq, &item.entity, &item.id, &item.op, &item.envelope),
+    ).map_err(write_err).and_then(|changed| if changed == 1 { Ok(()) } else { Err(integrity_error()) })?;
+    report.pending_unknown += 1;
+    Ok(())
+}
+
+fn quarantine_malformed(
+    tx: &Transaction<'_>,
+    item: &PulledEnvelope,
+    at: i64,
+    report: &mut PullReport,
+) -> Result<(), StoreError> {
+    tx.execute(
+        "INSERT INTO quarantine (id, entity, entity_id, payload, reason, created_at) VALUES (?1, ?2, ?3, ?4, 'malformed', ?5)",
+        (Uuid::new_v4().to_string(), &item.entity, &item.id, &item.envelope, at),
+    ).map_err(write_err)?;
+    report.malformed += 1;
+    Ok(())
+}
+
+fn integrity_error() -> StoreError {
+    StoreError::Write("sync page failed its integrity check".into())
+}

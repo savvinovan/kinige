@@ -50,6 +50,8 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             "mirror_chat",
             "mirror_dirty",
             "mirror_file",
+            "pending_unknown",
+            "quarantine",
             // The search index (migration 4): the FTS5 virtual table and its auxiliary tables.
             "search_fts",
             "search_fts_config",
@@ -60,6 +62,7 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             // The sticker library (migration 11): local, not synced.
             "sticker",
             "sticker_pack",
+            "sync_local_revision",
             "sync_state",
             "tombstone"
         ]

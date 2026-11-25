@@ -186,6 +186,21 @@ fn synced_writers_queue_operations_and_local_drafts_and_settings_do_not() {
 }
 
 #[test]
+fn a_revision_that_exceeds_the_envelope_limit_stays_local_without_blocking_its_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open_without_mirror(dir.path());
+    bind(&store);
+    let text = "\"".repeat((kinige_domain::groups::MAX_BODY_GROUP_BYTES - 100) / 2);
+    let entry = store.send_message(INBOX_ID, &text, &moscow(T0)).unwrap();
+    store
+        .edit_message(&entry.id, "New text", &moscow(T0 + MINUTE))
+        .unwrap();
+    assert_eq!(count_rows(dir.path(), "message_revision"), 1);
+    assert_eq!(count_rows(dir.path(), "sync_local_revision"), 1);
+    assert_eq!(count_rows(dir.path(), "change_outbox"), 2);
+}
+
+#[test]
 fn retry_reuses_the_bytes_after_restart_and_the_cursor_removes_the_acked_row() {
     let dir = tempfile::tempdir().unwrap();
     let store = open_without_mirror(dir.path());

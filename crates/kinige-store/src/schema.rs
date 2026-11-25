@@ -1,4 +1,4 @@
-//! SQLite schema and migrations (`PRAGMA user_version`). Migration 12 (slice 11) adds the sync outbox; migration 11 (slice 5c) adds the sticker library and the derived columns of the sticker group; migration 10 (slice 5a) adds the derived tables of reactions; migration 9 (slice 7b) adds the details of an attachment; migration 8 (slice 7a) adds the local waveform column of a voice note; migration 7 (slice 7) adds attachments; migration 6 (slice 5) adds a reply to the draft; migration 5 (slice 4a) adds the agent access log; migration 4 (slice 4) adds the index of external import ids and the search
+//! SQLite schema and migrations (`PRAGMA user_version`). Migrations 12 and 13 (slice 11) add sync tables; migration 11 (slice 5c) adds the sticker library and the derived columns of the sticker group; migration 10 (slice 5a) adds the derived tables of reactions; migration 9 (slice 7b) adds the details of an attachment; migration 8 (slice 7a) adds the local waveform column of a voice note; migration 7 (slice 7) adds attachments; migration 6 (slice 5) adds a reply to the draft; migration 5 (slice 4a) adds the agent access log; migration 4 (slice 4) adds the index of external import ids and the search
 //! index; migration 3 (slice 3) adds revisions, tombstones and derived local tables; migration 2 adds the local table
 //! of drafts (slice 2).
 //! Migration 1 creates only the tables that slice 1 writes to
@@ -10,8 +10,7 @@ use rusqlite::Connection;
 
 mod migration_11;
 mod migration_12;
-use migration_11::MIGRATION_11;
-use migration_12::MIGRATION_12;
+mod migration_13;
 
 const MIGRATION_1: &str = "
 CREATE TABLE chat (
@@ -328,8 +327,9 @@ const MIGRATIONS: &[&str] = &[
     MIGRATION_8,
     MIGRATION_9,
     MIGRATION_10,
-    MIGRATION_11,
-    MIGRATION_12,
+    migration_11::MIGRATION_11,
+    migration_12::MIGRATION_12,
+    migration_13::MIGRATION_13,
 ];
 
 /// The schema version this app understands.

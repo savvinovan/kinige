@@ -13,6 +13,8 @@ pub enum CryptoError {
     CiphertextLength,
     /// The whole envelope is above the cap that is applied before anything else is read (§A.4 step 1).
     TooLarge,
+    /// The writer's payload is above the 1 MiB size limit before padding (§5.3).
+    PayloadTooLarge,
     /// `format_version` this client does not know: the envelope goes to `pending_unknown` (§4, §A.4 step 2).
     UnknownFormat(u8),
     /// `key_id` this client has no key for: also `pending_unknown` (§A.4 step 2).
@@ -74,7 +76,8 @@ impl CryptoError {
             CryptoError::Truncated
             | CryptoError::HeaderLength
             | CryptoError::CiphertextLength
-            | CryptoError::TooLarge => "length",
+            | CryptoError::TooLarge
+            | CryptoError::PayloadTooLarge => "length",
             CryptoError::UnknownFormat(_)
             | CryptoError::UnknownKeyId(_)
             | CryptoError::UnknownWrapVersion(_) => "unknown_version",

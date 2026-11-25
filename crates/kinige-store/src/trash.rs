@@ -101,6 +101,11 @@ fn purge(
         .map_err(write_err)?;
     }
     tx.execute(
+        "DELETE FROM sync_local_revision WHERE revision_id IN (SELECT id FROM message_revision WHERE message_id = ?1)",
+        [&target.id],
+    )
+    .map_err(write_err)?;
+    tx.execute(
         "DELETE FROM message_revision WHERE message_id = ?1",
         [&target.id],
     )

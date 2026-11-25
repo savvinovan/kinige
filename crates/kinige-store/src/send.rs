@@ -44,11 +44,24 @@ pub(crate) fn ensure_initialized(conn: &mut Connection, now: &Now) -> Result<(),
 }
 
 pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Result<()> {
-    tx.execute(
-        "INSERT INTO chat (id, title, icon, color, sort_key, is_inbox, ai_excluded, pinned_at, archived_at, created_at, \
+    write_chat(tx, chat, false)
+}
+
+pub(crate) fn write_chat(
+    tx: &Transaction<'_>,
+    chat: &ChatRow,
+    received: bool,
+) -> rusqlite::Result<()> {
+    let mode = if received {
+        "INSERT OR REPLACE"
+    } else {
+        "INSERT"
+    };
+    tx.prepare_cached(&format!(
+        "{mode} INTO chat (id, title, icon, color, sort_key, is_inbox, ai_excluded, pinned_at, archived_at, created_at, \
          updated_at, deleted_at, hlc_json, server_known, schema_version, groups_raw) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, ?15)",
-        rusqlite::params![
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
+    ))?.execute(rusqlite::params![
             chat.id,
             chat.title,
             chat.icon,
@@ -62,6 +75,7 @@ pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Res
             chat.updated_at,
             chat.deleted_at,
             chat.hlc_json,
+            received,
             chat.schema_version,
             chat.groups_raw
         ],
@@ -70,12 +84,25 @@ pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Res
 }
 
 pub(crate) fn insert_message(tx: &Transaction<'_>, m: &MessageRow) -> rusqlite::Result<()> {
-    tx.execute(
-        "INSERT INTO message (id, chat_id, body_md, journal_date, created_at, created_tz, edited_at, is_task, \
+    write_message(tx, m, false)
+}
+
+pub(crate) fn write_message(
+    tx: &Transaction<'_>,
+    m: &MessageRow,
+    received: bool,
+) -> rusqlite::Result<()> {
+    let mode = if received {
+        "INSERT OR REPLACE"
+    } else {
+        "INSERT"
+    };
+    tx.prepare_cached(&format!(
+        "{mode} INTO message (id, chat_id, body_md, journal_date, created_at, created_tz, edited_at, is_task, \
          task_done_at, favorite_at, pinned_at, reply_to_id, origin, ext_json, deleted_at, body_base, body_supersedes, \
          placement_base, placement_supersedes, hlc_json, server_known, schema_version, groups_raw) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, 0, ?21, ?22)",
-        rusqlite::params![
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)"
+    ))?.execute(rusqlite::params![
             m.id,
             m.chat_id,
             m.body_md,
@@ -96,6 +123,7 @@ pub(crate) fn insert_message(tx: &Transaction<'_>, m: &MessageRow) -> rusqlite::
             m.placement_base,
             m.placement_supersedes,
             m.hlc_json,
+            received,
             m.schema_version,
             m.groups_raw
         ],

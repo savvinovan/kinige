@@ -46,6 +46,7 @@ mod settings;
 mod settings_leftovers;
 mod stickers;
 mod sync_outbox;
+mod sync_receive;
 mod tags;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
@@ -77,6 +78,7 @@ pub use recovery::{
 pub use schema::LATEST_VERSION;
 pub use stickers::{NewPack, PackItem, PackStage, StickerSweep};
 pub use sync_outbox::OutboxEntry;
+pub use sync_receive::{PullPage, PullReport, PulledEnvelope};
 #[cfg(feature = "test-hooks")]
 pub use test_hooks::db_at_version;
 pub use time::{Now, local_hhmm, offset_secs, utc_stamp};

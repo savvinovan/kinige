@@ -130,7 +130,7 @@ fn mark_chat_dirty(tx: &Transaction<'_>, chat_id: &str) -> rusqlite::Result<()> 
 }
 
 /// Chats whose copy folder changed after the edit (the chat itself and those that shared its name) are marked for rewriting.
-fn mark_folder_changes(
+pub(crate) fn mark_folder_changes(
     tx: &Transaction<'_>,
     before: &BTreeMap<String, String>,
     after: &BTreeMap<String, String>,

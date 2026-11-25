@@ -13,7 +13,7 @@
 //!
 //! The AD is the open bytes **as received**, so no field of the header can be changed, moved or re-encoded without the AEAD
 //! failing, and a canonical form of the header is not needed. Opening follows the order of §A.4: the size cap, the format, the
-//! lengths, the key id, the AEAD, and only then the unpadding and the parse of the header and payload (`header::Header::parse`).
+//! lengths, the key id, the AEAD, then transport routing and the parse of the header and payload.
 
 use crate::aead::{self, NONCE_LEN, TAG_LEN};
 use crate::error::CryptoError;
@@ -117,6 +117,21 @@ pub struct Opened {
     pub payload: SecretBytes,
 }
 
+/// An envelope that passed AEAD. A pull can check its transport identity before unpadding or parsing the payload.
+pub struct Authenticated<'a> {
+    pub key_id: u32,
+    pub header: &'a [u8],
+    padded: SecretBytes,
+}
+
+impl Authenticated<'_> {
+    pub fn unpad(&self) -> Result<SecretBytes, CryptoError> {
+        utils::unpad(self.padded.as_slice(), PAD_BLOCK)
+            .map(SecretBytes::new)
+            .map_err(|_| CryptoError::Padding)
+    }
+}
+
 impl std::fmt::Debug for Opened {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -151,7 +166,7 @@ pub(crate) fn seal_with_nonce(
         return Err(CryptoError::Input("header length"));
     }
     if payload.len() > MAX_PAYLOAD {
-        return Err(CryptoError::Input("payload above 1 MiB"));
+        return Err(CryptoError::PayloadTooLarge);
     }
     let header_len =
         u32::try_from(header.len()).map_err(|_| CryptoError::Input("header length"))?;
@@ -175,6 +190,20 @@ pub(crate) fn seal_with_nonce(
 /// `UnknownKeyId`: it goes to `pending_unknown`), the AEAD (`Authentication`: the page is not applied), and the unpadding
 /// (`Padding`: authentic but built wrongly, quarantine). Nothing of the header or the payload is parsed here.
 pub fn open(bytes: &[u8], account: &AccountId, dek: &Dek) -> Result<Opened, CryptoError> {
+    let authenticated = authenticate(bytes, account, dek)?;
+    Ok(Opened {
+        key_id: authenticated.key_id,
+        header: authenticated.header.to_vec(),
+        payload: authenticated.unpad()?,
+    })
+}
+
+/// Checks lengths, format, key id and AEAD before exposing the authenticated header to a client.
+pub fn authenticate<'a>(
+    bytes: &'a [u8],
+    account: &AccountId,
+    dek: &Dek,
+) -> Result<Authenticated<'a>, CryptoError> {
     let layout = Layout::parse(bytes, bytes.len())?;
     if layout.key_id != dek.key_id() {
         return Err(CryptoError::UnknownKeyId(layout.key_id));
@@ -187,22 +216,20 @@ pub fn open(bytes: &[u8], account: &AccountId, dek: &Dek) -> Result<Opened, Cryp
         .ok_or(CryptoError::Truncated)?;
     let nonce = <[u8; NONCE_LEN]>::try_from(nonce).map_err(|_| CryptoError::Truncated)?;
     let ciphertext = bytes.get(nonce_end..).ok_or(CryptoError::Truncated)?;
-    let mut padded = aead::decrypt(
+    let padded = aead::decrypt(
         dek.env_key().as_bytes(),
         &nonce,
         &ad_env(account, open_bytes),
         ciphertext,
     )?;
-    let payload = utils::unpad(&padded, PAD_BLOCK).map_err(|_| CryptoError::Padding);
-    utils::memzero(&mut padded);
+    let padded = SecretBytes::new(padded);
     let header = bytes
         .get(PREFIX_LEN..header_end)
-        .ok_or(CryptoError::Truncated)?
-        .to_vec();
-    Ok(Opened {
+        .ok_or(CryptoError::Truncated)?;
+    Ok(Authenticated {
         key_id: layout.key_id,
         header,
-        payload: SecretBytes::new(payload?),
+        padded,
     })
 }
 

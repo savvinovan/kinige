@@ -57,7 +57,7 @@ fn the_limits_of_the_format_are_exact() {
     assert!(at_limit.len() <= MAX_ENVELOPE);
     assert_eq!(
         envelope::seal(&account(), &dek(1), b"{}", &vec![b'x'; MAX_PAYLOAD + 1]).unwrap_err(),
-        CryptoError::Input("payload above 1 MiB")
+        CryptoError::PayloadTooLarge
     );
     assert!(envelope::seal(&account(), &dek(1), &vec![b' '; MAX_HEADER], b"{}").is_ok());
     assert!(envelope::seal(&account(), &dek(1), &vec![b' '; MAX_HEADER + 1], b"{}").is_err());

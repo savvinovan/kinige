@@ -7,7 +7,7 @@ use crate::hlc_state::set_state;
 use crate::{Store, StoreError};
 use kinige_crypto::envelope;
 use kinige_crypto::header::{GroupStamp, Header, Kind};
-use kinige_crypto::{AccountId, Dek, Operation, seal_operation};
+use kinige_crypto::{AccountId, CryptoError, Dek, Operation, seal_operation};
 use kinige_domain::sync::Versioned;
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
 use std::collections::BTreeMap;
@@ -30,7 +30,7 @@ pub(crate) enum Entity {
 }
 
 impl Entity {
-    fn table(self) -> &'static str {
+    pub(crate) fn table(self) -> &'static str {
         match self {
             Self::Chat => "chat",
             Self::Message => "message",
@@ -39,7 +39,7 @@ impl Entity {
         }
     }
 
-    fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         match name {
             "chat" => Some(Self::Chat),
             "message" => Some(Self::Message),
@@ -65,12 +65,18 @@ fn bound_keys<'a>(
         Some("1") => {}
         Some(_) => return Err(StoreError::Write("invalid sync binding state".into())),
     }
+    keys_for_account(tx, keys).map(Some)
+}
+
+pub(crate) fn keys_for_account<'a>(
+    tx: &Transaction<'_>,
+    keys: Option<&'a SyncKeys>,
+) -> Result<&'a SyncKeys, StoreError> {
     let account = get_state(tx, "account_id")
         .map_err(write_err)?
         .as_deref()
         .and_then(AccountId::parse);
     keys.filter(|keys| Some(keys.account) == account)
-        .map(Some)
         .ok_or_else(|| {
             StoreError::Write("the bound journal's encryption key is unavailable".into())
         })
@@ -122,8 +128,22 @@ pub(crate) fn enqueue_upsert(
         groups.insert(name.to_string(), group.raw.clone());
     }
     let operation = Operation { header, groups };
-    let envelope = seal_operation(&keys.account, &keys.dek, &operation)
-        .map_err(|_| StoreError::Write("could not seal the sync operation".into()))?;
+    let envelope = match seal_operation(&keys.account, &keys.dek, &operation) {
+        Ok(envelope) => envelope,
+        Err(CryptoError::PayloadTooLarge) if matches!(entity, Entity::Revision) => {
+            tx.execute(
+                "INSERT OR IGNORE INTO sync_local_revision (revision_id) VALUES (?1)",
+                [id],
+            )
+            .map_err(write_err)?;
+            return Ok(());
+        }
+        Err(_) => {
+            return Err(StoreError::Write(
+                "could not seal the sync operation".into(),
+            ));
+        }
+    };
     tx.execute(
         "INSERT INTO change_outbox (op_id, entity, entity_id, envelope, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         (&operation.header.op, entity.table(), id, envelope, at),
@@ -149,7 +169,17 @@ pub(crate) fn message_group_confirmed(
     let stamp = groups
         .get(group)
         .ok_or_else(|| StoreError::Write("saved sync group is missing its stamp".into()))?;
-    let (_, author) = kinige_domain::hlc::parse(&stamp.h)
+    version_confirmed(tx, id, group, &stamp.h, server_known)
+}
+
+pub(crate) fn version_confirmed(
+    tx: &Transaction<'_>,
+    id: &str,
+    group: &str,
+    stamp: &str,
+    server_known: bool,
+) -> Result<bool, StoreError> {
+    let (_, author) = kinige_domain::hlc::parse(stamp)
         .map_err(|_| StoreError::Write("invalid saved sync stamp".into()))?;
     let device = get_state(tx, "device_id")
         .map_err(write_err)?
@@ -181,7 +211,7 @@ pub(crate) fn message_group_confirmed(
         if header
             .groups
             .get(group)
-            .is_some_and(|pending| pending.h == stamp.h)
+            .is_some_and(|pending| pending.h == stamp)
         {
             return Ok(false);
         }
@@ -189,7 +219,7 @@ pub(crate) fn message_group_confirmed(
     Ok(true)
 }
 
-fn discard_covered(tx: &Transaction<'_>, cursor: i64) -> Result<(), StoreError> {
+pub(crate) fn discard_covered(tx: &Transaction<'_>, cursor: i64) -> Result<(), StoreError> {
     tx.execute("DELETE FROM change_outbox WHERE acked_seq <= ?1", [cursor])
         .map_err(write_err)?;
     Ok(())
@@ -265,7 +295,7 @@ impl Store {
     }
 }
 
-fn cursor(tx: &Transaction<'_>) -> Result<i64, StoreError> {
+pub(crate) fn cursor(tx: &Transaction<'_>) -> Result<i64, StoreError> {
     get_state(tx, "cursor")
         .map_err(write_err)?
         .map_or(Ok(0), |seq| {
