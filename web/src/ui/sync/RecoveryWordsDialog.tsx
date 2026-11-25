@@ -7,6 +7,7 @@ import { Button } from "../controls/Button";
 import { TextField } from "../controls/TextField";
 import { Modal } from "../settings/Modal";
 import { StatusNote } from "../settings/StatusNote";
+import "./sync.css";
 
 type Stage = RecoveryKitStatus | "loading" | "complete";
 

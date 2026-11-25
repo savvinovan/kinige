@@ -1,5 +1,7 @@
 //! Apply confirmed purges, quarantine newer versions and restore children of a lifted cascade.
 
+mod archived;
+
 mod tombstones;
 
 use super::projection::{self, ProjectionError};

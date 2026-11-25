@@ -2,6 +2,8 @@
 
 #![cfg(test)]
 
+#[path = "sync_purge/archive_actions.rs"]
+mod archive_actions;
 mod common;
 #[path = "sync_purge/rejections.rs"]
 mod rejections;

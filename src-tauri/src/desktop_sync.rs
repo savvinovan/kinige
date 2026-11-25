@@ -1,6 +1,7 @@
 //! Account activation and one supervised sync worker for the open journal.
 
 mod download;
+pub(crate) mod quarantine;
 pub(crate) mod session_end;
 pub(crate) mod words;
 

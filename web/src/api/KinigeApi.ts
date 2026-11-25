@@ -35,6 +35,8 @@ import type { ShortcutKind } from "./generated/ShortcutKind";
 import type { StartupState } from "./generated/StartupState";
 import type { SyncView } from "./generated/SyncView";
 import type { RecoveryKitStatus } from "./generated/RecoveryKitStatus";
+import type { QuarantineCursor } from "./generated/QuarantineCursor";
+import type { QuarantineEntry } from "./generated/QuarantineEntry";
 import type { JournalGif } from "./generated/JournalGif";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
@@ -168,6 +170,9 @@ export interface KinigeApi {
   onSyncStatusChanged(handler: () => void): Promise<() => void>;
   syncLogin(server: string, login: string, password: string): Promise<SyncView>;
   syncNow(): Promise<void>;
+  syncListQuarantine(after?: QuarantineCursor): Promise<QuarantineEntry[]>;
+  syncRestoreQuarantine(id: string): Promise<void>;
+  syncDiscardQuarantine(id: string): Promise<void>;
   syncSignOut(): Promise<SyncView>;
   syncDeleteAccount(password: string): Promise<SyncView>;
   syncReissueStatus(): Promise<RecoveryKitStatus>;

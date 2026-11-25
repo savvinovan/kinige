@@ -8,6 +8,7 @@ import { TextField } from "../controls/TextField";
 import { Modal } from "../settings/Modal";
 import { StatusNote } from "../settings/StatusNote";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
+import { QuarantineDialog } from "./QuarantineDialog";
 import { RecoveryWordsDialog } from "./RecoveryWordsDialog";
 import "./sync.css";
 
@@ -22,8 +23,9 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState<"login" | "logout" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
-  const [operation, setOperation] = useState<"reissue" | "delete" | null>(null);
+  const [operation, setOperation] = useState<"reissue" | "delete" | "quarantine" | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  const quarantineButton = useRef<HTMLButtonElement>(null);
   const credentials = view.status === "local" || view.status === "loginRequired";
   const unavailable = view.status === "blocked" || view.status === "clockSkew" || view.status === "updateRequired";
   const accountActions = view.login && !credentials && view.status !== "deleted" && !unavailable;
@@ -100,10 +102,14 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
           </>
         )}
         {error ? <StatusNote icon="alert" tone="error" role="alert">{t(`error.${error}`)}</StatusNote> : null}
+        {view.status !== "local" ? (
+          <Button ref={quarantineButton} variant="secondary" disabled={!!busy} onClick={() => setOperation("quarantine")}>{t("sync.quarantine.title")}</Button>
+        ) : null}
         <p className="sync-account__privacy">{t("sync.privacy")}</p>
       </div>
     </Modal>
     {operation === "reissue" ? <RecoveryWordsDialog api={api} onClose={closeOperation} /> : null}
+    {operation === "quarantine" ? <QuarantineDialog api={api} onClose={closeOperation} returnFocusRef={quarantineButton} /> : null}
     {operation === "delete" ? (
       <DeleteAccountDialog api={api} onClose={closeOperation} returnFocusRef={deleteButton} onDeleted={(next) => {
         onStatus(next);

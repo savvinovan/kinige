@@ -235,6 +235,31 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "now": "Sync now",
+    "quarantine": {
+      "title": "Found old entries",
+      "empty": "No old entries were found.",
+      "loading": "Loading old entries…",
+      "restoring": "Restoring the found entry…",
+      "discarding": "Removing the found entry…",
+      "more": "Load more",
+      "syncCopy": "Restore as a copy",
+      "discard": "Discard…",
+      "confirmDiscard": "Discard from this device",
+      "keep": "Keep for now",
+      "discardWarning": "This removes the found record and its related records from this device.",
+      "restored": "Restored to your journal.",
+      "discarded": "Removed from this device.",
+      "stale": "An earlier sync could not find this copy on the server.",
+      "purged": "This saved copy was set aside after a server deletion.",
+      "unreadable": "This record cannot be restored in this version of Kinige.",
+      "entity": {
+        "chat": "Chat",
+        "message": "Entry",
+        "attachment": "Attachment",
+        "message_revision": "Previous version",
+        "unknown": "Unknown record"
+      }
+    },
     "signOut": "Sign out here",
     "signingOut": "Signing out…",
     "deleteAccount": {

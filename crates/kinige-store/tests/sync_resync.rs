@@ -170,3 +170,72 @@ fn a_compaction_during_generation_resync_preserves_known_absent_notes_in_quarant
     assert_eq!(count_rows(dir.path(), "quarantine"), 1);
     assert_eq!(count_rows(dir.path(), "pending_unknown"), 1);
 }
+
+#[test]
+fn restoring_a_chat_copies_missing_notes_and_moves_known_survivors_without_duplicates() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(dir.path());
+    let now = moscow(T0);
+    let old = store.create_chat("Synthetic chat", None, &now).unwrap();
+    let missing = store
+        .send_message(&old.id, "A missing synthetic note", &now)
+        .unwrap();
+    let survivor = store
+        .send_message(&old.id, "A surviving synthetic note", &now)
+        .unwrap();
+    let surviving = row_for(&store, &survivor.id).unwrap();
+    for (index, entry) in store.sync_outbox(10).unwrap().iter().enumerate() {
+        store
+            .record_sync_ack(OLD, &entry.op_id, index as i64 + 1)
+            .unwrap();
+    }
+    store
+        .apply_sync_page(page(OLD, 0, 3, 0, vec![]), &now)
+        .unwrap();
+    let before = store.sync_position().unwrap().unwrap();
+    store
+        .restart_sync_pull(before, OLD, 1, true, vec![])
+        .unwrap();
+    let original = header(&surviving);
+    let still_on_server = PulledEnvelope {
+        seq: 3,
+        entity: original.entity,
+        id: original.id,
+        op: original.op,
+        envelope: surviving.envelope,
+    };
+    store
+        .apply_sync_page(page(OLD, 0, 3, 1, vec![still_on_server]), &now)
+        .unwrap();
+    finish(&store);
+    assert!(!exists(dir.path(), &missing.id));
+    assert!(exists(dir.path(), &survivor.id));
+    let mut entries = store.list_sync_quarantine(None).unwrap();
+    assert_eq!(entries.len(), 1);
+    let root = entries.pop().unwrap();
+    assert_eq!(root.label.as_deref(), Some("Synthetic chat"));
+    let chat = store
+        .restore_sync_quarantine(&root.cursor.id, &moscow(T0 + 2 * MINUTE))
+        .unwrap();
+    assert_ne!(chat, old.id);
+    assert!(store.list_sync_quarantine(None).unwrap().is_empty());
+
+    let conn = raw(dir.path());
+    let count: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM message WHERE chat_id = ?1",
+            [&chat],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let surviving_chat: String = conn
+        .query_row(
+            "SELECT chat_id FROM message WHERE id = ?1",
+            [&survivor.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(chat, surviving_chat);
+    assert!(!exists(dir.path(), &missing.id));
+}

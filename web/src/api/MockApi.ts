@@ -1,4 +1,4 @@
-import type { KinigeApi } from "./KinigeApi";
+import { KinigeApiError, type KinigeApi } from "./KinigeApi";
 import type { MockApiOptions } from "./mockData";
 import type { AgentLogEntry } from "./generated/AgentLogEntry";
 import type { AgentLogRow } from "./generated/AgentLogRow";
@@ -90,6 +90,9 @@ export class MockApi implements KinigeApi {
   onSyncStatusChanged: KinigeApi["onSyncStatusChanged"] = (handler) => this.app.onSyncStatusChanged(handler);
   syncLogin: KinigeApi["syncLogin"] = (server, login) => this.app.syncLogin(server, login);
   syncNow: KinigeApi["syncNow"] = () => this.app.syncNow();
+  syncListQuarantine: KinigeApi["syncListQuarantine"] = () => Promise.resolve([]);
+  syncRestoreQuarantine: KinigeApi["syncRestoreQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
+  syncDiscardQuarantine: KinigeApi["syncDiscardQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
   syncSignOut: KinigeApi["syncSignOut"] = () => this.app.syncEnd("syncSignOut", "loginRequired");
   syncDeleteAccount: KinigeApi["syncDeleteAccount"] = () => this.app.syncEnd("syncDeleteAccount", "deleted");
   syncReissueStatus: KinigeApi["syncReissueStatus"] = () => this.app.syncReissueStatus();

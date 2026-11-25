@@ -21,6 +21,9 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
             "sync_status",
             "sync_now",
             "sync_login",
+            "sync_list_quarantine",
+            "sync_restore_quarantine",
+            "sync_discard_quarantine",
             "sync_sign_out",
             "sync_delete_account",
             "sync_reissue_status",
@@ -64,4 +67,18 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
         );
         assert!(call(&main, command, json!({"password":["fixture"]})).is_err());
     }
+    assert_eq!(
+        call(&main, "sync_list_quarantine", json!({})).unwrap(),
+        json!([])
+    );
+    assert!(
+        call(
+            &main,
+            "sync_list_quarantine",
+            json!({"after":{"id":"wrong"}})
+        )
+        .is_err()
+    );
+    assert!(call(&main, "sync_restore_quarantine", json!({"id":"wrong"})).is_err());
+    assert!(call(&main, "sync_discard_quarantine", json!({"id":"wrong"})).is_err());
 }
