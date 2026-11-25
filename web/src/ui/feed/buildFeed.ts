@@ -27,6 +27,7 @@ export interface FeedMessage {
   tags?: readonly string[];
   /** The entry is newer than the supported version: read-only, actions unavailable. */
   readOnly?: boolean;
+  hasConflict?: boolean;
   /** Who created the entry (`core.origin`): `agent` is a quiet "added by an agent" mark in the time line. */
   origin?: string;
   /** The entry this is a reply to (slice 5): a quote in the bubble. */

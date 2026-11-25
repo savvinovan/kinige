@@ -37,6 +37,7 @@ import type { SyncView } from "./generated/SyncView";
 import type { RecoveryKitStatus } from "./generated/RecoveryKitStatus";
 import type { QuarantineCursor } from "./generated/QuarantineCursor";
 import type { QuarantineEntry } from "./generated/QuarantineEntry";
+import type { ConflictPage } from "./generated/ConflictPage";
 import type { JournalGif } from "./generated/JournalGif";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
@@ -171,6 +172,7 @@ export interface KinigeApi {
   syncLogin(server: string, login: string, password: string): Promise<SyncView>;
   syncNow(): Promise<void>;
   syncListQuarantine(after?: QuarantineCursor): Promise<QuarantineEntry[]>;
+  syncListConflicts(id: string, after?: string): Promise<ConflictPage>;
   syncRestoreQuarantine(id: string): Promise<void>;
   syncDiscardQuarantine(id: string): Promise<void>;
   syncSignOut(): Promise<SyncView>;

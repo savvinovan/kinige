@@ -91,6 +91,7 @@ export class MockApi implements KinigeApi {
   syncLogin: KinigeApi["syncLogin"] = (server, login) => this.app.syncLogin(server, login);
   syncNow: KinigeApi["syncNow"] = () => this.app.syncNow();
   syncListQuarantine: KinigeApi["syncListQuarantine"] = () => Promise.resolve([]);
+  syncListConflicts: KinigeApi["syncListConflicts"] = () => Promise.resolve({ versions: [], next: null });
   syncRestoreQuarantine: KinigeApi["syncRestoreQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
   syncDiscardQuarantine: KinigeApi["syncDiscardQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
   syncSignOut: KinigeApi["syncSignOut"] = () => this.app.syncEnd("syncSignOut", "loginRequired");

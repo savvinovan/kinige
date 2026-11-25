@@ -356,4 +356,13 @@ fn two_independent_text_edits_keep_the_same_conflict_revision_on_both_stores() {
         "first device"
     };
     assert!(revisions[0].1.contains(loser));
+    for store in [&first, &second] {
+        let visible = store.list_messages(INBOX_ID, None, 10, &later).unwrap();
+        assert_eq!(visible.messages[0].has_conflict, Some(true));
+        let alternatives = store.list_sync_conflicts(&entry.id, None).unwrap();
+        assert!(alternatives.next.is_none());
+        assert!(
+            matches!(&alternatives.versions[..], [kinige_domain::sync_ui::ConflictVersion::Text { markdown, .. }] if markdown.contains(loser))
+        );
+    }
 }

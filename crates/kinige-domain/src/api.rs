@@ -93,6 +93,9 @@ pub struct MessageView {
     /// How many of those are live, hidden ones included: what the 10-live cap counts. It can be more than `reactions.len()` when a group from
     /// elsewhere holds items that show nothing.
     pub reaction_live_count: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub has_conflict: Option<bool>,
 }
 
 /// The draft of the chat input field (slice 5): the text and the entry being replied to.
@@ -361,6 +364,7 @@ mod tests {
             favorite_at: Some(5),
             tags: vec!["идея".into()],
             read_only: false,
+            has_conflict: None,
             origin: "agent".into(),
             reply_to: None,
             attachments: Vec::new(),

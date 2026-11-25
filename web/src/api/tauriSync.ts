@@ -10,6 +10,7 @@ export const syncLogin: KinigeApi["syncLogin"] = (server, login, password) =>
 export const syncNow: KinigeApi["syncNow"] = () => call("sync_now");
 export const syncListQuarantine: KinigeApi["syncListQuarantine"] = (after) =>
   call("sync_list_quarantine", { after: after ?? null });
+export const syncListConflicts: KinigeApi["syncListConflicts"] = (id, after) => call("sync_list_conflicts", { id, after: after ?? null });
 export const syncRestoreQuarantine: KinigeApi["syncRestoreQuarantine"] = (id) =>
   call("sync_restore_quarantine", { id });
 export const syncDiscardQuarantine: KinigeApi["syncDiscardQuarantine"] = (id) =>

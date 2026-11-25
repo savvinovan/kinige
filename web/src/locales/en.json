@@ -235,6 +235,14 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "now": "Sync now",
+    "conflicts": {
+      "open": "Another version",
+      "title": "Other versions",
+      "loading": "Loading saved versions…",
+      "empty": "No earlier versions could be opened.",
+      "placement": "Journal day {{date}} · {{chat}}",
+      "missingChat": "Chat unavailable"
+    },
     "quarantine": {
       "title": "Found old entries",
       "empty": "No old entries were found.",

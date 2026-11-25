@@ -79,6 +79,7 @@ fn main() {
         "sync_login",
         "sync_now",
         "sync_list_quarantine",
+        "sync_list_conflicts",
         "sync_restore_quarantine",
         "sync_discard_quarantine",
         "sync_sign_out",

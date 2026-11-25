@@ -71,3 +71,30 @@ pub enum QuarantineEntity {
     MessageRevision,
     Unknown,
 }
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export, export_to = "ConflictVersion.ts")]
+pub enum ConflictVersion {
+    Text {
+        id: String,
+        markdown: String,
+    },
+    Placement {
+        id: String,
+        journal_date: String,
+        chat_title: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "ConflictPage.ts")]
+pub struct ConflictPage {
+    pub versions: Vec<ConflictVersion>,
+    pub next: Option<String>,
+}

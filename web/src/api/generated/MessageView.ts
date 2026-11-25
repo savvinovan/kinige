@@ -71,4 +71,4 @@ reactionKeyCount: number,
  * How many of those are live, hidden ones included: what the 10-live cap counts. It can be more than `reactions.len()` when a group from
  * elsewhere holds items that show nothing.
  */
-reactionLiveCount: number, };
+reactionLiveCount: number, hasConflict?: boolean, };

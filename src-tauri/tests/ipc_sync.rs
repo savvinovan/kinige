@@ -22,6 +22,7 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
             "sync_now",
             "sync_login",
             "sync_list_quarantine",
+            "sync_list_conflicts",
             "sync_restore_quarantine",
             "sync_discard_quarantine",
             "sync_sign_out",
@@ -81,4 +82,5 @@ fn sync_account_commands_are_main_only_and_refuse_bad_input_before_touching_cred
     );
     assert!(call(&main, "sync_restore_quarantine", json!({"id":"wrong"})).is_err());
     assert!(call(&main, "sync_discard_quarantine", json!({"id":"wrong"})).is_err());
+    assert!(call(&main, "sync_list_conflicts", json!({"id":"wrong"})).is_err());
 }

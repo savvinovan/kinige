@@ -41,6 +41,7 @@
     "allow-sync-login",
     "allow-sync-now",
     "allow-sync-list-quarantine",
+    "allow-sync-list-conflicts",
     "allow-sync-restore-quarantine",
     "allow-sync-discard-quarantine",
     "allow-sync-sign-out",

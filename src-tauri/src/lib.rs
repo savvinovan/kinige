@@ -149,6 +149,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             desktop_sync::sync_login,
             desktop_sync::sync_now,
             desktop_sync::quarantine::sync_list_quarantine,
+            desktop_sync::quarantine::sync_list_conflicts,
             desktop_sync::quarantine::sync_restore_quarantine,
             desktop_sync::quarantine::sync_discard_quarantine,
             desktop_sync::session_end::sync_sign_out,

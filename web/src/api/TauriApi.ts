@@ -282,12 +282,12 @@ export class TauriApi implements KinigeApi {
   readonly restoreBackup = startup.restoreBackup;
   readonly onDatabaseCorrupt = startup.onDatabaseCorrupt;
   readonly restartForRecovery = startup.restartForRecovery;
-
   readonly syncStatus = sync.syncStatus;
   readonly onSyncStatusChanged = sync.onSyncStatusChanged;
   readonly syncLogin = sync.syncLogin;
   readonly syncNow = sync.syncNow;
   readonly syncListQuarantine = sync.syncListQuarantine;
+  readonly syncListConflicts = sync.syncListConflicts;
   readonly syncRestoreQuarantine = sync.syncRestoreQuarantine;
   readonly syncDiscardQuarantine = sync.syncDiscardQuarantine;
   readonly syncSignOut = sync.syncSignOut;
