@@ -1,11 +1,15 @@
 //! First binding (ADR-0001 §6.2). Pull reaches the head before local history is queued and made available for push.
 
+mod resync;
+
+pub(crate) use resync::observe_epoch;
+
 use crate::error::{read_err, write_err};
 use crate::hlc_state::{get_state, set_state};
 use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert, keys_for_account};
 use crate::{Now, Store, StoreError};
 use kinige_crypto::{AccountId, Dek};
-use kinige_domain::sync::Versioned;
+use kinige_domain::sync::{Facts, ResyncAction, ResyncCause, Versioned, resync_action};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 const PHASE: &str = "binding_phase";
@@ -127,9 +131,15 @@ impl Store {
                 .map_err(write_err)?
                 .unwrap_or_default();
             let rows = local_rows(&tx, entity, &after, limit)?;
+            let generation = position(&tx)?.generation.to_string();
+            let cause = resync::cause(&tx)?;
             for row in &rows {
-                if must_publish(&tx, entity, row)? {
-                    enqueue_upsert(&tx, keys, entity, &row.id, at)?;
+                match local_action(&tx, entity, row, &generation, cause)? {
+                    ResyncAction::Push => enqueue_upsert(&tx, keys, entity, &row.id, at)?,
+                    ResyncAction::Quarantine => {
+                        crate::sync_receive::quarantine_missing(&tx, entity, &row.id, at)?
+                    }
+                    ResyncAction::Nothing => {}
                 }
             }
             if rows.len() == usize::from(limit) {
@@ -288,35 +298,66 @@ fn remote_record(
         .transpose()
 }
 
-fn must_publish(tx: &Transaction<'_>, entity: Entity, row: &LocalRow) -> Result<bool, StoreError> {
-    if row.sv > kinige_domain::groups::SCHEMA_VERSION {
-        return Ok(false);
-    }
-    let pending: bool = tx.prepare_cached(
-        "SELECT EXISTS(SELECT 1 FROM change_outbox WHERE entity = ?1 AND entity_id = ?2) OR \
-                EXISTS(SELECT 1 FROM pending_unknown WHERE entity = ?1 AND entity_id = ?2) OR \
+fn local_action(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    row: &LocalRow,
+    generation: &str,
+    cause: ResyncCause,
+) -> Result<ResyncAction, StoreError> {
+    let (queued, unknown, local_revision): (bool, bool, bool) = tx.prepare_cached(
+        "SELECT EXISTS(SELECT 1 FROM change_outbox WHERE entity = ?1 AND entity_id = ?2 AND acked_seq IS NULL), \
+                EXISTS(SELECT 1 FROM pending_unknown WHERE entity = ?1 AND entity_id = ?2 AND generation = ?3), \
                 (?1 = 'message_revision' AND EXISTS(SELECT 1 FROM sync_local_revision WHERE revision_id = ?2))",
-    ).map_err(write_err)?.query_row((entity.table(), &row.id), |r| r.get(0)).map_err(write_err)?;
-    if pending {
-        return Ok(false);
-    }
-    let Some(server) = remote_record(tx, entity, &row.id)? else {
-        return Ok(!row.known);
+    ).map_err(write_err)?.query_row((entity.table(), &row.id, generation), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+    .map_err(write_err)?;
+    let server = remote_record(tx, entity, &row.id)?;
+    let on_server = unknown || server.is_some();
+    let newer = if let Some(server) = server.as_ref().filter(|_| !unknown) {
+        newer_than_remote(tx, entity, &row.id, server)?
+    } else {
+        false
     };
+    let is_inbox = entity == Entity::Chat && row.id == kinige_domain::groups::INBOX_ID;
+    let action = resync_action(
+        cause,
+        Facts {
+            server_known: row.known && !is_inbox,
+            on_server,
+            newer_than_server: newer,
+        },
+    );
+    Ok(match action {
+        ResyncAction::Push
+            if queued || local_revision || row.sv > kinige_domain::groups::SCHEMA_VERSION =>
+        {
+            ResyncAction::Nothing
+        }
+        other => other,
+    })
+}
+
+fn newer_than_remote(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    id: &str,
+    server: &Versioned,
+) -> Result<bool, StoreError> {
     let (raw, stamps): (String, String) = tx
         .prepare_cached(&format!(
             "SELECT groups_raw, hlc_json FROM {} WHERE id = ?1",
             entity.table(),
         ))
         .map_err(write_err)?
-        .query_row([&row.id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(write_err)?;
     let local = Versioned::from_columns(&raw, &stamps)
         .map_err(|_| invalid("could not read a local sync record"))?;
-    Ok(kinige_domain::sync::merge(&server, &local).changed)
+    Ok(kinige_domain::sync::merge(server, &local).changed)
 }
 
 fn complete(tx: &Transaction<'_>) -> Result<(), StoreError> {
+    resync::clear_cause(tx)?;
     tx.execute("DELETE FROM sync_remote_seen", [])
         .map_err(write_err)?;
     tx.execute(

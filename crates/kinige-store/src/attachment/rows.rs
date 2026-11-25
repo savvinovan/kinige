@@ -264,8 +264,8 @@ pub(crate) fn delete_for_purge(
     let mut files = Vec::with_capacity(found.len());
     for (id, hlc_json, file_name, blob) in found {
         tx.execute(
-            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, remote_blob_id) \
-             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL, ?5)",
+            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, remote_blob_id, known_parent) \
+             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL, ?5, ?4)",
             (&id, purged_of_best_effort(&hlc_json)?, now_ms, message_id, blob),
         )
         .map_err(write_err)?;

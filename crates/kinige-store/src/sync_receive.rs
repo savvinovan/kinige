@@ -1,15 +1,19 @@
 //! Apply a pull page and advance its cursor together (ADR-0001 §5.4, §6.1 and appendix §A.4).
 
 mod conflicts;
+mod page;
 mod projection;
 mod purge;
+
+pub use page::{PullPage, PullReport, PulledEnvelope};
+pub(crate) use purge::quarantine_missing;
 
 use crate::error::write_err;
 use crate::hlc_state::{load_clock, save_clock, set_state};
 use crate::sync_binding;
 use crate::sync_outbox::{Entity, SyncKeys, discard_covered, keys_for_account};
 use crate::{Now, Store, StoreError};
-use kinige_crypto::envelope::{MAX_ENVELOPE, authenticate};
+use kinige_crypto::envelope::authenticate;
 use kinige_crypto::header::{Header, Kind, parse_payload};
 use kinige_crypto::{CryptoError, Operation};
 use kinige_domain::hlc::{self, Clock, Skew};
@@ -19,42 +23,10 @@ use rusqlite::{OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::Value;
 use uuid::Uuid;
 
-const PAGE_MAX_ITEMS: usize = 1000;
-const PAGE_MAX_ENVELOPE_BYTES: usize = 8 * 1024 * 1024;
-
-/// One reported item and its unchanged envelope bytes. Routing values came from the server transport.
-pub struct PulledEnvelope {
-    pub seq: i64,
-    pub entity: String,
-    pub id: String,
-    pub op: String,
-    pub envelope: Vec<u8>,
-}
-
-pub struct PullPage {
-    pub generation: u64,
-    pub after: i64,
-    pub next: i64,
-    pub head: i64,
-    pub epoch: i64,
-    pub items: Vec<PulledEnvelope>,
-}
-
-/// Counts for the UI; no journal text or raw envelopes.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct PullReport {
-    pub applied: usize,
-    pub purged: usize,
-    pub pending_unknown: usize,
-    pub malformed: usize,
-    /// How far the greatest authenticated stamp is ahead of the local clock, in milliseconds.
-    pub clock_ahead_ms: u64,
-}
-
 impl Store {
     /// Commit the received records, deferred envelopes, the HLC, and the cursor together.
     pub fn apply_sync_page(&self, page: PullPage, now: &Now) -> Result<PullReport, StoreError> {
-        validate_page(&page)?;
+        page.validate()?;
         let now_ms = now.ms;
         let report = self.write_with_sync(move |conn, keys| {
             let tx = conn
@@ -73,6 +45,7 @@ impl Store {
             }
             let mut clock = load_clock(&tx)?
                 .ok_or_else(|| StoreError::Write("the journal has no clock state".into()))?;
+            sync_binding::observe_epoch(&tx, current.known_epoch, page.epoch)?;
             let mut report = PullReport::default();
             for item in &page.items {
                 apply_item(
@@ -104,45 +77,6 @@ impl Store {
         }
         Ok(report)
     }
-}
-
-fn validate_page(page: &PullPage) -> Result<(), StoreError> {
-    let invalid = || StoreError::Write("invalid sync page layout".into());
-    if page.after < 0
-        || page.epoch < 0
-        || page.head < 0
-        || page.next < page.after
-        || page.next > page.head.max(page.after)
-        || page.items.len() > PAGE_MAX_ITEMS
-    {
-        return Err(invalid());
-    }
-    let mut previous = page.after;
-    let mut bytes = 0usize;
-    for item in &page.items {
-        if previous >= item.seq
-            || item.seq > page.next
-            || item.seq > page.head
-            || !hlc::is_uuid(&item.id)
-            || !hlc::is_uuid(&item.op)
-            || !valid_entity(&item.entity)
-            || item.envelope.len() > MAX_ENVELOPE
-            || bytes >= PAGE_MAX_ENVELOPE_BYTES
-        {
-            return Err(invalid());
-        }
-        previous = item.seq;
-        bytes += item.envelope.len();
-    }
-    Ok(())
-}
-
-fn valid_entity(entity: &str) -> bool {
-    !entity.is_empty()
-        && entity.len() <= 32
-        && entity
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 fn apply_item(
@@ -297,12 +231,23 @@ fn apply_upsert(
         );
     }
     let id = &operation.header.id;
+    if !hlc::is_uuid_v4(id) {
+        return Err(ProjectionError::Invalid);
+    }
     if purge::on_upsert(tx, entity, id, &incoming, now_ms)? {
+        sync_binding::observe(tx, entity, id, &incoming)?;
         return Ok(());
     }
     let local = projection::load_record(tx, entity, id)?;
     let (record, changed, contests) = if let Some(local) = local {
-        let merged = kinige_domain::sync::merge(&local, &incoming);
+        let mut merged = kinige_domain::sync::merge(&local, &incoming);
+        if entity == Entity::Chat
+            && id == kinige_domain::groups::INBOX_ID
+            && let Some(deleted) = local.get("deleted")
+        {
+            merged.record.set("deleted", deleted.clone());
+            merged.changed = merged.record != local;
+        }
         if !merged.equal_hlc_different_bytes.is_empty() {
             log::warn!("sync found equal stamps with different group bytes");
         }

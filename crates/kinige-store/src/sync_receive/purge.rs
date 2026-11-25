@@ -79,11 +79,11 @@ pub(super) fn apply(
     if let Some(record) = record.as_ref() {
         preserve |= on_purge(&record.snapshot(), snapshot) == PurgeVerdict::Quarantine;
         if preserve {
-            quarantine(tx, entity, id, record, at)?;
+            quarantine(tx, entity, id, record, at, "purged")?;
         }
     }
     match entity {
-        Entity::Message => remove_message(tx, id, preserve, at)?,
+        Entity::Message => remove_message(tx, id, preserve.then_some("purged"), true, at)?,
         Entity::Chat if preserve => remove_chat_family(tx, id, snapshot, at)?,
         _ => {}
     }
@@ -117,10 +117,35 @@ pub(super) fn apply(
     Ok(())
 }
 
+/// After a stale cursor there may be no authenticated purge snapshot left to apply. Preserve the journal's copy.
+pub(crate) fn quarantine_missing(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    id: &str,
+    at: i64,
+) -> Result<(), StoreError> {
+    let Some(record) = projection::load_record(tx, entity, id)? else {
+        return Ok(());
+    };
+    quarantine(tx, entity, id, &record, at, "stale")?;
+    if entity == Entity::Message {
+        remove_message(tx, id, Some("stale"), false, at)?;
+    } else {
+        erase(tx, entity, id, true)?;
+    }
+    tx.execute(
+        "DELETE FROM change_outbox WHERE entity = ?1 AND entity_id = ?2 AND acked_seq IS NULL",
+        (entity.table(), id),
+    )
+    .map_err(write_err)?;
+    Ok(())
+}
+
 fn remove_message(
     tx: &Transaction<'_>,
     id: &str,
-    preserve: bool,
+    reason: Option<&str>,
+    held: bool,
     at: i64,
 ) -> Result<(), StoreError> {
     for entity in [Entity::Attachment, Entity::Revision] {
@@ -129,10 +154,12 @@ fn remove_message(
             let Some(record) = projection::load_record(tx, entity, &child)? else {
                 continue;
             };
-            if preserve {
-                quarantine(tx, entity, &child, &record, at)?;
+            if let Some(reason) = reason {
+                quarantine(tx, entity, &child, &record, at, reason)?;
             }
-            hold_child(tx, entity, &child, id, &record, at)?;
+            if held {
+                hold_child(tx, entity, &child, id, &record, at)?;
+            }
             // Keep the file as long as the child's tombstone can be lifted or the user can restore it from quarantine.
             erase(tx, entity, &child, true)?;
             tx.execute("DELETE FROM change_outbox WHERE entity = ?1 AND entity_id = ?2 AND kind = 'upsert' AND acked_seq IS NULL",
@@ -157,8 +184,8 @@ fn remove_chat_family(
             .get("placement")
             .is_some_and(|placement| is_chat_child(&placement.hlc, snapshot))
         {
-            quarantine(tx, Entity::Message, &child, &record, at)?;
-            remove_message(tx, &child, true, at)?;
+            quarantine(tx, Entity::Message, &child, &record, at, "purged")?;
+            remove_message(tx, &child, Some("purged"), false, at)?;
             tx.execute("DELETE FROM change_outbox WHERE entity = 'message' AND entity_id = ?1 AND kind = 'upsert' AND acked_seq IS NULL",
                 [child]).map_err(write_err)?;
         }
@@ -301,6 +328,7 @@ fn quarantine(
     id: &str,
     record: &Versioned,
     at: i64,
+    reason: &str,
 ) -> Result<(), StoreError> {
     if let Some((key, old)) = quarantined(tx, entity, id)? {
         let payload = record_json(&merge(&old, record).record)?.into_bytes();
@@ -310,8 +338,8 @@ fn quarantine(
         )
         .map_err(write_err)?;
     } else {
-        tx.execute("INSERT INTO quarantine (id, entity, entity_id, payload, reason, created_at) VALUES (?1, ?2, ?3, ?4, 'purged', ?5)",
-            (Uuid::new_v4().to_string(), entity.table(), id, record_json(record)?.into_bytes(), at)).map_err(write_err)?;
+        tx.execute("INSERT INTO quarantine (id, entity, entity_id, payload, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            (Uuid::new_v4().to_string(), entity.table(), id, record_json(record)?.into_bytes(), reason, at)).map_err(write_err)?;
     }
     Ok(())
 }

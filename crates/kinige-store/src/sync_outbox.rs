@@ -262,7 +262,10 @@ impl Store {
                 return Ok(Vec::new());
             }
             let mut rows = conn
-                .prepare_cached("SELECT op_id, envelope FROM change_outbox WHERE acked_seq IS NULL ORDER BY rowid LIMIT ?1")
+                .prepare_cached("SELECT op_id, envelope FROM change_outbox o WHERE acked_seq IS NULL AND (kind != 'purged' OR \
+                    NOT EXISTS (SELECT 1 FROM tombstone t JOIN tombstone p ON p.id = t.cascade_of AND p.confirmed = 0 \
+                    AND p.entity = CASE WHEN t.entity = 'message' THEN 'chat' ELSE 'message' END \
+                    WHERE t.entity = o.entity AND t.id = o.entity_id)) ORDER BY rowid LIMIT ?1")
                 .map_err(read_err)?;
             rows.query_map([limit], |row| {
                 Ok(OutboxEntry { op_id: row.get(0)?, envelope: row.get(1)? })

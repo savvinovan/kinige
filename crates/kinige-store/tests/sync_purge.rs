@@ -132,6 +132,59 @@ fn a_bound_purge_follows_the_pull_and_confirms_children_only_after_the_parent() 
 }
 
 #[test]
+fn a_new_generation_resubmits_the_confirmed_parent_before_the_saved_child() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = bound(dir.path());
+    let (entry, image) = photo(&store, dir.path());
+    let now = moscow(T0 + MINUTE);
+    store.delete_message(&entry, &now).unwrap();
+    store.purge_message(&entry, &now).unwrap();
+    store.apply_sync_page(page(0, 0, 0, vec![]), &now).unwrap();
+    store.queue_sync_purges(GENERATION, &now).unwrap();
+    let parent = pending_purges(&store).pop().unwrap();
+    store
+        .record_sync_ack(GENERATION, &parent.header.op, 4)
+        .unwrap();
+    store.queue_sync_purges(GENERATION, &now).unwrap();
+    let child = pending_purges(&store).pop().unwrap();
+    store
+        .record_sync_ack(GENERATION, &child.header.op, 5)
+        .unwrap();
+    let restored = GENERATION + 1;
+    let position = store.sync_position().unwrap().unwrap();
+    store
+        .restart_sync_pull(
+            position,
+            restored,
+            0,
+            false,
+            vec![(GENERATION, 0), (restored, T0)],
+        )
+        .unwrap();
+    store
+        .apply_sync_page(
+            PullPage {
+                generation: restored,
+                ..page(0, 0, 0, vec![])
+            },
+            &now,
+        )
+        .unwrap();
+    finish(&store, &now);
+    let batch = pending_purges(&store);
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].header.id, entry);
+    assert_eq!(batch[0].header.op, parent.header.op);
+    store
+        .record_sync_ack(restored, &parent.header.op, 1)
+        .unwrap();
+    let batch = pending_purges(&store);
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].header.id, image);
+    assert_eq!(batch[0].header.op, child.header.op);
+}
+
+#[test]
 fn a_restore_before_the_purge_ack_preserves_the_entry_and_file_in_quarantine() {
     let dir = tempfile::tempdir().unwrap();
     let store = bound(dir.path());

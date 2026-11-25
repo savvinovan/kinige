@@ -8,6 +8,7 @@ mod migration_12;
 mod migration_13;
 mod migration_14;
 mod migration_15;
+mod migration_16;
 
 const MIGRATION_1: &str = "
 CREATE TABLE chat (
@@ -329,6 +330,7 @@ const MIGRATIONS: &[&str] = &[
     migration_13::MIGRATION_13,
     migration_14::MIGRATION_14,
     migration_15::MIGRATION_15,
+    migration_16::MIGRATION_16,
 ];
 
 /// The schema version this app understands.

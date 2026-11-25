@@ -57,8 +57,9 @@ pub(super) fn save(
     let raw = serde_json::to_string(&item.snapshot).map_err(|_| invalid())?;
     let held = item.held.as_ref().map(record_json).transpose()?;
     tx.prepare_cached(
-        "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, confirmed, remote_blob_id) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, confirmed, remote_blob_id, known_parent) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
+         COALESCE(?5, (SELECT known_parent FROM tombstone WHERE entity = ?1 AND id = ?2)))",
     ).map_err(write_err)?.execute((entity.table(), id, raw, item.at, &item.parent, held, item.confirmed, &item.blob))
         .map_err(write_err)?;
     Ok(())

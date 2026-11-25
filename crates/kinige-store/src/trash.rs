@@ -78,8 +78,8 @@ fn purge(
     };
     for (revision_id, hlc_json) in &revisions {
         tx.execute(
-            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
-             VALUES ('message_revision', ?1, ?2, ?3, ?4, NULL)",
+            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, known_parent) \
+             VALUES ('message_revision', ?1, ?2, ?3, ?4, NULL, ?4)",
             (
                 revision_id,
                 purged_of_best_effort(hlc_json)?,
