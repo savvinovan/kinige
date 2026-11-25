@@ -45,6 +45,7 @@ mod send;
 mod settings;
 mod settings_leftovers;
 mod stickers;
+mod sync_binding;
 mod sync_outbox;
 mod sync_receive;
 mod tags;
@@ -77,6 +78,7 @@ pub use recovery::{
 };
 pub use schema::LATEST_VERSION;
 pub use stickers::{NewPack, PackItem, PackStage, StickerSweep};
+pub use sync_binding::{BindingStage, SyncPosition};
 pub use sync_outbox::OutboxEntry;
 pub use sync_receive::{PullPage, PullReport, PulledEnvelope};
 #[cfg(feature = "test-hooks")]

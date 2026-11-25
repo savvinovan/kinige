@@ -11,6 +11,7 @@
 
 use crate::attachment::{PurgedFile, delete_for_purge, delete_stored_files};
 use crate::error::{read_err, write_err};
+use crate::hlc_state::get_state;
 use crate::send::mark_dirty;
 use crate::view::{VIEW_COLUMNS, VIEW_LEN, view_from_row_at};
 use crate::{Now, Store, StoreError};
@@ -178,6 +179,11 @@ impl Store {
             if !deleted_group_supported(&target.hlc_json) {
                 return Err(StoreError::ReadOnly);
             }
+            if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
+                return Err(StoreError::Write(
+                    "a bound journal must confirm a purge through sync".into(),
+                ));
+            }
             let files = purge(&tx, &target, now_ms)?;
             tx.commit().map_err(write_err)?;
             Ok(files)
@@ -220,6 +226,9 @@ impl Store {
                 let mut tx = conn
                     .transaction_with_behavior(TransactionBehavior::Immediate)
                     .map_err(write_err)?;
+                if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
+                    return Ok((0, Vec::new(), None, Vec::new()));
+                }
                 let ids: Vec<String> = {
                     let mut statement = tx
                         .prepare(

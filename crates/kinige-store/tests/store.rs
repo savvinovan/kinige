@@ -63,6 +63,7 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             "sticker",
             "sticker_pack",
             "sync_local_revision",
+            "sync_remote_seen",
             "sync_state",
             "tombstone"
         ]

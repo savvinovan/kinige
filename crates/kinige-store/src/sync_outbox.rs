@@ -21,6 +21,17 @@ pub(crate) struct SyncKeys {
     after_enqueue: Option<Box<dyn Fn() + Send>>,
 }
 
+impl SyncKeys {
+    pub(crate) fn new(account: AccountId, dek: Dek) -> Self {
+        Self {
+            account,
+            dek,
+            #[cfg(feature = "test-hooks")]
+            after_enqueue: None,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum Entity {
     Chat,
@@ -229,6 +240,9 @@ impl Store {
     /// Reads unacknowledged rows in the order the writer created them. A push may read the same rows again after a failure.
     pub fn sync_outbox(&self, limit: u16) -> Result<Vec<OutboxEntry>, StoreError> {
         self.read(|conn| {
+            if crate::sync_binding::is_binding(conn).map_err(read_err)? {
+                return Ok(Vec::new());
+            }
             let mut rows = conn
                 .prepare_cached("SELECT op_id, envelope FROM change_outbox WHERE acked_seq IS NULL ORDER BY rowid LIMIT ?1")
                 .map_err(read_err)?;
@@ -325,11 +339,7 @@ impl Store {
             set_state(&tx, "generation", &generation.to_string()).map_err(write_err)?;
             set_state(&tx, "bound", "1").map_err(write_err)?;
             tx.commit().map_err(write_err)?;
-            *keys = Some(SyncKeys {
-                account: account_id,
-                dek,
-                after_enqueue: None,
-            });
+            *keys = Some(SyncKeys::new(account_id, dek));
             Ok(())
         })?
     }

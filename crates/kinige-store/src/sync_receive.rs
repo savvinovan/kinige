@@ -4,8 +4,9 @@ mod conflicts;
 mod projection;
 
 use crate::error::write_err;
-use crate::hlc_state::{get_state, load_clock, save_clock, set_state};
-use crate::sync_outbox::{Entity, SyncKeys, cursor, discard_covered, keys_for_account};
+use crate::hlc_state::{load_clock, save_clock, set_state};
+use crate::sync_binding;
+use crate::sync_outbox::{Entity, SyncKeys, discard_covered, keys_for_account};
 use crate::{Now, Store, StoreError};
 use kinige_crypto::envelope::{MAX_ENVELOPE, authenticate};
 use kinige_crypto::header::{Header, Kind, parse_payload};
@@ -59,9 +60,10 @@ impl Store {
                 .map_err(write_err)?;
             let keys = keys_for_account(&tx, keys)?;
             let generation = page.generation.to_string();
-            if get_state(&tx, "generation").map_err(write_err)?.as_deref()
-                != Some(generation.as_str())
-                || cursor(&tx)? != page.after
+            let current = sync_binding::position(&tx)?;
+            if current.generation != page.generation
+                || current.cursor != page.after
+                || current.known_epoch > page.epoch
             {
                 return Err(StoreError::Write(
                     "the pull page does not follow the journal cursor".into(),
@@ -85,6 +87,9 @@ impl Store {
             set_state(&tx, "cursor", &page.next.to_string()).map_err(write_err)?;
             set_state(&tx, "known_epoch", &page.epoch.to_string()).map_err(write_err)?;
             set_state(&tx, "head", &page.head.to_string()).map_err(write_err)?;
+            if page.next >= page.head {
+                sync_binding::reach_head(&tx)?;
+            }
             discard_covered(&tx, page.next)?;
             tx.commit().map_err(write_err)?;
             Ok(report)
@@ -289,7 +294,7 @@ fn apply_upsert(
         }
         (merged.record, merged.changed, merged.contests)
     } else {
-        (incoming, true, Vec::new())
+        (incoming.clone(), true, Vec::new())
     };
     let message_contest = matches!(entity, Entity::Message) && !contests.is_empty();
     let known = if message_contest {
@@ -317,6 +322,7 @@ fn apply_upsert(
     if message_contest {
         conflicts::preserve(tx, keys, id, known, &contests, now_ms)?;
     }
+    sync_binding::observe(tx, entity, id, &incoming)?;
     Ok(())
 }
 
