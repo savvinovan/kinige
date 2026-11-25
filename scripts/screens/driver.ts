@@ -319,7 +319,9 @@ function windowText(root: Document): string {
   const parts: string[] = [];
   for (const element of Array.from(body.querySelectorAll("[aria-label], [title], [aria-valuetext], [placeholder], [alt], input, textarea"))) {
     for (const attribute of ["aria-label", "title", "aria-valuetext", "placeholder", "alt"]) parts.push(squash(element.getAttribute(attribute)));
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) parts.push(squash(element.value));
+    if (element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && element.type !== "password")) {
+      parts.push(squash(element.value));
+    }
   }
   return [body.innerText ?? body.textContent ?? "", ...parts].filter(Boolean).join("\n");
 }

@@ -223,6 +223,13 @@ describe("wait, has, text", () => {
     expect(answer.ok && answer.value).toEqual(expect.stringContaining("Visible words"));
     for (const word of ["Labelled", "Tip", "typed"]) expect(answer.ok && answer.value).toEqual(expect.stringContaining(word));
   });
+
+  it("text reports a password field's label and omits its value", async () => {
+    page(`<input type="password" aria-label="Password" value="synthetic-credential" />`);
+    const answer = await runStep({ kind: "text" });
+    expect(answer.ok && answer.value).toEqual(expect.stringContaining("Password"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("synthetic-credential"));
+  });
 });
 
 describe("metrics", () => {
