@@ -100,7 +100,7 @@ impl SyncHttp {
         Self::with_base(base, true)
     }
 
-    fn with_base(base: &str, require_tls: bool) -> Result<Self, HttpError> {
+    pub(crate) fn with_base(base: &str, require_tls: bool) -> Result<Self, HttpError> {
         let base = Url::parse(base).map_err(|_| HttpError::InvalidBase)?;
         if !match base.scheme() {
             "https" => true,
@@ -118,6 +118,7 @@ impl SyncHttp {
         }
         let builder = Client::builder()
             .redirect(Policy::none())
+            .retry(reqwest::retry::never())
             .https_only(require_tls)
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
@@ -129,6 +130,10 @@ impl SyncHttp {
         };
         let client = builder.build().map_err(|_| HttpError::Offline)?;
         Ok(Self { base, client })
+    }
+
+    pub fn endpoint(&self) -> &str {
+        self.base.as_str()
     }
 
     pub(crate) fn post(
@@ -161,6 +166,16 @@ impl SyncHttp {
         response_cap: usize,
     ) -> Result<O, HttpError> {
         let payload = serde_json::to_vec(&data).map_err(|_| HttpError::BadResponse)?;
+        self.json_bytes(path, token, payload, response_cap).await
+    }
+
+    pub(crate) async fn json_bytes<O: DeserializeOwned>(
+        &self,
+        path: &[&str],
+        token: Option<&Token>,
+        payload: Vec<u8>,
+        response_cap: usize,
+    ) -> Result<O, HttpError> {
         if payload.len() > ACCOUNT_CAP {
             return Err(HttpError::TooLarge);
         }
