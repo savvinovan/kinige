@@ -186,6 +186,12 @@ pub(crate) fn step(clients: usize, mix: Mix) -> impl Strategy<Value = Step> {
             .boxed(),
     );
     add(
+        mix.flag,
+        (c.clone(), idx.clone(), any::<bool>(), any::<bool>())
+            .prop_map(|(c, i, fire, on)| Step::Local(c, Op::Reaction(i, fire, on)))
+            .boxed(),
+    );
+    add(
         mix.mv,
         (c.clone(), idx.clone(), idx.clone())
             .prop_map(|(c, i, j)| Step::Local(c, Op::Move(i, j)))

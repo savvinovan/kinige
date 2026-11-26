@@ -6,6 +6,7 @@ mod page;
 mod projection;
 mod purge;
 pub(crate) use purge::apply_purged_refusal;
+mod reactions;
 mod replay;
 
 pub use page::{PullPage, PullReport, PulledEnvelope};
@@ -69,6 +70,9 @@ impl Store {
             set_state(&tx, "head", &page.head.to_string()).map_err(write_err)?;
             if page.next >= page.head {
                 sync_binding::reach_head(&tx)?;
+                if current.binding == sync_binding::BindingStage::Complete {
+                    report.applied += reactions::finish(&tx, keys, now_ms)?;
+                }
             }
             discard_covered(&tx, page.next)?;
             tx.commit().map_err(write_err)?;
@@ -267,6 +271,13 @@ fn apply_upsert(
     } else {
         (incoming.clone(), true, Vec::new())
     };
+    if entity == Entity::Message
+        && let Some(c) = contests
+            .iter()
+            .find(|c| c.group == kinige_domain::reactions::GROUP)
+    {
+        reactions::stage(tx, id, &c.winner, &c.loser)?;
+    }
     let message_contest = matches!(entity, Entity::Message) && !contests.is_empty();
     let known = if message_contest {
         tx.query_row(

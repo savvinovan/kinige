@@ -28,6 +28,8 @@ KINIG-19 (slice 10) remains a dependency in PRD §15. The 10a Windows installer 
 
 After user acceptance and merge, the coordinator runs `bash scripts/release.sh 1.0.0`, merges the green `Release v1.0.0` PR and runs `bash scripts/release.sh --tag 1.0.0` on green main. Verify `release.yml`, the platform artifacts and their SHA256SUMS, and document upgrade, backup and recovery. The current workflow publishes the macOS DMG/ZIP and Windows installer. Verify the Linux distribution path with KINIG-19 before claiming Linux delivery.
 
-## Pending decisions
+## Owner decisions
 
-The owner chooses how concurrent reactions combine (per emoji recommended, subject to ADR-0001 appendix B limits and fallback) and the password minimum for registration. Implement the independent storage checkpoint while those decisions are pending. Existing decisions and protocol tests are in PRD §§4, 10, 12, 15, ADR-0001 and its appendix, and ADR-0017–0020.
+New passwords require at least eight Unicode scalar values. Existing password proofs and pending-operation retries retain their original rules.
+
+Concurrent reactions merge independently per emoji under ADR-0001 appendix B. A union that cannot be written falls back to the winning group. Compaction may remove a losing version before a device sees it.

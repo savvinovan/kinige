@@ -36,19 +36,7 @@ impl Repair<'_, '_> {
                 }
                 canonical(group)
             }
-            "reactions" => {
-                let mut group = object(raw)?;
-                if let Some(items) = group.get_mut("items").and_then(Value::as_array_mut) {
-                    for item in items {
-                        if let Some(h) = item.as_object_mut().and_then(|item| item.get_mut("h"))
-                            && h.as_str().is_some_and(|old| old > stamp)
-                        {
-                            *h = json!(stamp);
-                        }
-                    }
-                }
-                canonical(group)
-            }
+            "reactions" => kinige_domain::reactions::merge::restamp(raw, stamp).ok_or_else(invalid),
             _ => Ok(raw.to_string()),
         }
     }

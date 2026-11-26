@@ -309,6 +309,7 @@ const MIGRATIONS: &[&str] = &[
     migration_16::MIGRATION_16,
     migration_17::MIGRATION_17,
     migration_18::MIGRATION_18,
+    "CREATE TABLE sync_reaction_merge (message_id TEXT PRIMARY KEY, h TEXT NOT NULL, raw TEXT NOT NULL);",
 ];
 
 /// The schema version this app understands.

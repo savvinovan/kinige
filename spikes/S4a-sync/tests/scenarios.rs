@@ -746,3 +746,63 @@ fn review_a_quarantined_record_that_the_server_sends_again_stays_in_quarantine()
         assert_eq!(message_live, live, "{switches:?}");
     }
 }
+
+#[test]
+fn concurrent_reactions_keep_a_removal_and_an_independent_put() {
+    let schedule = two_devices(vec![
+        Local(0, CreateMessage(0)),
+        Local(0, Reaction(0, false, true)),
+        SyncAll { skip: usize::MAX },
+        Local(1, Reaction(0, true, true)),
+        Local(0, Reaction(0, false, false)),
+        Local(1, Favorite(0)),
+    ]);
+    let world = props::run(&schedule, Switches::default()).unwrap();
+    for client in &world.clients {
+        let msg = client
+            .records
+            .iter()
+            .find(|(k, _)| k.0 == Entity::Message)
+            .unwrap()
+            .1;
+        let (raw, hlcs) = msg.v.to_columns().unwrap();
+        let shown = kinige_domain::reactions::shown(&raw, &hlcs);
+        assert_eq!(shown.item_count, 2);
+        assert_eq!(shown.reactions.len(), 1);
+        assert_eq!(shown.reactions[0].emoji, "🔥");
+    }
+    for property in [
+        props::convergence,
+        props::push_idempotent,
+        props::groups_both_kept,
+    ] {
+        property(&schedule, Switches::default()).unwrap();
+    }
+}
+
+#[test]
+fn restamped_reaction_converges_with_an_older_peer_group() {
+    use kinige_domain::reactions::merge::{restamp, union};
+    use kinige_domain::sync::Group;
+    let stamp = |n: u8| format!("000000000000{n}-00000-5f0c3e2a-9b1d-4c7e-8a64-0d2f1b3c4e5f");
+    let raw = |h: &str| {
+        kinige_domain::jcs::canonical_string(&serde_json::json!({"items":[
+            {"at":null,"tz":null,"h":stamp(1),"e":"❤️"},
+            {"at":123,"tz":"UTC","h":h,"e":"🔥","extra":3}
+        ]}))
+        .unwrap()
+    };
+    let corrected = Group {
+        hlc: stamp(3),
+        sv: 1,
+        raw: restamp(&raw(&stamp(9)), &stamp(3)).unwrap(),
+    };
+    assert_eq!(corrected.raw, raw(&stamp(3)));
+    let old = Group {
+        hlc: stamp(2),
+        sv: 1,
+        raw: raw(&stamp(2)),
+    };
+    assert_eq!(union(&corrected, &old), Some(corrected.clone()));
+    assert_eq!(union(&old, &corrected), Some(corrected));
+}

@@ -19,6 +19,7 @@ describe("account and sync in the profile", () => {
     expect(await screen.findByText("Подключаемся к серверу…", { selector: ".status-note__text" })).toBeInTheDocument();
     expect(api.calls).toContain("syncLogin");
     expect(api.calls.join()).not.toContain("synthetic password");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Закрыть" })).toBeEnabled());
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(profile).toHaveFocus());
     expect(profile).toHaveAccessibleDescription("Подключаемся к серверу…");

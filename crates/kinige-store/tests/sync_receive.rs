@@ -366,3 +366,6 @@ fn two_independent_text_edits_keep_the_same_conflict_revision_on_both_stores() {
         );
     }
 }
+
+#[path = "sync_receive/reactions.rs"]
+mod reactions;

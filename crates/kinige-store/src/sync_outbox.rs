@@ -172,6 +172,7 @@ pub(crate) fn insert_operation(
             .map_err(write_err)?;
             return Ok(());
         }
+        Err(CryptoError::PayloadTooLarge) => return Err(StoreError::TooLarge),
         Err(_) => {
             return Err(StoreError::Write(
                 "could not seal the sync operation".into(),

@@ -10,6 +10,7 @@
 //! 2. only well-formed groups are written, and [`read_group`] decides what is well-formed;
 //! 3. the key is [`reaction_key`], its own function with reference vectors, not the picker's `emoji_identity`.
 
+pub mod merge;
 pub mod present;
 pub mod write;
 

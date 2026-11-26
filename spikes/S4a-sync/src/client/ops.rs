@@ -150,6 +150,36 @@ impl Client {
         })
     }
 
+    pub fn set_reaction(
+        &mut self,
+        key: &Key,
+        emoji: &str,
+        on: bool,
+        now: u64,
+    ) -> Result<(), OpError> {
+        use kinige_domain::reactions::{GROUP, write};
+        let local = self.records.get(key).ok_or(OpError::NotFound)?;
+        if super::purge::deleted_at(&local.v).is_some() {
+            return Ok(());
+        }
+        let (raw, hlcs) = local
+            .v
+            .to_columns()
+            .map_err(|e| OpError::Other(e.to_string()))?;
+        let groups = Groups {
+            groups_raw: &raw,
+            hlc_json: &hlcs,
+        };
+        let Some(plan) =
+            write::plan(&groups, emoji, on).map_err(|e| OpError::Other(format!("{e:?}")))?
+        else {
+            return Ok(());
+        };
+        self.rewrite(key, GROUP, now, |groups, hlc, _| {
+            write::apply(groups, &plan, (now as i64, "UTC"), hlc)
+        })
+    }
+
     pub fn toggle_favorite(&mut self, key: &Key, now_ms: u64) -> Result<(), OpError> {
         let on = self
             .records
@@ -266,7 +296,7 @@ impl Client {
         }
     }
 
-    fn note_write(&mut self, key: &Key, group: &str, parent: Option<String>) {
+    pub(super) fn note_write(&mut self, key: &Key, group: &str, parent: Option<String>) {
         let Some(group_value) = self.records.get(key).and_then(|l| l.v.get(group)) else {
             return;
         };

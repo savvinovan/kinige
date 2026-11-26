@@ -54,6 +54,7 @@ pub enum Op {
     CreateMessage(usize),
     Edit(usize),
     Favorite(usize),
+    Reaction(usize, bool, bool),
     Move(usize, usize),
     DeleteMessage(usize),
     RestoreMessage(usize),
@@ -291,6 +292,9 @@ impl World {
                 Ok(())
             }
             Op::Edit(i) => pick(&messages, i).map_or(Ok(()), |k| client.edit_body(&k, now)),
+            Op::Reaction(i, fire, on) => pick(&messages, i).map_or(Ok(()), |k| {
+                client.set_reaction(&k, if fire { "🔥" } else { "❤️" }, on, now)
+            }),
             Op::Favorite(i) => {
                 pick(&messages, i).map_or(Ok(()), |k| client.toggle_favorite(&k, now))
             }

@@ -14,7 +14,7 @@ use kinige_sync::{AccountError, Accounts, HttpError, NativeVault, Session, SyncH
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Runtime};
 
-// Working desktop policy until the owner confirms the minimum. Proofs and persisted retries bypass it.
+// Minimum for newly set passwords (slice 11). Proofs and persisted retries bypass it.
 const MIN_NEW_PASSWORD_CHARS: u16 = 8;
 const MAX_CREDENTIAL_BYTES: usize = 4096;
 

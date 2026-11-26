@@ -39,14 +39,16 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const pendingMode = pending ? modeForStage(pending.stage) : null;
 
   useEffect(() => {
+    if (operation === "reissue") return;
     let active = true;
+    setCredentialError(null);
     void api.syncCredentials.status().then((options) => {
       if (active) setCredentialOptions(options);
     }).catch((reason: unknown) => {
       if (active) setCredentialError(errorCode(reason));
     });
     return () => { active = false; };
-  }, [api]);
+  }, [api, operation]);
 
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

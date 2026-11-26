@@ -66,6 +66,7 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             "sync_blob_replacement",
             "sync_local_revision",
             "sync_purge_request",
+            "sync_reaction_merge",
             "sync_remote_seen",
             "sync_state",
             "tombstone"
