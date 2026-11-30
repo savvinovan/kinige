@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// How many characters of the chat name go into the folder name.
 pub const MAX_FOLDER_CHARS: usize = 80;
+/// Maximum UTF-8 byte length of the folder base name, leaving room for a ` (id)` suffix under the 255-byte `NAME_MAX`.
+pub const MAX_FOLDER_BYTES: usize = 200;
 /// The folder name for a chat with an empty or entirely invalid name.
 pub const FALLBACK_FOLDER: &str = "Chat";
 /// How many characters of the id go into the suffix (later, if even that matches, the suffix is lengthened).
@@ -37,7 +39,13 @@ pub fn sanitize_folder_name(title: &str) -> String {
         })
         .collect();
     let trimmed = replaced.trim_matches(|c: char| c.is_whitespace() || c == '.');
-    let limited: String = trimmed.chars().take(MAX_FOLDER_CHARS).collect();
+    let mut limited = String::new();
+    for (count, ch) in trimmed.chars().enumerate() {
+        if count >= MAX_FOLDER_CHARS || limited.len() + ch.len_utf8() > MAX_FOLDER_BYTES {
+            break;
+        }
+        limited.push(ch);
+    }
     let limited = limited.trim_end_matches(|c: char| c.is_whitespace() || c == '.');
     if limited.is_empty() {
         FALLBACK_FOLDER.to_string()
@@ -229,5 +237,13 @@ mod tests {
         assert_eq!(before["b-2"], "Книги (b-2)");
         let after = chat_folders(&[chat("a-1", "Фильмы", 1), chat("b-2", "Книги", 2)]);
         assert_eq!(after["b-2"], "Книги");
+    }
+
+    #[test]
+    fn multi_byte_emoji_title_fits_under_filesystem_byte_limit() {
+        let title = "🌲".repeat(80);
+        let folder = sanitize_folder_name(&title);
+        assert!(folder.len() <= MAX_FOLDER_BYTES, "len={}", folder.len());
+        assert_eq!(folder.chars().count(), MAX_FOLDER_BYTES / 4);
     }
 }

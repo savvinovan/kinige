@@ -185,10 +185,14 @@ fn load_locals(conn: &Connection) -> rusqlite::Result<HashMap<String, (String, S
             (row.get::<_, String>(1)?, row.get::<_, String>(2)?),
         ))
     })?;
-    Ok(rows
-        .filter_map(Result::ok)
-        .filter(|(_, (name, _))| is_stored_name(name))
-        .collect())
+    let mut out = HashMap::new();
+    for row in rows {
+        let (id, (name, state)) = row?;
+        if is_stored_name(&name) {
+            out.insert(id, (name, state));
+        }
+    }
+    Ok(out)
 }
 
 fn load_drafts(conn: &Connection) -> rusqlite::Result<HashMap<String, String>> {
@@ -196,10 +200,14 @@ fn load_drafts(conn: &Connection) -> rusqlite::Result<HashMap<String, String>> {
     let rows = statement.query_map([], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
-    Ok(rows
-        .filter_map(Result::ok)
-        .filter(|(_, name)| is_stored_name(name))
-        .collect())
+    let mut out = HashMap::new();
+    for row in rows {
+        let (id, name) = row?;
+        if is_stored_name(&name) {
+            out.insert(id, name);
+        }
+    }
+    Ok(out)
 }
 
 /// Directories of `root` that belong to a process other than ours; they are left from a crash.
@@ -229,9 +237,10 @@ fn remove_orphan_thumbs(conn: &Connection, dirs: &Dirs) -> rusqlite::Result<usiz
     let mut removed = 0;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        // A temporary name left by a crash.
+        // A temporary name left by a previous process crash; never touch live writes of this process.
         if name.ends_with(".tmp") {
-            if fs::remove_file(entry.path()).is_ok() {
+            let own_marker = format!(".{}.", dirs.process());
+            if !name.contains(&own_marker) && fs::remove_file(entry.path()).is_ok() {
                 removed += 1;
             }
             continue;

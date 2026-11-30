@@ -32,7 +32,8 @@ impl Store {
             .read(|conn| {
                 conn.query_row(
                     "SELECT a.filename, a.display_name, l.file_name FROM attachment a \
-                     JOIN attachment_local l ON l.attachment_id = a.id WHERE a.id = ?1",
+                     JOIN attachment_local l ON l.attachment_id = a.id \
+                     WHERE a.id = ?1 AND a.deleted_at IS NULL AND l.state = 'local'",
                     [attachment_id],
                     |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
                 )

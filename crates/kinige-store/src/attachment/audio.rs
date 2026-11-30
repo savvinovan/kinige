@@ -78,7 +78,7 @@ fn find(
     conn.query_row(
         "SELECT a.kind, a.mime, a.byte_size, l.file_name FROM attachment a \
          JOIN attachment_local l ON l.attachment_id = a.id \
-         WHERE a.id = ?1 AND l.state = 'local'",
+         WHERE a.id = ?1 AND a.deleted_at IS NULL AND l.state = 'local'",
         [id],
         |row| {
             Ok((

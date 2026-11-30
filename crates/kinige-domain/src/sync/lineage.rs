@@ -24,7 +24,12 @@ pub fn next_vv(parent: Option<&Group>, new_hlc: &str) -> Vec<String> {
         .map(|group| Lineage::parse(&group.raw))
         .unwrap_or_default();
     let known: Vec<&str> = match (&lineage.vv, parent) {
-        (Some(vv), _) => vv.iter().map(String::as_str).collect(),
+        (Some(vv), Some(group)) => vv
+            .iter()
+            .map(String::as_str)
+            .chain(std::iter::once(group.hlc.as_str()))
+            .collect(),
+        (Some(vv), None) => vv.iter().map(String::as_str).collect(),
         (None, Some(group)) => std::iter::once(group.hlc.as_str())
             .chain(lineage.base.as_deref())
             .chain(lineage.supersedes.iter().map(String::as_str))
@@ -40,11 +45,25 @@ pub fn next_vv(parent: Option<&Group>, new_hlc: &str) -> Vec<String> {
             *slot = stamp;
         }
     }
+    let own_device = device_of(new_hlc);
     let mut list: Vec<String> = newest.into_values().map(str::to_string).collect();
     if list.len() > MAX_VV {
-        // Never drop the version itself: keep the newest ones.
+        // Never drop the version itself: keep the entry of `new_hlc`'s device even if future-skewed stamps sort above it.
+        let own = own_device.and_then(|dev| {
+            let pos = list.iter().position(|s| device_of(s) == Some(dev))?;
+            Some(list.remove(pos))
+        });
         list.sort();
-        list.drain(..list.len() - MAX_VV);
+        let keep_others = if own.is_some() {
+            MAX_VV.saturating_sub(1)
+        } else {
+            MAX_VV
+        };
+        let drop_count = list.len().saturating_sub(keep_others);
+        list.drain(..drop_count);
+        if let Some(own) = own {
+            list.push(own);
+        }
     }
     list.sort();
     list
@@ -58,4 +77,39 @@ pub fn with_vv(raw: &str, vv: &[String]) -> Result<String, SyncError> {
     };
     object.insert("vv".to_string(), json!(vv));
     jcs::canonical_string(&Value::Object(object)).map_err(corrupt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stamp(ms: u64, dev: u8) -> String {
+        format!("{ms:013}-00000-{dev:08x}-0000-4000-8000-000000000001")
+    }
+
+    #[test]
+    fn next_vv_includes_parent_hlc_and_never_drops_new_hlc_under_future_skew() {
+        let mut vv = Vec::new();
+        for dev in 1u8..=16 {
+            vv.push(stamp(9_000_000_000_000 + u64::from(dev), dev));
+        }
+        let parent_hlc = stamp(2_000, 20);
+        let raw = jcs::canonical_string(&json!({"body_md": "hi", "vv": vv})).unwrap();
+        let parent = Group::new(&parent_hlc, 1, &raw).unwrap();
+        let new_hlc = stamp(1_000, 21);
+        let result = next_vv(Some(&parent), &new_hlc);
+        assert_eq!(result.len(), MAX_VV);
+        assert!(
+            result.contains(&new_hlc),
+            "new_hlc must never be evicted by future-skewed entries"
+        );
+
+        // When parent.vv omitted parent.hlc (small vv), parent.hlc is still preserved.
+        let small_raw =
+            jcs::canonical_string(&json!({"body_md": "hi", "vv": [stamp(1_500, 1)]})).unwrap();
+        let small_parent = Group::new(&parent_hlc, 1, &small_raw).unwrap();
+        let small_vv = next_vv(Some(&small_parent), &new_hlc);
+        assert!(small_vv.contains(&parent_hlc));
+        assert!(small_vv.contains(&new_hlc));
+    }
 }

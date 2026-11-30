@@ -17,9 +17,10 @@ impl Store {
                 .prepare(
                     "SELECT a.id, a.sha256, a.width, a.height, a.byte_size FROM attachment a \
                      JOIN message m ON m.id = a.message_id \
+                     JOIN chat c ON c.id = m.chat_id \
                      JOIN attachment_local l ON l.attachment_id = a.id AND l.state = 'local' \
                      WHERE a.kind = 'image' AND a.mime = 'image/gif' AND a.spoiler = 0 AND a.deleted_at IS NULL \
-                       AND m.deleted_at IS NULL AND a.width IS NOT NULL AND a.height IS NOT NULL \
+                       AND m.deleted_at IS NULL AND c.deleted_at IS NULL AND a.width IS NOT NULL AND a.height IS NOT NULL \
                      ORDER BY m.created_at DESC, a.rowid DESC",
                 )
                 .map_err(read_err)?;

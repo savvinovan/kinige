@@ -291,6 +291,13 @@ fn restore_with_steps(
             [Uuid::new_v4().to_string()],
         )
         .map_err(write_err)?;
+        // Older pre-migration backups may predate `mirror_file` or `mirror_chat`.
+        for table in ["mirror_file", "mirror_chat"] {
+            if table_exists(&tx, table).map_err(write_err)? {
+                tx.execute(&format!("DELETE FROM {table}"), [])
+                    .map_err(write_err)?;
+            }
+        }
         mark_all_dirty(&tx).map_err(write_err)?;
         // A restore can only narrow agent access (ADR-0022): off, no chats, "Read only", whatever the backup held.
         narrow_access_after_restore(&tx).map_err(write_err)?;
@@ -357,6 +364,18 @@ fn move_aside(folder: &Path, now_ms: i64) -> Result<PathBuf, StoreError> {
         .ok_or(StoreError::MirrorFolderBusy)?;
     fs::rename(folder, &target).map_err(|_| StoreError::MirrorFolderBusy)?;
     Ok(target)
+}
+
+fn table_exists(conn: &Connection, name: &str) -> rusqlite::Result<bool> {
+    use rusqlite::OptionalExtension;
+    let found: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(found.is_some())
 }
 
 fn sidecar(db_path: &Path, suffix: &str) -> PathBuf {
