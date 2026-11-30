@@ -60,6 +60,16 @@ pub async fn publish(
 ) -> Result<Published, ApiError> {
     let mut client = pool.get().await?;
     let tx = client.transaction().await?;
+    // Lock the account row (FOR KEY SHARE) so a concurrent `delete_account` (FOR UPDATE) cannot commit before this blob row is visible.
+    let account_live = tx
+        .query_opt(
+            "SELECT 1 FROM accounts WHERE id = $1 FOR KEY SHARE",
+            &[&account],
+        )
+        .await?;
+    if account_live.is_none() {
+        return Ok(Published::AccountGone);
+    }
     let exists = tx
         .query_opt(
             "SELECT deleted_ms FROM blobs WHERE account_id = $1 AND blob_id = $2 FOR UPDATE",

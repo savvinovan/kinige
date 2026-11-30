@@ -37,8 +37,10 @@ pub fn seal_operation(
     operation: &Operation,
 ) -> Result<Vec<u8>, CryptoError> {
     let header = operation.header.to_bytes()?;
-    let payload = build_payload(&operation.header, &operation.groups)?;
-    envelope::seal(account, dek, &header, &payload)
+    let mut payload = build_payload(&operation.header, &operation.groups)?;
+    let sealed = envelope::seal(account, dek, &header, &payload);
+    libsodium_rs::utils::memzero(&mut payload);
+    sealed
 }
 
 /// The client's side of a pull (§A.4 steps 1-3 and 5): lengths, format and key id, the AEAD, then the strict parse of the header

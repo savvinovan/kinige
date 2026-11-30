@@ -97,6 +97,11 @@ async fn run(command: Command) -> Result<(), String> {
 }
 
 async fn serve(settings: Settings, objects: Objects) -> Result<(), String> {
+    // Acquire the server lock BEFORE opening/migrating the database so starting a server during a restore never runs DDL under it.
+    let url = store::parse_url(&settings.database_url).map_err(|error| error.code().to_string())?;
+    let mut server_lock = ServerLock::acquire(&url)
+        .await
+        .map_err(|error| format!("the server lock cannot be taken ({})", error.code()))?;
     let blobs = Blobs::new(objects, Staging::new(settings.blobs.staging_dir()));
     let state = AppState::open(
         &settings.database_url,
@@ -107,11 +112,6 @@ async fn serve(settings: Settings, objects: Objects) -> Result<(), String> {
     )
     .await
     .map_err(|error| format!("the database is not usable ({})", error.code()))?;
-    // Held for as long as the server runs: a restore refuses to run while it is held (`store::lock::ServerLock`).
-    let url = store::parse_url(&settings.database_url).map_err(|error| error.code().to_string())?;
-    let mut server_lock = ServerLock::acquire(&url)
-        .await
-        .map_err(|error| format!("the server lock cannot be taken ({})", error.code()))?;
     tokio::spawn(compact_loop(state.clone(), settings.compact_every_secs));
     let listener = TcpListener::bind(&settings.listen)
         .await

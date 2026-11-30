@@ -21,6 +21,8 @@ impl Words {
         libsodium_rs::utils::memzero(&mut entropy);
         let mnemonic = made.map_err(|_| CryptoError::Sodium)?;
         let phrase = mnemonic.words().collect::<Vec<_>>().join(" ");
+        drop(mnemonic);
+        utils::stackzero(STACK_RESIDUE);
         Ok(Words(SecretBytes::new(phrase.into_bytes())))
     }
 

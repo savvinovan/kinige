@@ -195,6 +195,10 @@ pub fn open(bytes: &[u8], account: &AccountId, dek: &Dek) -> Result<Opened, Cryp
     )?;
     let payload = utils::unpad(&padded, PAD_BLOCK).map_err(|_| CryptoError::Padding);
     utils::memzero(&mut padded);
+    let payload = SecretBytes::new(payload?);
+    if payload.len() > MAX_PAYLOAD {
+        return Err(CryptoError::TooLarge);
+    }
     let header = bytes
         .get(PREFIX_LEN..header_end)
         .ok_or(CryptoError::Truncated)?
@@ -202,7 +206,7 @@ pub fn open(bytes: &[u8], account: &AccountId, dek: &Dek) -> Result<Opened, Cryp
     Ok(Opened {
         key_id: layout.key_id,
         header,
-        payload: SecretBytes::new(payload?),
+        payload,
     })
 }
 

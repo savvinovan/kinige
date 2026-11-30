@@ -69,7 +69,7 @@ pub fn open_blob(blob: &[u8], key: &BlobKey) -> Result<Vec<u8>, CryptoError> {
                 Err(CryptoError::Blob(BlobError::TrailingBytes))
             };
         }
-        if plain.len() != CHUNK {
+        if tag != stream::TAG_MESSAGE || plain.len() != CHUNK {
             break Err(CryptoError::Blob(BlobError::Chunk));
         }
     };

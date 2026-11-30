@@ -56,6 +56,14 @@ impl Staging {
         })
     }
 
+    fn is_busy(&self, account: &str, blob: &str) -> bool {
+        let key = format!("{account}/{blob}");
+        self.busy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&key)
+    }
+
     /// The unfinished upload of `blob`, if there is one.
     pub async fn find(&self, account: &str, blob: &str) -> Option<Found> {
         self.entries(account)
@@ -81,12 +89,17 @@ impl Staging {
             }
         }
         fs::create_dir_all(self.dir.join(account)).await?;
-        let mut file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(keep == 0)
-            .open(&path)
-            .await?;
+        let mut opts = OpenOptions::new();
+        opts.create(true).write(true).truncate(keep == 0);
+        let mut file = match opts.open(&path).await {
+            Ok(file) => file,
+            // Concurrent `remove_older_than` may prune an empty account dir between `create_dir_all` and `open`: retry once.
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir_all(self.dir.join(account)).await?;
+                opts.open(&path).await?
+            }
+            Err(err) => return Err(err),
+        };
         if keep > 0 {
             file.set_len(keep).await?;
         }
@@ -127,6 +140,9 @@ impl Staging {
         while let Ok(Some(account)) = accounts.next_entry().await {
             let name = account.file_name().to_string_lossy().into_owned();
             for entry in self.entries(&name).await {
+                if self.is_busy(&name, &entry.blob) {
+                    continue;
+                }
                 let age = fs::metadata(&entry.found.path)
                     .await
                     .and_then(|meta| meta.modified())

@@ -122,6 +122,9 @@ pub fn build_payload(
     }
     let mut out = String::from("{\"groups\":{");
     for (index, (name, raw)) in groups.iter().enumerate() {
+        if !is_name(name) {
+            return Err(CryptoError::Input("invalid group name"));
+        }
         if !is_object(raw.as_bytes()) {
             return Err(CryptoError::Input("a group is not a json object"));
         }
