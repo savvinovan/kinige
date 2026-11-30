@@ -120,6 +120,7 @@ pub(crate) fn sync_day_folder(
         .collect();
     let owned_names: HashSet<&str> = written.iter().map(|(_, name)| name.as_str()).collect();
     let mut ok = true;
+    let mut owned_after: Vec<(String, String)> = Vec::new();
     for item in wanted {
         let Some(source) = &item.source else {
             continue;
@@ -133,8 +134,10 @@ pub(crate) fn sync_day_folder(
             // Not ours: something the user put there is never overwritten.
             Existing::Keep
         };
-        if !copy_if_needed(source, &day_dir.join(&item.name), how) {
-            ok = false;
+        match copy_if_needed(source, &day_dir.join(&item.name), how) {
+            CopyOutcome::Owned => owned_after.push((item.id.clone(), item.name.clone())),
+            CopyOutcome::KeptForeign | CopyOutcome::MissingSource => {}
+            CopyOutcome::Failed => ok = false,
         }
     }
     // A name that is still wanted was just written; only the names nobody wants any more are removed.
@@ -150,11 +153,7 @@ pub(crate) fn sync_day_folder(
         return false;
     }
     let (chat, date) = (chat_id.to_string(), journal_date.to_string());
-    let rows: Vec<(String, String)> = wanted
-        .iter()
-        .filter(|item| item.source.is_some())
-        .map(|item| (item.id.clone(), item.name.clone()))
-        .collect();
+    let rows = owned_after;
     matches!(
         writer.run(move |conn| {
             let tx = conn.transaction()?;
@@ -201,30 +200,45 @@ enum Existing {
     Keep,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CopyOutcome {
+    /// Kinige owns the destination file (copied now or already ours).
+    Owned,
+    /// A foreign file already existed at `dest` and was left untouched; must not be recorded as ours.
+    KeptForeign,
+    /// The source attachment file is missing on disk; nothing was written.
+    MissingSource,
+    /// Copying or renaming failed.
+    Failed,
+}
+
 /// Copies `source` to `dest` through a temporary name, as `how` says when `dest` exists. A missing source is not an error (the file
 /// is gone; the link stays, the state is `missing`).
-fn copy_if_needed(source: &Path, dest: &Path, how: Existing) -> bool {
+fn copy_if_needed(source: &Path, dest: &Path, how: Existing) -> CopyOutcome {
     let Ok(source_meta) = fs::metadata(source) else {
-        return true;
+        return CopyOutcome::MissingSource;
     };
     if let Ok(existing) = fs::metadata(dest) {
         match how {
-            Existing::SameIfSameSize if existing.len() == source_meta.len() => return true,
-            Existing::Keep => return true,
+            Existing::SameIfSameSize if existing.len() == source_meta.len() => {
+                return CopyOutcome::Owned;
+            }
+            Existing::Keep => return CopyOutcome::KeptForeign,
             _ => {}
         }
     }
     let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) else {
-        return false;
+        return CopyOutcome::Failed;
     };
     if fs::create_dir_all(dir).is_err() {
-        return false;
+        return CopyOutcome::Failed;
     }
     let temp = dir.join(format!(".{}.tmp", name.to_string_lossy()));
     let _ = fs::remove_file(&temp);
     let copied = fs::copy(source, &temp).and_then(|_| fs::rename(&temp, dest));
     if copied.is_err() {
         let _ = fs::remove_file(&temp);
+        return CopyOutcome::Failed;
     }
-    copied.is_ok()
+    CopyOutcome::Owned
 }

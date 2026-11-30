@@ -109,16 +109,22 @@ impl Objects {
             .map_err(store_failed)?;
         let mut writer = WriteMultipart::new_with_chunk_size(upload, PART);
         let mut buffer = vec![0u8; 1 << 20];
-        loop {
-            let read = file.read(&mut buffer).await.map_err(failed("read"))?;
-            let Some(filled) = buffer.get(..read).filter(|filled| !filled.is_empty()) else {
-                break;
+        let pumped: Result<(), ObjectError> = loop {
+            let read = match file.read(&mut buffer).await {
+                Ok(n) => n,
+                Err(error) => break Err(failed("read")(error)),
             };
-            writer
-                .wait_for_capacity(PARTS_IN_FLIGHT)
-                .await
-                .map_err(store_failed)?;
+            let Some(filled) = buffer.get(..read).filter(|filled| !filled.is_empty()) else {
+                break Ok(());
+            };
+            if let Err(error) = writer.wait_for_capacity(PARTS_IN_FLIGHT).await {
+                break Err(store_failed(error));
+            }
             writer.write(filled);
+        };
+        if let Err(error) = pumped {
+            let _ = writer.abort().await;
+            return Err(error);
         }
         writer.finish().await.map_err(store_failed)?;
         Ok(())

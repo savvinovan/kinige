@@ -1,10 +1,9 @@
-import { listen } from "@tauri-apps/api/event";
 import type { KinigeApi, ListMessagesOptions } from "./KinigeApi";
 import { attachPaste, setAttachmentDetails, setDraftAttachmentDetails, setDropTarget } from "./tauriAttachments";
 import * as stickers from "./tauriStickers";
 import * as voice from "./tauriVoice";
 import {
-  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, DATABASE_CORRUPT, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, call,
+  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, DATABASE_CORRUPT, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, call, listenWindow,
 } from "./tauriCall";
 import type { AgentAccess } from "./generated/AgentAccess";
 import type { AgentLogEntry } from "./generated/AgentLogEntry";
@@ -130,11 +129,11 @@ export class TauriApi implements KinigeApi {
   }
 
   onAttachmentsDrag(handler: (over: boolean) => void): Promise<() => void> {
-    return listen<boolean>(ATTACHMENTS_DRAG, (event) => handler(event.payload === true));
+    return listenWindow<boolean>(ATTACHMENTS_DRAG, (event) => handler(event.payload === true));
   }
 
   onAttachmentsDropped(handler: (token: string) => void): Promise<() => void> {
-    return listen<string>(ATTACHMENTS_DROPPED, (event) => handler(event.payload));
+    return listenWindow<string>(ATTACHMENTS_DROPPED, (event) => handler(event.payload));
   }
 
   getSettings(): Promise<Settings> {
@@ -194,7 +193,7 @@ export class TauriApi implements KinigeApi {
   }
 
   onEntriesChanged(handler: () => void): Promise<() => void> {
-    return listen(ENTRIES_CHANGED, () => handler());
+    return listenWindow(ENTRIES_CHANGED, () => handler());
   }
 
   createChat(title: string, icon: string | null): Promise<ChatSummary> {
@@ -270,11 +269,11 @@ export class TauriApi implements KinigeApi {
   }
 
   onOpenChat(handler: (chatId: string) => void): Promise<() => void> {
-    return listen<string>(OPEN_CHAT, (event) => handler(event.payload));
+    return listenWindow<string>(OPEN_CHAT, (event) => handler(event.payload));
   }
 
   onMainWindowHiding(handler: () => void): Promise<() => void> {
-    return listen(MAIN_WINDOW_HIDING, () => handler());
+    return listenWindow(MAIN_WINDOW_HIDING, () => handler());
   }
 
   startupState(): Promise<StartupState> {
@@ -286,7 +285,7 @@ export class TauriApi implements KinigeApi {
   }
 
   onDatabaseCorrupt(handler: () => void): Promise<() => void> {
-    return listen(DATABASE_CORRUPT, () => handler());
+    return listenWindow(DATABASE_CORRUPT, () => handler());
   }
 
   async restartForRecovery(): Promise<void> {
@@ -310,7 +309,7 @@ export class TauriApi implements KinigeApi {
   }
 
   onImportProgress(handler: (progress: ImportProgress) => void): Promise<() => void> {
-    return listen<ImportProgress>(IMPORT_PROGRESS, (event) => handler(event.payload));
+    return listenWindow<ImportProgress>(IMPORT_PROGRESS, (event) => handler(event.payload));
   }
 
   searchMessages(
@@ -358,11 +357,11 @@ export class TauriApi implements KinigeApi {
   }
 
   onSettingsChanged(handler: () => void): Promise<() => void> {
-    return listen(SETTINGS_CHANGED, () => handler());
+    return listenWindow(SETTINGS_CHANGED, () => handler());
   }
 
   onOpenMessage(handler: (target: { chatId: string; messageId: string }) => void): Promise<() => void> {
-    return listen<{ chatId: string; messageId: string }>(OPEN_MESSAGE, (event) => handler(event.payload));
+    return listenWindow<{ chatId: string; messageId: string }>(OPEN_MESSAGE, (event) => handler(event.payload));
   }
 
   captureState(): Promise<CaptureState> {

@@ -238,21 +238,38 @@ impl Store {
             Err(ReadFail::Store(error)) => return Err(error.into()),
         };
         let job = call.clone();
+        #[cfg(feature = "test-hooks")]
+        self.run_agent_gap_hook();
         self.write(move |conn| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
             let (tool, ms) = (job.tool.name(), job.now.ms);
+            // Re-check inside the writer transaction: if access was disabled while the read ran, log a refusal and return nothing.
+            if !load_settings(&tx)?.enabled {
+                insert_log(
+                    &tx,
+                    ms,
+                    &job.client,
+                    tool,
+                    &job.failed_args_json,
+                    "disabled",
+                    &[],
+                )
+                .map_err(write_err)?;
+                tx.commit().map_err(write_err)?;
+                return Ok(Err(AgentError::Disabled));
+            }
             insert_log(&tx, ms, &job.client, tool, &job.args_json, "ok", &read.ids)
                 .map_err(write_err)?;
             tx.commit().map_err(write_err)?;
-            Ok(AgentReply {
+            Ok(Ok(AgentReply {
                 text: read.text,
                 changed: false,
                 settings_changed: false,
-            })
+            }))
         })
-        .map_err(AgentError::from)
+        .map_err(AgentError::from)?
     }
 
     /// The statement part of a read: `get_settings` has no search index to heal and its own reader job.

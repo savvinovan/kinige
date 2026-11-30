@@ -185,6 +185,7 @@ fn garbage_on_every_endpoint_is_a_4xx_and_never_a_5xx() {
         login_by_addr: Rule::new(u32::MAX, 1),
         recovery_by_login: Rule::new(u32::MAX, 1),
         recovery_by_addr: Rule::new(u32::MAX, 1),
+        register_by_addr: Rule::new(u32::MAX, 1),
         ..Config::default()
     };
     let rig = runtime.block_on(rig_with(config));

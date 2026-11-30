@@ -196,7 +196,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     dismissCard: onThisDay.dismiss,
     onDismissed: () => setToBottom((count) => count + 1),
   });
-  const voice = useVoice({ api, selected, reply, appendSent: feed.appendSent, refreshChats, changeReply });
+  const voice = useVoice({ api, selected, composerHidden: search.open || selected === null, reply, appendSent: feed.appendSent, refreshChats, changeReply });
   const stickers = useStickers({ api, selected, reply, appendSent: feed.appendSent, refreshChats, changeReply, onError: setComposerError, onChooseGif: attachments.controls.onAttach });
   const forest = useForestPane({
     api,
@@ -336,7 +336,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       trash={{
         items: trash.items,
         today: feed.today,
-        busyId: trash.busyId,
+        busyId: trash.busyId, busyIds: trash.busyIds,
         error: trash.error ? t(`error.${trash.error}`) : undefined,
         onRestore: trash.restore,
         onPurge: trash.purge,

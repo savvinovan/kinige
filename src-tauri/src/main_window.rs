@@ -4,7 +4,8 @@
 //! recording, like switching to another app.
 
 use crate::capture::MAIN_LABEL;
-use tauri::{CloseRequestApi, Emitter, Manager, Runtime, Window};
+use crate::window_events::emit_window;
+use tauri::{CloseRequestApi, Manager, Runtime, Window};
 
 /// Rust -> `main`: the window is being hidden by a close. The page stops a recording that is running and keeps its bytes as "Recording stopped"
 /// (`voice.park()`, the same as the capture window does). The event carries nothing. The name matches `web/src/api/tauriCall.ts`.
@@ -20,8 +21,11 @@ pub fn on_close_requested<R: Runtime>(window: &Window<R>, api: &CloseRequestApi)
 
 /// Tells the page, then hides the window. Public for the IPC tests, which cannot build a `CloseRequestApi`.
 pub fn hide<R: Runtime>(window: &Window<R>) {
-    let _ = window
-        .app_handle()
-        .emit_to(MAIN_LABEL, MAIN_WINDOW_HIDING, ());
+    emit_window(
+        window.app_handle(),
+        MAIN_LABEL,
+        MAIN_WINDOW_HIDING,
+        serde_json::Value::Null,
+    );
     let _ = window.hide();
 }

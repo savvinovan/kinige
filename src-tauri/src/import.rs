@@ -15,7 +15,7 @@ use kinige_store::{Now, Store, StoreError};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 type ApiResult<T> = Result<T, ApiError>;
@@ -116,13 +116,22 @@ impl ImportState {
 /// File -> export. Reading: unreadable gives `import_file_unreadable`; over 1 GiB gives `import_file_too_large`; not UTF-8,
 /// not JSON or not a Telegram export gives `import_not_telegram`. Parsing is `kinige_domain::telegram`.
 pub fn read_export(path: &std::path::Path) -> Result<TgExport, ErrorCode> {
-    let size = std::fs::metadata(path)
-        .map_err(|_| ErrorCode::ImportFileUnreadable)?
-        .len();
-    if size > MAX_IMPORT_FILE_BYTES {
+    use std::io::Read;
+    let meta = std::fs::symlink_metadata(path).map_err(|_| ErrorCode::ImportFileUnreadable)?;
+    if !meta.file_type().is_file() {
+        return Err(ErrorCode::ImportFileUnreadable);
+    }
+    if meta.len() > MAX_IMPORT_FILE_BYTES {
         return Err(ErrorCode::ImportFileTooLarge);
     }
-    let bytes = std::fs::read(path).map_err(|_| ErrorCode::ImportFileUnreadable)?;
+    let file = std::fs::File::open(path).map_err(|_| ErrorCode::ImportFileUnreadable)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_IMPORT_FILE_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| ErrorCode::ImportFileUnreadable)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_IMPORT_FILE_BYTES {
+        return Err(ErrorCode::ImportFileTooLarge);
+    }
     let text = String::from_utf8(bytes).map_err(|_| ErrorCode::ImportNotTelegram)?;
     parse_export(&text).map_err(|error: TgParseError| {
         // The parse detail may contain a piece of the file: only the kind of error goes to the log.
@@ -197,7 +206,12 @@ pub fn import_telegram_run<R: Runtime>(
         crate::commands::get_language(),
         &Now::system(),
         move |progress: ImportProgress| {
-            let _ = sink.emit_to(MAIN_LABEL, IMPORT_PROGRESS, progress);
+            crate::window_events::emit_window(
+                &sink,
+                MAIN_LABEL,
+                IMPORT_PROGRESS,
+                serde_json::to_value(progress).unwrap_or(serde_json::Value::Null),
+            );
         },
         state.stop.clone(),
         guard.folder.as_deref(),

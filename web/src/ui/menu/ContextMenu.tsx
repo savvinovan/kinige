@@ -87,21 +87,26 @@ export function ContextMenu({ items, position, label, onSelect, onClose, onBack,
     enabledItems()[0]?.focus();
   }, [levelKey]);
 
+  const returnFocus = useRef(true);
+
   useEffect(() => {
-    const close = () => onCloseRef.current();
+    const closeWithoutFocus = () => {
+      returnFocus.current = false;
+      onCloseRef.current();
+    };
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !panel.current?.contains(event.target)) close();
+      if (event.target instanceof Node && !panel.current?.contains(event.target)) closeWithoutFocus();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    document.addEventListener("scroll", close, true);
+    window.addEventListener("resize", closeWithoutFocus);
+    window.addEventListener("blur", closeWithoutFocus);
+    document.addEventListener("scroll", closeWithoutFocus, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-      document.removeEventListener("scroll", close, true);
-      if (opener?.isConnected) opener.focus();
+      window.removeEventListener("resize", closeWithoutFocus);
+      window.removeEventListener("blur", closeWithoutFocus);
+      document.removeEventListener("scroll", closeWithoutFocus, true);
+      if (returnFocus.current && opener?.isConnected) opener.focus();
     };
   }, [opener]);
 

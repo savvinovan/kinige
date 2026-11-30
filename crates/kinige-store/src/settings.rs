@@ -257,6 +257,9 @@ impl Store {
                 (KEY_MIRROR_DIR, text),
             )
             .map_err(write_err)?;
+            // Ownership records belong to the previous mirror folder; clear them so foreign files in the new folder are never treated as ours.
+            tx.execute("DELETE FROM mirror_file", []).map_err(write_err)?;
+            tx.execute("DELETE FROM mirror_chat", []).map_err(write_err)?;
             mark_all_dirty(&tx).map_err(write_err)?;
             tx.commit().map_err(write_err)
         })?;

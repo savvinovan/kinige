@@ -28,6 +28,10 @@ use tokio::net::{UnixListener, UnixStream};
 /// How often the listener checks that the socket file is in place (macOS may clean old files in `$TMPDIR`), and after
 /// a failed `bind` retries the binding.
 const RECHECK: Duration = Duration::from_secs(10 * 60);
+/// Maximum concurrent MCP client connections on the Unix socket.
+const MAX_CONNECTIONS: usize = 32;
+/// How long a newly connected peer has to send its first bytes (`read_marker`) before the socket is closed.
+const MARKER_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The first line of a connection after a drop, sent by the bridge (see `kinige-mcp`): the client session is the same, the log row is
 /// "reconnect", not "connect".
@@ -98,7 +102,12 @@ pub fn start_with_recheck<R: Runtime>(app: &AppHandle<R>, data_dir: &Path, reche
     if app.try_state::<McpHandle>().is_some() {
         return;
     }
-    let path = socket_path(data_dir, &std::env::temp_dir());
+    let uid = tauri::async_runtime::block_on(async { own_uid() });
+    let path = socket_path(
+        data_dir,
+        &std::env::temp_dir(),
+        uid.as_ref().copied().unwrap_or(0),
+    );
     let state = Arc::new(McpState {
         path: path.clone(),
         error: Mutex::new(None),
@@ -107,7 +116,7 @@ pub fn start_with_recheck<R: Runtime>(app: &AppHandle<R>, data_dir: &Path, reche
         binds: AtomicU64::new(0),
     });
     app.manage(McpHandle(state.clone()));
-    let Ok(uid) = tauri::async_runtime::block_on(async { own_uid() }) else {
+    let Ok(uid) = uid else {
         state.set_error(Some(SocketError::BindFailed));
         return;
     };
@@ -181,6 +190,7 @@ async fn run_listener<R: Runtime>(
     mut listener: UnixListener,
     uid: u32,
 ) {
+    let slots = Arc::new(tokio::sync::Semaphore::new(MAX_CONNECTIONS));
     loop {
         tokio::select! {
             accepted = listener.accept() => match accepted {
@@ -190,7 +200,15 @@ async fn run_listener<R: Runtime>(
                         !(cfg!(debug_assertions) && state.panic_next.swap(false, Ordering::SeqCst)),
                         "check: listener panic"
                     );
-                    tauri::async_runtime::spawn(serve_connection(app.clone(), stream, uid));
+                    let Ok(permit) = slots.clone().try_acquire_owned() else {
+                        log::warn!("mcp: connection limit reached, closing incoming socket");
+                        continue;
+                    };
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _permit = permit;
+                        serve_connection(app, stream, uid).await;
+                    });
                 }
                 Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
             },
@@ -247,7 +265,9 @@ pub async fn serve_connection<R: Runtime>(app: AppHandle<R>, stream: UnixStream,
     }
     let (mut read, write) = stream.into_split();
     // After a drop the bridge starts the connection with the marker: the client session is the same, the log shows "reconnect".
-    let Ok((reconnect, rest)) = read_marker(&mut read).await else {
+    let Ok(Ok((reconnect, rest))) =
+        tokio::time::timeout(MARKER_TIMEOUT, read_marker(&mut read)).await
+    else {
         return;
     };
     let reader = Cursor::new(rest).chain(read);

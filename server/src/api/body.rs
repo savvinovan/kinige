@@ -22,8 +22,8 @@ pub struct GuardedBody {
     idle: Duration,
     grace: Duration,
     min_rate: u64,
-    started: Instant,
-    received: u64,
+    window_started: Instant,
+    window_received: u64,
 }
 
 impl GuardedBody {
@@ -33,8 +33,8 @@ impl GuardedBody {
             idle: Duration::from_millis(config.body_idle_ms),
             grace: Duration::from_millis(config.body_rate_grace_ms),
             min_rate: config.body_min_rate,
-            started: Instant::now(),
-            received: 0,
+            window_started: Instant::now(),
+            window_received: 0,
         }
     }
 
@@ -55,27 +55,29 @@ impl GuardedBody {
             if data.is_empty() {
                 continue;
             }
-            self.received = self
-                .received
+            self.window_received = self
+                .window_received
                 .saturating_add(u64::try_from(data.len()).unwrap_or(u64::MAX));
             self.check_rate()?;
             return Ok(Some(data));
         }
     }
 
-    fn check_rate(&self) -> Result<(), BodyError> {
-        let elapsed = self.started.elapsed();
+    /// Evaluates throughput in rolling `grace`-length windows so a burst-then-trickle client cannot hold a connection open for hours.
+    fn check_rate(&mut self) -> Result<(), BodyError> {
+        let elapsed = self.window_started.elapsed();
         if elapsed <= self.grace {
             return Ok(());
         }
         let millis = u64::try_from(elapsed.as_millis())
             .unwrap_or(u64::MAX)
             .max(1);
-        let rate = self.received.saturating_mul(1000) / millis;
+        let rate = self.window_received.saturating_mul(1000) / millis;
         if rate < self.min_rate {
-            Err(BodyError::Timeout)
-        } else {
-            Ok(())
+            return Err(BodyError::Timeout);
         }
+        self.window_started = Instant::now();
+        self.window_received = 0;
+        Ok(())
     }
 }

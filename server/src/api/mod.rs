@@ -14,10 +14,14 @@ use axum::Router;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, header};
 use axum::middleware::{self, Next};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use serde::de::DeserializeOwned;
 use std::net::SocketAddr;
+use std::time::Duration;
+
+/// Timeout for small JSON endpoints (body read + handler) against slow-POST attacks.
+const SMALL_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The client address the rate limits are keyed on: the connection's, or what a trusted proxy's header says.
 #[derive(Debug, Clone)]
@@ -35,7 +39,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/words/reissue", post(accounts::reissue_words))
         .route("/v1/account/delete", post(accounts::delete_account))
         .route("/v1/pull", post(sync::pull))
-        .layer(DefaultBodyLimit::max(MAX_JSON_BODY));
+        .layer(DefaultBodyLimit::max(MAX_JSON_BODY))
+        .layer(middleware::from_fn(small_timeout));
     // The push body has no extractor and so no default limit: `wire::read_frames` enforces its own, as it consumes. The same goes for
     // a blob upload (`api/blobs.rs`), which writes to a file as the bytes arrive.
     let large = Router::new()
@@ -51,6 +56,13 @@ pub fn router(state: AppState) -> Router {
         .merge(large)
         .layer(middleware::from_fn_with_state(state.clone(), edge))
         .with_state(state)
+}
+
+async fn small_timeout(request: Request, next: Next) -> Response {
+    match tokio::time::timeout(SMALL_REQUEST_TIMEOUT, next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => ApiError::Timeout.into_response(),
+    }
 }
 
 /// Finds the client address and writes one log line per request: the method, a sanitized path and the status. No query, header or

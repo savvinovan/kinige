@@ -10,13 +10,17 @@ use url::Url;
 const DEV_PORT: u16 = 1420;
 
 /// Whether the webview may go to the address. Only the app's own page is allowed:
-/// `tauri://localhost` (macOS, Linux), `http(s)://tauri.localhost` (Windows) and in dev mode `http://localhost:1420`.
-/// Everything else -- external sites, `file:`, `data:`, `javascript:`, `about:` -- is not.
+/// `tauri://localhost` (macOS, Linux), `http(s)://tauri.localhost` (Windows, default port only) and in dev mode
+/// `http://localhost:1420`. Everything else -- external sites, loopback ports, `file:`, `data:`, `javascript:`, `about:` -- is not.
 pub fn navigation_allowed(url: &Url, dev: bool) -> bool {
+    navigation_allowed_for(url, dev, cfg!(windows))
+}
+
+fn navigation_allowed_for(url: &Url, dev: bool, windows: bool) -> bool {
     match url.scheme() {
-        "tauri" => url.host_str() == Some("localhost"),
+        "tauri" => !windows && url.host_str() == Some("localhost") && url.port().is_none(),
         "http" | "https" => {
-            url.host_str() == Some("tauri.localhost")
+            (windows && url.host_str() == Some("tauri.localhost") && url.port().is_none())
                 || (dev
                     && url.scheme() == "http"
                     && url.host_str() == Some("localhost")
@@ -41,12 +45,25 @@ mod tests {
         navigation_allowed(&Url::parse(url).unwrap(), dev)
     }
 
+    fn allowed_os(url: &str, dev: bool, windows: bool) -> bool {
+        navigation_allowed_for(&Url::parse(url).unwrap(), dev, windows)
+    }
+
     #[test]
     fn app_pages_are_allowed() {
-        assert!(allowed("tauri://localhost/", false));
-        assert!(allowed("tauri://localhost/index.html", false));
-        assert!(allowed("http://tauri.localhost/", false));
-        assert!(allowed("https://tauri.localhost/index.html", false));
+        assert!(allowed_os("tauri://localhost/", false, false));
+        assert!(allowed_os("tauri://localhost/index.html", false, false));
+        assert!(!allowed_os("tauri://localhost/", false, true));
+        assert!(allowed_os("http://tauri.localhost/", false, true));
+        assert!(allowed_os(
+            "https://tauri.localhost/index.html",
+            false,
+            true
+        ));
+        assert!(!allowed_os("http://tauri.localhost/", false, false));
+        assert!(!allowed_os("http://tauri.localhost:8080/", false, true));
+        assert!(!allowed_os("https://tauri.localhost:8443/", false, true));
+        assert!(!allowed_os("tauri://localhost:1234/", false, false));
         assert!(allowed("http://localhost:1420/", true));
         assert!(allowed("http://localhost:1420/#/x", true));
     }

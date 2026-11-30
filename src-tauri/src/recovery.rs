@@ -17,7 +17,7 @@ use kinige_store::{CorruptionHook, Now, RestoreReport, Store};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 /// An event for the main window: the integrity check found corruption in the running database. Only `main` listens.
 pub const DATABASE_CORRUPT: &str = "database-corrupt";
@@ -142,7 +142,12 @@ pub fn corruption_hook<R: Runtime>(
             // Only the kind of I/O error: the OS error text may contain a path.
             log::error!("could not set the recovery mark: {:?}", error.kind());
         }
-        let _ = app.emit_to(crate::capture::MAIN_LABEL, DATABASE_CORRUPT, ());
+        crate::window_events::emit_window(
+            &app,
+            crate::capture::MAIN_LABEL,
+            DATABASE_CORRUPT,
+            serde_json::Value::Null,
+        );
     }))
 }
 
