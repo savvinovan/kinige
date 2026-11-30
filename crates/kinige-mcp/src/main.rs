@@ -28,8 +28,8 @@ use std::{env, io};
 /// How long to wait for the app socket: the app may still be starting.
 #[cfg(unix)]
 const WAIT: Duration = Duration::from_secs(10);
-/// Override of the wait in the bridge tests, ms.
-#[cfg(unix)]
+/// Override of the wait in the bridge tests (debug builds only), ms.
+#[cfg(all(unix, debug_assertions))]
 const TEST_WAIT_MS: &str = "KINIGE_MCP_TEST_WAIT_MS";
 
 /// What the bridge says where it has nothing to connect to the app with.
@@ -42,10 +42,13 @@ fn main() {
         log::note("usage: kinige-mcp --socket <path>", None);
         std::process::exit(2);
     };
+    #[cfg(debug_assertions)]
     let wait = env::var(TEST_WAIT_MS)
         .ok()
         .and_then(|text| text.parse::<u64>().ok())
         .map_or(WAIT, Duration::from_millis);
+    #[cfg(not(debug_assertions))]
+    let wait = WAIT;
     let bridge = Bridge::new(
         Config::new(socket, wait),
         Host::locate(),

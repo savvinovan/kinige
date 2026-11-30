@@ -65,12 +65,16 @@ const MICROPHONE_SETTINGS_URL: &str = "ms-settings:privacy-microphone";
 /// decimal digits) and, optionally, `x-reply-to` are headers. The store decides the container by the first bytes and checks the
 /// duration, the size, the chat and the reply target; nothing is written on an error.
 #[tauri::command(async)]
-pub fn send_voice(store: State<'_, Store>, request: Request<'_>) -> ApiResult<MessageView> {
+pub fn send_voice<R: Runtime>(
+    app: AppHandle<R>,
+    store: State<'_, Store>,
+    request: Request<'_>,
+) -> ApiResult<MessageView> {
     let bytes = recording_body(&request)?;
     let chat_id = header_text(&request, "x-chat-id").ok_or(ErrorCode::ChatNotFound)?;
     let (duration_ms, waveform) = recording_headers(&request)?;
     let reply_to = header_text(&request, "x-reply-to");
-    store
+    let sent = store
         .send_voice_with_waveform(
             &chat_id,
             reply_to.as_deref(),
@@ -79,7 +83,9 @@ pub fn send_voice(store: State<'_, Store>, request: Request<'_>) -> ApiResult<Me
             waveform.as_deref(),
             &Now::system(),
         )
-        .map_err(api)
+        .map_err(api)?;
+    crate::tray::refresh(&app);
+    Ok(sent)
 }
 
 /// The quick capture window's recording (KINIG-153): the same body and headers as `send_voice` but no chat and no reply, because this
@@ -149,6 +155,9 @@ pub fn on_page_terminated<R: Runtime>(webview: &tauri::Webview<R>) {
     release_for(webview.app_handle(), webview.label());
     if webview.label() == CAPTURE_LABEL {
         crate::capture::hide_capture(webview.app_handle());
+    }
+    if webview.label() == crate::settings_window::SETTINGS_LABEL {
+        crate::settings_window::on_destroyed(webview.app_handle());
     }
     if webview.reload().is_err() {
         log::error!("could not reload a page after its web content process ended");

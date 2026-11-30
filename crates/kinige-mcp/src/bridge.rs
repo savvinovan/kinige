@@ -281,32 +281,33 @@ impl Bridge {
             return;
         }
         let scanned = scan(line);
+        let mut state = self.lock();
+        if state
+            .connection
+            .as_ref()
+            .is_none_or(|c| c.generation != generation)
+        {
+            return;
+        }
         if scanned.is_response() {
-            let mut state = self.lock();
             let id = scanned.id.as_deref();
             if id.is_some() && id == state.rehandshake_id.as_deref() && !state.rehandshake_done {
-                let current = state
-                    .connection
-                    .as_ref()
-                    .is_some_and(|c| c.generation == generation);
-                if current {
-                    // The reply to the repeated `initialize`: the client is not waiting for it.
-                    state.rehandshake_done = true;
-                    drop(state);
-                    self.wake.notify_all();
-                    return;
-                }
+                state.rehandshake_done = true;
+                drop(state);
+                self.wake.notify_all();
+                return;
             }
             if let Some(id) = id {
                 state.pending.remove(id);
             }
         }
+        drop(state);
         self.send_to_client(line);
     }
 
     /// The connection `generation` dropped: each of its unanswered requests gets an error, there is no resend.
     fn lost(&self, generation: u64) {
-        let failed: Vec<String> = {
+        let (failed, closing) = {
             let mut state = self.lock();
             if state
                 .connection
@@ -315,7 +316,7 @@ impl Bridge {
             {
                 return;
             }
-            state.connection = None;
+            let closing = state.connection.take();
             let ids: Vec<String> = state
                 .pending
                 .iter()
@@ -325,8 +326,11 @@ impl Bridge {
             for id in &ids {
                 state.pending.remove(id);
             }
-            ids
+            (ids, closing)
         };
+        if let Some(conn) = closing {
+            let _ = conn.writer.shutdown(std::net::Shutdown::Both);
+        }
         self.wake.notify_all();
         note("connection_lost", None);
         for id in failed {

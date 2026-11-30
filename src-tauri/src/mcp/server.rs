@@ -141,15 +141,20 @@ impl<R: Runtime> ServerHandler for McpServer<R> {
         request: InitializeRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<InitializeResult, ErrorData> {
+        if self.info.initialized() {
+            return Err(ErrorData::invalid_request("already initialized", None));
+        }
+        // Validate negotiation before mutating session state or writing a "connect" log row.
+        let result = self.negotiate_initialize(&request)?;
         let client = request.client_info.name.clone();
         *self
             .info
             .client
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(client.clone());
-        context.peer.set_peer_info(request.clone());
+            .unwrap_or_else(PoisonError::into_inner) = Some(client);
+        context.peer.set_peer_info(request);
         self.record_connection().await;
-        self.negotiate_initialize(&request)
+        Ok(result)
     }
 
     /// Only protocol versions with `initialize` (up to 2025-11-25). Version 2026-07-28 allows the first request without a handshake

@@ -6,11 +6,12 @@
 
 use super::{JobContext, STICKER_PACK_PROGRESS, StickerShell, run_job};
 use crate::capture::MAIN_LABEL;
+use crate::window_events::emit_window;
 use kinige_domain::stickers::{StickerPackAdded, StickerPackProgress};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::Store;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 
 /// Adds a pack by its link (`https://t.me/addstickers/<name>`, `t.me/addstickers/<name>` or the name). One job at a time: a second call
 /// is `sticker_pack_busy`. The token is read here, once, off the main thread; progress goes to the main window as counts. Returns after the
@@ -33,7 +34,12 @@ pub async fn add_sticker_pack<R: Runtime>(
         secrets: shell.secrets.clone(),
         cancel: slot.cancel.clone(),
         progress: Arc::new(move |progress: StickerPackProgress| {
-            let _ = sink.emit_to(MAIN_LABEL, STICKER_PACK_PROGRESS, progress);
+            emit_window(
+                &sink,
+                MAIN_LABEL,
+                STICKER_PACK_PROGRESS,
+                serde_json::to_value(progress).unwrap_or(serde_json::Value::Null),
+            );
         }),
     };
     let result = run_job(&context, &link).await;

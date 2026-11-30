@@ -36,13 +36,13 @@ impl SocketError {
     }
 }
 
-/// The socket path: `<data directory>/mcp/kinige.sock`; longer than the `sun_path` limit -- `<tmp>/kinige-mcp/<hash>.sock`.
-pub fn socket_path(data_dir: &Path, tmp_dir: &Path) -> PathBuf {
+/// The socket path: `<data directory>/mcp/kinige.sock`; longer than the `sun_path` limit -- `<tmp>/kinige-mcp-<uid>/<hash>.sock`.
+pub fn socket_path(data_dir: &Path, tmp_dir: &Path, uid: u32) -> PathBuf {
     let primary = data_dir.join("mcp").join(SOCKET_NAME);
     if primary.as_os_str().len() <= MAX_PATH_BYTES {
         return primary;
     }
-    tmp_dir.join("kinige-mcp").join(format!(
+    tmp_dir.join(format!("kinige-mcp-{uid}")).join(format!(
         "{:016x}.sock",
         fnv1a(data_dir.as_os_str().as_encoded_bytes())
     ))
@@ -182,15 +182,24 @@ mod tests {
         let tmp = Path::new("/var/folders/ab/T");
         let short = Path::new("/Users/me/Library/Application Support/me.savvinov.kinige");
         assert_eq!(
-            socket_path(short, tmp),
+            socket_path(short, tmp, 501),
             short.join("mcp").join("kinige.sock")
         );
         let long = PathBuf::from(format!("/Users/me/{}", "очень-длинная-папка/".repeat(8)));
-        let fallback = socket_path(&long, tmp);
-        assert!(fallback.starts_with("/var/folders/ab/T/kinige-mcp"));
+        let fallback = socket_path(&long, tmp, 501);
+        assert!(
+            fallback
+                .to_string_lossy()
+                .starts_with("/var/folders/ab/T/kinige-mcp-501/")
+        );
         assert!(fallback.as_os_str().len() <= MAX_PATH_BYTES);
-        assert_eq!(fallback, socket_path(&long, tmp), "stable between calls");
-        assert_ne!(fallback, socket_path(&long.join("другая"), tmp));
+        assert_eq!(
+            fallback,
+            socket_path(&long, tmp, 501),
+            "stable between calls"
+        );
+        assert_ne!(fallback, socket_path(&long.join("другая"), tmp, 501));
+        assert_ne!(fallback, socket_path(&long, tmp, 502), "scoped per uid");
     }
 
     #[tokio::test]

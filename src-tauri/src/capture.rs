@@ -2,12 +2,13 @@
 //! `kinige-domain` and `kinige-store`; here only the window and the platform.
 
 use crate::voice::MicrophoneClaim;
+use crate::window_events::emit_window;
 use kinige_domain::{ApiError, CaptureOutcome, CaptureState, ErrorCode};
 use kinige_store::{Now, Store, StoreError};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Runtime, State};
+use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, State};
 
 pub const CAPTURE_LABEL: &str = "capture";
 pub const MAIN_LABEL: &str = "main";
@@ -78,7 +79,7 @@ pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
 
 /// Tells the main window that entries changed, and refreshes "recent chats" in the icon menu.
 pub fn notify_entries_changed<R: Runtime>(app: &AppHandle<R>) {
-    let _ = app.emit_to(MAIN_LABEL, ENTRIES_CHANGED, ());
+    emit_window(app, MAIN_LABEL, ENTRIES_CHANGED, serde_json::Value::Null);
     crate::tray::refresh(app);
 }
 
@@ -88,7 +89,7 @@ pub const OPEN_CHAT: &str = "open-chat";
 /// Shows the main window right away with this chat (the icon menu, slice 3).
 pub fn open_chat<R: Runtime>(app: &AppHandle<R>, chat_id: &str) {
     show_main(app);
-    let _ = app.emit_to(MAIN_LABEL, OPEN_CHAT, chat_id.to_string());
+    emit_window(app, MAIN_LABEL, OPEN_CHAT, serde_json::json!(chat_id));
 }
 
 /// The window height from the page's request: within `MIN_HEIGHT ... MAX_HEIGHT`, a whole number of px.

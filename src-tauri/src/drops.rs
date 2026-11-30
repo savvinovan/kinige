@@ -11,7 +11,7 @@ use crate::drag_source::{DragImage, DragSource, SystemDrag, log_names};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, DragDropEvent, Emitter, Manager, Runtime};
+use tauri::{AppHandle, DragDropEvent, Manager, Runtime};
 use uuid::Uuid;
 
 /// The event for the main window while files are dragged over it: `true` on entering, `false` on leaving or dropping. It shows the
@@ -200,15 +200,30 @@ pub fn on_drag_drop_from<R: Runtime>(
                     image,
                 });
             *tokens.staged() = staged;
-            let _ = app.emit_to(MAIN_LABEL, ATTACH_DRAG, true);
+            crate::window_events::emit_window(
+                app,
+                MAIN_LABEL,
+                ATTACH_DRAG,
+                serde_json::json!(true),
+            );
         }
         DragDropEvent::Leave => {
             *tokens.staged() = None;
             tokens.expire();
-            let _ = app.emit_to(MAIN_LABEL, ATTACH_DRAG, false);
+            crate::window_events::emit_window(
+                app,
+                MAIN_LABEL,
+                ATTACH_DRAG,
+                serde_json::json!(false),
+            );
         }
         DragDropEvent::Drop { paths, .. } => {
-            let _ = app.emit_to(MAIN_LABEL, ATTACH_DRAG, false);
+            crate::window_events::emit_window(
+                app,
+                MAIN_LABEL,
+                ATTACH_DRAG,
+                serde_json::json!(false),
+            );
             let staged = tokens.staged().take();
             let dropped = if paths.is_empty() {
                 from_the_system(&tokens, source, staged)
@@ -219,7 +234,12 @@ pub fn on_drag_drop_from<R: Runtime>(
                 }
             };
             let token = tokens.put_drop(dropped);
-            let _ = app.emit_to(MAIN_LABEL, ATTACH_DROPPED, token);
+            crate::window_events::emit_window(
+                app,
+                MAIN_LABEL,
+                ATTACH_DROPPED,
+                serde_json::json!(token),
+            );
         }
         _ => {}
     }
