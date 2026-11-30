@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { type KinigeApi, errorCode } from "../../api/KinigeApi";
 import type { ErrorCode } from "../../api/generated/ErrorCode";
 import type { MessageView } from "../../api/generated/MessageView";
@@ -44,19 +44,26 @@ export function useStickers({ api, selected, reply, appendSent, refreshChats, ch
     [],
   );
   const replyId = reply !== null && reply.state === "live" ? reply.id : null;
+  const latestSelected = useRef(selected);
+  useEffect(() => {
+    latestSelected.current = selected;
+  });
 
   const deliver = useCallback(
     (send: (chatId: string) => Promise<MessageView>): Promise<void> => {
       if (selected === null) return Promise.reject(new Error("no chat"));
-      return send(selected).then(
+      const chatId = selected;
+      return send(chatId).then(
         (sent) => {
           appendSent(sent);
           void refreshChats();
-          if (sent.replyTo) changeReply(null);
-          onError(null);
+          if (latestSelected.current === chatId) {
+            if (sent.replyTo) changeReply(null);
+            onError(null);
+          }
         },
         (reason: unknown) => {
-          onError(errorCode(reason));
+          if (latestSelected.current === chatId) onError(errorCode(reason));
           throw reason;
         },
       );

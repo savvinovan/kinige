@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type KinigeApi, errorCode } from "../api/KinigeApi";
 import type { AgentAccess } from "../api/generated/AgentAccess";
@@ -50,9 +50,12 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [warning, setWarning] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [appearanceError, setAppearanceError] = useState<ErrorCode | null>(null);
   const [pickError, setPickError] = useState<ErrorCode | null>(null);
   const [accessError, setAccessError] = useState<ErrorCode | null>(null);
   const [shortcutErrors, setShortcutErrors] = useState<Partial<Record<ShortcutKind, string>>>({});
+  const loadingMore = useRef(false);
+  const pendingChats = useRef<string[] | null>(null);
 
   useEffect(() => applyTextSize(settings.textSize), [settings.textSize]);
   const token = useTelegramToken(api, route === "stickers");
@@ -123,14 +126,27 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
 
   const loadMore = () => {
     const cursor = extra ? extra.older : first.older;
-    if (cursor === null) return;
+    if (cursor === null || loadingMore.current) return;
+    loadingMore.current = true;
     api
       .listAgentLog(cursor)
-      .then((page) => setExtra((old) => ({ rows: [...(old?.rows ?? []), ...page.rows], older: page.older })))
-      .catch(() => undefined);
+      .then((page) =>
+        setExtra((old) => {
+          const prev = old?.rows ?? [];
+          const seen = new Set(prev.map((row) => row.id));
+          return { rows: [...prev, ...page.rows.filter((row) => !seen.has(row.id))], older: page.older };
+        }),
+      )
+      .catch(() => undefined)
+      .finally(() => {
+        loadingMore.current = false;
+      });
   };
 
-  const rows = useMemo(() => [...first.rows, ...(extra?.rows ?? [])], [first.rows, extra]);
+  const rows = useMemo(() => {
+    const seen = new Set(first.rows.map((row) => row.id));
+    return [...first.rows, ...(extra?.rows.filter((row) => !seen.has(row.id)) ?? [])];
+  }, [first.rows, extra]);
   const visibleIds = access.chats.filter((chat) => chat.visible).map((chat) => chat.id);
 
   const view: SettingsWindowViewProps = {
@@ -142,6 +158,7 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
     language,
     warning,
     choosing,
+    appearanceError: appearanceError ? t(`error.${appearanceError}`) : undefined,
     pickError: pickError ? t(`error.${pickError}`) : undefined,
     shortcutErrors,
     accessError: accessError ? t(`error.${accessError}`) : undefined,
@@ -151,8 +168,8 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
       setSettings((old) => ({ ...old, textSize: size }));
       api
         .setTextSize(size)
-        .then(() => setPickError(null))
-        .catch((reason: unknown) => setPickError(errorCode(reason)))
+        .then(() => setAppearanceError(null))
+        .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
         .finally(() => void refresh());
     },
     onChooseFolder: () => {
@@ -177,7 +194,16 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
     },
     onCancelEnable: () => setWarning(false),
     onModeChange: (mode: AgentMode) => accessAction(api.setAgentMode(mode)),
-    onChatToggle: (id, on) => accessAction(api.setAgentChats(on ? [...visibleIds, id] : visibleIds.filter((visible) => visible !== id))),
+    onChatToggle: (id, on) => {
+      const base = pendingChats.current ?? visibleIds;
+      const next = on ? (base.includes(id) ? base : [...base, id]) : base.filter((visible) => visible !== id);
+      pendingChats.current = next;
+      accessAction(
+        api.setAgentChats(next).finally(() => {
+          if (pendingChats.current === next) pendingChats.current = null;
+        }),
+      );
+    },
     onToggleRow: toggleRow,
     onOpenEntry: openEntry,
     onMoreLog: loadMore,

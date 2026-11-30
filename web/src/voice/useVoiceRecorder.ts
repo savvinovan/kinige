@@ -134,6 +134,7 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
   const microphone = useMicrophoneClaim(api);
   /** `park` came while the system was still answering the first request: the recorder is dropped as soon as it starts. */
   const parking = useRef(false);
+  const mounted = useRef(true);
 
   const clear = useCallback(() => {
     session.current = null;
@@ -223,6 +224,7 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
    */
   const keep = useCallback(
     (running: RecorderSession, cause?: "hidden"): Promise<void> => {
+      busy.current = true;
       session.current = null;
       confirming.current = false;
       return running
@@ -235,6 +237,7 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
             return;
           }
           kept.current = recording;
+          busy.current = false;
           setState({ kind: "lost", elapsedMs: recording.durationMs, ...(cause ? { cause } : {}) });
         })
         // Reading the chunks failed: nothing can be kept, and the bar must not stay in limbo.
@@ -261,6 +264,10 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
         setState({ kind: "notice", reason: "busy" });
         return;
       }
+      if (!mounted.current || parking.current) {
+        clear();
+        return;
+      }
       RecorderSession.start({
         // The recorder has stopped by itself: keep the bytes and offer Send / Discard.
         onDeviceLost: () => {
@@ -270,8 +277,8 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
         onByteLimit: () => sendRef.current(),
       }).then(
         (started) => {
-          if (parking.current) {
-            // The window was hidden while the system asked: nothing was recorded, nothing to keep.
+          if (!mounted.current || parking.current) {
+            // The window was hidden or unmounted while the system asked: nothing was recorded, nothing to keep.
             started.abort();
             clear();
             return;
@@ -364,13 +371,14 @@ export function useVoiceController({ api, chatId, replyToId, onSent }: UseVoiceR
   }, [kind, setState]);
 
   // Closing the window (or the whole main window unmounting) loses a running recording and releases the microphone.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       session.current?.abort();
       session.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const levels = useCallback((count: number): LiveLevels => session.current?.liveLevels(count) ?? { levels: [], at: 0, total: 0 }, []);
 

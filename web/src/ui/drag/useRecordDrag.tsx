@@ -19,8 +19,15 @@ interface Ghost {
   x: number;
   y: number;
   width: number;
-  className: string;
-  html: string;
+  node: HTMLElement;
+}
+
+function cloneGhostNode(plate: HTMLElement): HTMLElement {
+  const clone = plate.cloneNode(true) as HTMLElement;
+  clone.removeAttribute("id");
+  for (const el of clone.querySelectorAll("[id]")) el.removeAttribute("id");
+  for (const audio of clone.querySelectorAll("audio")) audio.remove();
+  return clone;
 }
 
 interface Session {
@@ -53,12 +60,22 @@ export function useRecordDrag({ canDrop, onDrop }: DragOptions): {
 } {
   const [overChatId, setOverChatId] = useState<string | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
+  const ghostHost = useRef<HTMLDivElement | null>(null);
   const session = useRef<Session | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
   const latest = useRef({ canDrop, onDrop });
   useEffect(() => {
     latest.current = { canDrop, onDrop };
   });
+
+  useEffect(() => {
+    const host = ghostHost.current;
+    if (!host || !ghost) return;
+    host.replaceChildren(ghost.node);
+    return () => {
+      host.replaceChildren();
+    };
+  }, [ghost]);
 
   const stop = useCallback(() => {
     cleanup.current?.();
@@ -99,16 +116,16 @@ export function useRecordDrag({ canDrop, onDrop }: DragOptions): {
           current.started = true;
           window.getSelection()?.removeAllRanges();
           document.body.classList.add("is-record-dragging");
+          setGhost({
+            x: move.clientX,
+            y: move.clientY,
+            width: box.width,
+            node: cloneGhostNode(current.plate),
+          });
+        } else if (ghostHost.current) {
+          ghostHost.current.style.left = `${move.clientX}px`;
+          ghostHost.current.style.top = `${move.clientY}px`;
         }
-        const box = current.plate.getBoundingClientRect();
-        setGhost({
-          // The "ghost" stands to the right of and below the pointer (the offset is a token in CSS): the chat under the pointer stays visible.
-          x: move.clientX,
-          y: move.clientY,
-          width: box.width,
-          className: current.plate.className,
-          html: current.plate.innerHTML,
-        });
         const next = target(move.clientX, move.clientY);
         if (next !== over) {
           over = next;
@@ -169,9 +186,7 @@ export function useRecordDrag({ canDrop, onDrop }: DragOptions): {
     begin,
     ghost: ghost
       ? createPortal(
-          <div className="record-ghost" aria-hidden="true" style={{ left: ghost.x, top: ghost.y, width: ghost.width }}>
-            <article className={ghost.className} dangerouslySetInnerHTML={{ __html: ghost.html }} />
-          </div>,
+          <div className="record-ghost" aria-hidden="true" ref={ghostHost} style={{ left: ghost.x, top: ghost.y, width: ghost.width }} />,
           document.body,
         )
       : null,

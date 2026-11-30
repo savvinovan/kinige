@@ -71,7 +71,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     paging.current = { ...paging.current, [edge]: cursor };
     (edge === "older" ? setOlder : setNewer)(cursor);
   }, []);
-  const loadingEdge = useRef(false);
+  const loadingEdge = useRef<number | null>(null);
   // Grows when the feed is reread from scratch (`restart`): a page that was requested before it and arrives after must not be
   // merged into the new list or move its cursors back into the middle of the history.
   const restarts = useRef(0);
@@ -153,6 +153,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const focusNonce = focus?.nonce ?? 0;
   useEffect(() => {
     if (chatId === null) return;
+    restarts.current += 1;
     let live = true;
     const target = focus && focus.chatId === chatId && focus.nonce > usedFocus.current ? focus : null;
     if (target) usedFocus.current = target.nonce;
@@ -195,18 +196,18 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const loadOlder = useCallback(async () => {
     const { older: cursor } = paging.current;
     const { chatId: id, tag: filter } = current.current;
-    if (cursor === null || id === null || loadingEdge.current) return;
-    loadingEdge.current = true;
     const started = restarts.current;
+    if (cursor === null || id === null || loadingEdge.current === started) return;
+    loadingEdge.current = started;
     try {
       const page = await api.listMessages(id, { before: cursor, limit: PAGE_SIZE, tag: filter ?? undefined });
       if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
       setMessages((loaded) => mergeOlder(loaded, page.messages));
       setCursor("older", page.older);
     } catch (reason) {
-      onError(errorCode(reason));
+      if (current.current.chatId === id && current.current.tag === filter && restarts.current === started) onError(errorCode(reason));
     } finally {
-      loadingEdge.current = false;
+      if (loadingEdge.current === started) loadingEdge.current = null;
     }
   }, [api, onError, setCursor]);
 
@@ -214,18 +215,18 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const loadNewer = useCallback(async () => {
     const { newer: cursor } = paging.current;
     const { chatId: id, tag: filter } = current.current;
-    if (cursor === null || id === null || loadingEdge.current) return;
-    loadingEdge.current = true;
     const started = restarts.current;
+    if (cursor === null || id === null || loadingEdge.current === started) return;
+    loadingEdge.current = started;
     try {
       const page = await api.listMessages(id, { after: cursor, limit: PAGE_SIZE, tag: filter ?? undefined });
       if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
       setMessages((loaded) => mergeOlder(loaded, page.messages));
       setCursor("newer", page.newer);
     } catch (reason) {
-      onError(errorCode(reason));
+      if (current.current.chatId === id && current.current.tag === filter && restarts.current === started) onError(errorCode(reason));
     } finally {
-      loadingEdge.current = false;
+      if (loadingEdge.current === started) loadingEdge.current = null;
     }
   }, [api, onError, setCursor]);
 
@@ -236,9 +237,10 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     if (id === null) return;
     // The feed is open in the middle of the history (a jump from search): new entries at the bottom will appear when loading reaches them.
     if (paging.current.newer !== null) return;
+    const started = restarts.current;
     try {
       const page = await api.listMessages(id, { limit: PAGE_SIZE, tag: filter ?? undefined });
-      if (current.current.chatId !== id || current.current.tag !== filter) return;
+      if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started || paging.current.newer !== null) return;
       setMessages((loaded) => {
         const merged = mergeLatestPage(loaded, page.messages, page.older !== null);
         return withDeleted(loaded, merged, deleted.current, filter);
@@ -261,7 +263,10 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     if (id === null) return;
     try {
       const page = await api.listMessages(id, { limit: 1, tag: filter ?? undefined });
-      if (shownToday.current !== "" && page.today !== shownToday.current) await reload();
+      if (shownToday.current !== "" && page.today !== shownToday.current) {
+        if (paging.current.newer !== null) setToday(page.today);
+        else await reload();
+      }
     } catch {
       // The next focus will check again.
     }

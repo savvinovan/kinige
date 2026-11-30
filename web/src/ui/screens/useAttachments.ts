@@ -41,37 +41,48 @@ export function useAttachments({ api, selected, tiles, addTiles, dropTile, onErr
     latest.current = { selected };
   });
 
-  const apply = useCallback(
-    (outcome: AttachOutcome) => {
+  const applyFor = useCallback(
+    (chatId: string) => (outcome: AttachOutcome) => {
+      if (latest.current.selected !== chatId) return;
       addTiles(outcome.attached);
       // The tiles that made it stay; the first error (or "Folders are not attached") stands above the field.
       onError(outcome.error);
     },
     [addTiles, onError],
   );
+  const failFor = useCallback(
+    (chatId: string) => (reason: unknown) => {
+      if (latest.current.selected !== chatId) return;
+      onError(errorCode(reason));
+    },
+    [onError],
+  );
   const fail = useCallback((reason: unknown) => onError(errorCode(reason)), [onError]);
 
   const attach = useCallback(() => {
     if (selected === null) return;
-    api.attachPick(selected).then(apply).catch(fail);
-  }, [api, selected, apply, fail]);
+    api.attachPick(selected).then(applyFor(selected)).catch(failFor(selected));
+  }, [api, selected, applyFor, failFor]);
 
   const pasteFiles = useCallback(
     async (files: readonly File[]) => {
       if (selected === null) return;
+      const chatId = selected;
       for (const file of files) {
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const hint = file.name === "" || GENERIC_PASTE_NAME.test(file.name) ? undefined : file.name;
-          addTiles([await api.attachPaste(selected, bytes, hint)]);
+          const added = await api.attachPaste(chatId, bytes, hint);
+          if (latest.current.selected !== chatId) return;
+          addTiles([added]);
           onError(null);
         } catch (reason) {
-          fail(reason);
+          failFor(chatId)(reason);
           break;
         }
       }
     },
-    [api, selected, addTiles, onError, fail],
+    [api, selected, addTiles, onError, failFor],
   );
 
   const removeTile = useCallback(
@@ -122,7 +133,7 @@ export function useAttachments({ api, selected, tiles, addTiles, dropTile, onErr
       .onAttachmentsDropped((token) => {
         const chat = latest.current.selected;
         // No chat open (the trash): the token is not claimed and expires in Rust.
-        if (chat !== null) api.attachDropped(token, chat).then(apply).catch(fail);
+        if (chat !== null) api.attachDropped(token, chat).then(applyFor(chat)).catch(failFor(chat));
       })
       .then(keep)
       .catch(() => undefined);
@@ -130,7 +141,7 @@ export function useAttachments({ api, selected, tiles, addTiles, dropTile, onErr
       closed = true;
       for (const off of offs) off();
     };
-  }, [api, apply, fail]);
+  }, [api, applyFor, failFor]);
 
   const openImage = useCallback((entryAttachments: readonly AttachmentView[], attachmentId: string) => {
     const images = entryAttachments.filter((a) => a.kind === "image");

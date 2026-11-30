@@ -2,15 +2,17 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TextSize } from "../../../api/generated/TextSize";
 import { SegmentedChoice } from "../../settings/SegmentedChoice";
+import { StatusNote } from "../../settings/StatusNote";
 import "../../settings/settings.css";
 
 interface AppearancePageProps {
   textSize: TextSize;
+  error?: string;
   onTextSizeChange: (size: TextSize) => void;
 }
 
 /** "Оформление": the text size. */
-export function AppearancePage({ textSize, onTextSizeChange }: AppearancePageProps) {
+export function AppearancePage({ textSize, error, onTextSizeChange }: AppearancePageProps) {
   const { t } = useTranslation();
   const titleId = useId();
   return (
@@ -32,6 +34,11 @@ export function AppearancePage({ textSize, onTextSizeChange }: AppearancePagePro
             { value: "large", label: t("settings.textSize.large") },
           ]}
         />
+        {error ? (
+          <StatusNote tone="error" icon="alert" role="alert">
+            {error}
+          </StatusNote>
+        ) : null}
       </div>
     </section>
   );

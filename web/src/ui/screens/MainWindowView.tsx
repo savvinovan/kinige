@@ -39,6 +39,7 @@ export interface TrashControls {
   items: readonly TrashItem[];
   today: string;
   busyId?: string | null;
+  busyIds?: ReadonlySet<string>;
   error?: string;
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
@@ -239,6 +240,7 @@ function MainWindowBody({
             language={language}
             today={trash.today}
             busyId={trash.busyId}
+            busyIds={trash.busyIds}
             error={trash.error}
             onRestore={trash.onRestore}
             onPurge={trash.onPurge}
