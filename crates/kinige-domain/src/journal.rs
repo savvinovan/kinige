@@ -1,8 +1,9 @@
 //! `journal_date` is the entry's day with a 04:00 boundary (PRD §4.1). Pure arithmetic: the time zone offset at the moment
 //! of the entry comes from outside, so the daylight saving switch is handled by whoever knows that offset. The calendar is
-//! `chrono`'s (code style rule 6).
+//! `jiff`'s (code style rule 6, ADR-0023).
 
-use chrono::{DateTime, Datelike, NaiveDate, TimeDelta};
+use jiff::Span;
+use jiff::civil::Date;
 
 /// The day ends at 04:00: an entry at 00:30 belongs to yesterday. Setting the boundary is not in slice 1.
 pub const DAY_BOUNDARY_MINUTES: u32 = 4 * 60;
@@ -16,21 +17,23 @@ pub fn journal_date(created_at_ms: i64, utc_offset_secs: i32, boundary_minutes: 
 
 /// The calendar day of the moment `created_at_ms` shifted by the zone offset and back by the day boundary.
 ///
-/// Beyond the years `chrono` can represent (about +-262,000), the day is clamped to its first or last day by the sign of
-/// the moment, and nothing panics. No such moment reaches this function in the app: the clock and the zone come from
-/// `chrono` itself, and an imported time is cut to `1970 ... now + 1 day` before it is used.
-fn shifted_day(created_at_ms: i64, utc_offset_secs: i32, boundary_minutes: u32) -> NaiveDate {
-    let shifted = DateTime::from_timestamp_millis(created_at_ms).and_then(|moment| {
-        let offset = TimeDelta::try_seconds(i64::from(utc_offset_secs))?;
-        let boundary = TimeDelta::try_minutes(i64::from(boundary_minutes))?;
-        moment
-            .naive_utc()
-            .checked_add_signed(offset.checked_sub(&boundary)?)
+/// Beyond the years `jiff` can represent (`-9999..=9999`), the day is clamped to its first or last day by the sign of the
+/// moment, and nothing panics. No such moment reaches this function in the app: the clock and the zone come from `jiff`
+/// itself, valid journal dates are `1000..=9999`, and an imported time is cut to `1970 ... now + 1 day` before it is used.
+fn shifted_day(created_at_ms: i64, utc_offset_secs: i32, boundary_minutes: u32) -> Date {
+    let shifted_secs = created_at_ms
+        .div_euclid(1000)
+        .checked_add(i64::from(utc_offset_secs))
+        .and_then(|s| s.checked_sub(i64::from(boundary_minutes) * 60));
+    let shifted = shifted_secs.and_then(|secs| {
+        let days = secs.div_euclid(86_400);
+        let span = Span::new().try_days(days).ok()?;
+        Date::constant(1970, 1, 1).checked_add(span).ok()
     });
     match shifted {
-        Some(moment) => moment.date(),
-        None if created_at_ms < 0 => NaiveDate::MIN,
-        None => NaiveDate::MAX,
+        Some(day) => day,
+        None if created_at_ms < 0 => Date::MIN,
+        None => Date::MAX,
     }
 }
 
@@ -64,21 +67,38 @@ pub fn is_valid_journal_date(text: &str) -> bool {
     let Some((year, month, day)) = date_parts(text) else {
         return false;
     };
-    year >= 1000 && NaiveDate::from_ymd_opt(year, month, day).is_some()
+    let (Ok(year), Ok(month), Ok(day)) =
+        (i16::try_from(year), i8::try_from(month), i8::try_from(day))
+    else {
+        return false;
+    };
+    year >= 1000 && Date::new(year, month, day).is_ok()
+}
+
+/// Full calendar years from `earlier` to `later` (matching `chrono::NaiveDate::years_since`): `None` when `later < earlier`.
+/// February 29 in a non-leap year counts as earlier than March 1, so `2020-02-29` to `2021-02-28` is 0 full years and to
+/// `2021-03-01` is 1.
+pub(crate) fn full_years_since(earlier: Date, later: Date) -> Option<u32> {
+    if later < earlier {
+        return None;
+    }
+    let mut years = i32::from(later.year()) - i32::from(earlier.year());
+    if (later.month(), later.day()) < (earlier.month(), earlier.day()) {
+        years -= 1;
+    }
+    u32::try_from(years).ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveTime;
 
     /// A UTC moment in ms from components (the test does not depend on the machine's time zone).
     fn utc(y: i64, m: u32, d: u32, h: i64, min: i64) -> i64 {
-        let midnight = NaiveDate::from_ymd_opt(y as i32, m, d)
-            .unwrap()
-            .and_time(NaiveTime::MIN)
-            .and_utc();
-        midnight.timestamp_millis() + (h * 60 + min) * 60_000
+        let days = Date::constant(1970, 1, 1)
+            .duration_until(Date::new(y as i16, m as i8, d as i8).unwrap())
+            .as_secs();
+        (days + (h * 60 + min) * 60) * 1000
     }
 
     const MOSCOW: i32 = 3 * 3600;

@@ -16,7 +16,7 @@ use tauri_plugin_opener::OpenerExt;
 
 type ApiResult<T> = Result<T, ApiError>;
 
-fn api(error: StoreError) -> ApiError {
+pub(crate) fn api(error: StoreError) -> ApiError {
     // Only the category goes to the process log: the text of an internal error (SQLite, serde) may contain pieces of data.
     log::error!("store error: {}", error.category());
     error.code().into()

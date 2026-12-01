@@ -194,5 +194,34 @@ fi
 (STORED=""; FAILS=0; set_text_size large > /dev/null 2>&1; exit "$FAILS") && { echo "DOES NOT FAIL: an empty database after 'large'"; PROBLEMS=$((PROBLEMS + 1)); }
 (STORED="large"; FAILS=0; set_text_size huge > /dev/null 2>&1; exit "$FAILS") && { echo "DOES NOT FAIL: an unknown size"; PROBLEMS=$((PROBLEMS + 1)); }
 
+# ---- KINIG-148: timeout / error in `has` must fail the scenario, never silently pass as "absent" ----
+expect "driver timeout in has fails the scenario (not treated as absent)" fail has "Silent"
+FAILS=0
+has "Here" > /dev/null 2>&1; rc=$?
+[ "$rc" -eq 0 ] && [ "$FAILS" -eq 0 ] || { echo "driver has Here: rc=$rc FAILS=$FAILS"; PROBLEMS=$((PROBLEMS + 1)); }
+FAILS=0
+has "Elsewhere" > /dev/null 2>&1; rc=$?
+[ "$rc" -eq 1 ] && [ "$FAILS" -eq 0 ] || { echo "driver has Elsewhere: rc=$rc FAILS=$FAILS"; PROBLEMS=$((PROBLEMS + 1)); }
+FAILS=0
+(
+  DRIVER=""
+  ax() { [ "$1" = "has" ] && printf '%s' "$AX_HAS_OUT"; }
+  AX_HAS_OUT="" has "Button" > /dev/null 2>&1; rc=$?
+  [ "$rc" -eq 2 ] && [ "$FAILS" -eq 1 ] || exit 1
+  FAILS=0
+  AX_HAS_OUT="Alarm clock" has "Button" > /dev/null 2>&1; rc=$?
+  [ "$rc" -eq 2 ] && [ "$FAILS" -eq 1 ] || exit 2
+  FAILS=0
+  AX_HAS_OUT="no" has "Button" > /dev/null 2>&1; rc=$?
+  [ "$rc" -eq 1 ] && [ "$FAILS" -eq 0 ] || exit 3
+  FAILS=0
+  AX_HAS_OUT="yes" has "Button" > /dev/null 2>&1; rc=$?
+  [ "$rc" -eq 0 ] && [ "$FAILS" -eq 0 ] || exit 4
+  # wait_name ... gone must not treat a timeout as "gone".
+  sleep() { :; }
+  AX_HAS_OUT="" wait_name "Button" 2000 gone && exit 5
+  exit 0
+) || { echo "AX has/wait_name timeout check failed ($?)"; PROBLEMS=$((PROBLEMS + 1)); }
+
 [ "$PROBLEMS" -eq 0 ] && echo "lib.sh: checks passed"
 exit "$PROBLEMS"

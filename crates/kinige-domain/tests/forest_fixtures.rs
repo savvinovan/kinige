@@ -7,7 +7,7 @@
 // (unwrap/expect/panic/indexing) as the tests in src/.
 #![cfg(test)]
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use kinige_domain::ForestYear;
 use kinige_domain::forest::{FirstWeekday, NoteStat};
 use kinige_domain::forest_year::{DayStats, year_table};
@@ -41,12 +41,12 @@ impl Rng {
 }
 
 /// A journal for `year` up to and including `today`: a few empty days, a week-long gap in August, every growth stage.
-fn journal(year: i32, today: NaiveDate, seed: u64) -> Vec<DayStats> {
+fn journal(year: i32, today: Date, seed: u64) -> Vec<DayStats> {
     let mut rng = Rng(seed);
     let counts = [1u64, 1, 2, 3, 4, 6, 9, 14, 21, 30];
     let mut stats = Vec::new();
-    let mut date = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
-    while date.year() == year && date <= today {
+    let mut date = Date::new(year as i16, 1, 1).unwrap();
+    while i32::from(date.year()) == year && date <= today {
         let gap = date.month() == 8 && (3..=9).contains(&date.day());
         if !gap && rng.below(100) >= 14 {
             let n = counts[rng.below(counts.len() as u64) as usize];
@@ -70,7 +70,7 @@ fn journal(year: i32, today: NaiveDate, seed: u64) -> Vec<DayStats> {
                 Some(format!("Synthetic entry of {date}: {phrase}")),
             ));
         }
-        date = date.succ_opt().unwrap();
+        date = date.tomorrow().unwrap();
     }
     // One day with a long first entry: its excerpt is cut at the quote length.
     if let Some(day) = stats
@@ -87,7 +87,7 @@ fn journal(year: i32, today: NaiveDate, seed: u64) -> Vec<DayStats> {
 }
 
 fn table(year: i32, first: FirstWeekday, today: &str, min_year: i32, seed: u64) -> ForestYear {
-    let today_date = NaiveDate::parse_from_str(today, "%Y-%m-%d").unwrap();
+    let today_date = Date::strptime("%Y-%m-%d", today).unwrap();
     let built = year_table(year, first, &journal(year, today_date, seed)).unwrap();
     ForestYear {
         year,

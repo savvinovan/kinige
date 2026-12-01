@@ -3,7 +3,7 @@
 //! copies these rules, it receives the whole year table built from them (`forest_year`). The spike keeps a TypeScript
 //! copy with the same B rows of the golden table (and the rejected grid A) in `spikes/S3-forest/src/calendar.ts`.
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -69,8 +69,9 @@ pub struct NoteStat {
 /// The position of a day: `(date, first_weekday) → (row, col)`. The row is the weekday counted from the first weekday,
 /// the column is the number of weeks since the first-weekday week that holds 1 January (not an ISO week number);
 /// 1 January sits `january_offset` cells down the first column.
-pub fn day_position(date: NaiveDate, first: FirstWeekday) -> CellPos {
-    let idx = january_offset(date.year(), first) + date.ordinal0();
+pub fn day_position(date: Date, first: FirstWeekday) -> CellPos {
+    let ordinal0 = u32::try_from(date.day_of_year() - 1).unwrap_or(0);
+    let idx = january_offset(i32::from(date.year()), first) + ordinal0;
     CellPos {
         row: small(idx % 7),
         col: small(idx / 7),
@@ -79,26 +80,29 @@ pub fn day_position(date: NaiveDate, first: FirstWeekday) -> CellPos {
 
 /// The same for a date given as numbers; `None` for a date that does not exist (30 February, month 13…).
 pub fn day_position_ymd(year: i32, month: u32, day: u32, first: FirstWeekday) -> Option<CellPos> {
-    NaiveDate::from_ymd_opt(year, month, day).map(|date| day_position(date, first))
+    let date = date_from_ymd(year, month, day)?;
+    Some(day_position(date, first))
 }
 
 /// The inverse: the date shown in a cell, `None` for empty ground (the cells around the year) and for cells outside the
 /// board.
-pub fn date_at_cell(year: i32, first: FirstWeekday, cell: CellPos) -> Option<NaiveDate> {
+pub fn date_at_cell(year: i32, first: FirstWeekday, cell: CellPos) -> Option<Date> {
     let dims = grid_dims(year, first)?;
     if cell.row >= dims.rows || cell.col >= dims.cols {
         return None;
     }
     let linear = u32::from(cell.col) * 7 + u32::from(cell.row);
     let ordinal0 = linear.checked_sub(january_offset(year, first))?;
-    NaiveDate::from_yo_opt(year, ordinal0 + 1)
+    let ordinal = i16::try_from(ordinal0 + 1).ok()?;
+    let jan1 = date_from_ymd(year, 1, 1)?;
+    jan1.with().day_of_year(ordinal).build().ok()
 }
 
 /// Size of the board: 7 rows and `ceil((january_offset + days in the year) / 7)` columns, which is 53, or 54 when
 /// 1 January is the last day of the week of a leap year (2012, 2040, 2068, 2096 with a Monday start; 2000, 2028, 2056,
-/// 2084 with a Sunday start). `None` for a year chrono cannot represent.
+/// 2084 with a Sunday start). `None` for a year `jiff` cannot represent.
 pub fn grid_dims(year: i32, first: FirstWeekday) -> Option<GridDims> {
-    let days = NaiveDate::from_ymd_opt(year, 12, 31)?.ordinal();
+    let days = u32::try_from(date_from_ymd(year, 1, 1)?.days_in_year()).ok()?;
     let cells = january_offset(year, first) + days;
     Some(GridDims {
         rows: 7,
@@ -147,13 +151,23 @@ pub fn stage_of(weight: f64, w_max: f64) -> u8 {
 
 /// How many empty cells sit above 1 January in the first column of grid B.
 fn january_offset(year: i32, first: FirstWeekday) -> u32 {
-    let Some(jan1) = NaiveDate::from_ymd_opt(year, 1, 1) else {
+    let Some(jan1) = date_from_ymd(year, 1, 1) else {
         return 0;
     };
-    match first {
-        FirstWeekday::Monday => jan1.weekday().num_days_from_monday(),
-        FirstWeekday::Sunday => jan1.weekday().num_days_from_sunday(),
-    }
+    let offset = match first {
+        FirstWeekday::Monday => jan1.weekday().to_monday_zero_offset(),
+        FirstWeekday::Sunday => jan1.weekday().to_sunday_zero_offset(),
+    };
+    u32::try_from(offset).unwrap_or(0)
+}
+
+fn date_from_ymd(year: i32, month: u32, day: u32) -> Option<Date> {
+    Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()
 }
 
 /// Cell coordinates are at most 53; saturate instead of wrapping if that ever stops being true.
@@ -216,18 +230,18 @@ mod tests {
                 let dims = grid_dims(year, first).unwrap();
                 let mut seen = std::collections::HashSet::new();
                 let mut n = 0;
-                let mut date = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
-                while date.year() == year {
+                let mut date = Date::new(year as i16, 1, 1).unwrap();
+                while i32::from(date.year()) == year {
                     let pos = day_position(date, first);
                     assert!(pos.row < dims.rows && pos.col < dims.cols, "{date}");
                     assert!(seen.insert((pos.row, pos.col)), "{date} collides");
                     assert_eq!(date_at_cell(year, first, pos), Some(date));
                     n += 1;
-                    date = date.succ_opt().unwrap();
+                    date = date.tomorrow().unwrap();
                 }
                 assert_eq!(
                     n,
-                    if date.pred_opt().unwrap().ordinal() == 366 {
+                    if date.yesterday().unwrap().day_of_year() == 366 {
                         366
                     } else {
                         365

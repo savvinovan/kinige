@@ -48,33 +48,32 @@ fn input_is_normalized_before_parsing() {
 }
 
 #[test]
-fn a_typo_is_unknown_word_and_a_swapped_dictionary_word_is_a_checksum_error_most_of_the_time() {
-    let words = Words::generate().expect("generate");
-    let mut list: Vec<&str> = words.phrase().split(' ').collect();
-    let original = list[5];
+fn a_typo_is_unknown_word_and_a_swapped_dictionary_word_is_a_checksum_error() {
+    // Fixed known-answer 24-word BIP-39 phrase (all-zero entropy, ADR-0001 §8.1) so checksum results are 100% deterministic
+    // and never flake on random entropy (KINIG-147).
+    let phrase = format!("{}art", "abandon ".repeat(23));
+    assert!(Words::parse(&phrase).is_ok());
+    let mut list: Vec<&str> = phrase.split(' ').collect();
     list[5] = "zzzzzz";
     assert_eq!(
         Words::parse(&list.join(" ")).unwrap_err(),
         CryptoError::Words(WordsError::UnknownWord(5)),
         "a position, not the word"
     );
-    // Replace one word by each of 16 other dictionary words: a checksum catches all but about 1 in 256.
-    list[5] = original;
+    // Replace word 5 with 16 other dictionary words from the BIP-39 list: on this fixed phrase every single one changes the
+    // SHA-256 checksum and returns `WordsError::Checksum`.
     let others = [
-        "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd",
-        "abuse", "access", "accident", "account", "accuse", "achieve", "acid",
+        "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse",
+        "access", "accident", "account", "accuse", "achieve", "acid", "acoustic",
     ];
-    let (mut caught, mut tried) = (0, 0);
-    for other in others.into_iter().filter(|other| *other != original) {
+    for other in others {
         list[5] = other;
-        tried += 1;
-        match Words::parse(&list.join(" ")) {
-            Err(CryptoError::Words(WordsError::Checksum)) => caught += 1,
-            Ok(_) => {}
-            Err(other) => panic!("unexpected {other:?}"),
-        }
+        assert_eq!(
+            Words::parse(&list.join(" ")).unwrap_err(),
+            CryptoError::Words(WordsError::Checksum),
+            "swapping word 5 to `{other}` must fail the checksum"
+        );
     }
-    assert!(caught >= tried - 1, "{caught} of {tried}");
 }
 
 #[test]

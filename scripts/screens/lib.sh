@@ -265,19 +265,44 @@ scroll_to() {
   sleep "$PAUSE"
 }
 
-# Whether the window has an element or text with these words; no scenario error either way.
-has() {
+# Three-valued presence check: 0 = present ("yes"), 1 = absent ("no"), 2 = timeout or error (answer is neither).
+# Keeping "no answer" distinct from "no" stops an accessibility or driver timeout from passing a `has … && fail` absence check (KINIG-148).
+has_raw() {
+  local answer
   if [ "$DRIVER" = "1" ]; then
-    drive_raw "$(drive_window)" "{\"kind\":\"has\",$(driver_query "$1")}" && [ "$(drive_value)" = "yes" ]
-    return
+    if ! drive_raw "$(drive_window)" "{\"kind\":\"has\",$(driver_query "$1")}"; then
+      return 2
+    fi
+    answer="$(drive_value)"
+  else
+    answer="$(ax has "$(app_pid)" "$1" 2>&1 || true)"
   fi
-  [ "$(ax has "$(app_pid)" "$1" 2>&1)" = "yes" ]
+  case "$answer" in
+    yes) return 0 ;;
+    no) return 1 ;;
+    *)
+      DRIVE_ERROR="${answer:-timeout}"
+      return 2
+      ;;
+  esac
+}
+
+# Whether the window has an element or text with these words: 0 = present, 1 = absent. A timeout or error is a scenario failure (returns 2),
+# never a silent "no" (KINIG-148).
+has() {
+  local rc=0
+  has_raw "$1" || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    fail "has $1: ${DRIVE_ERROR:-timeout}"
+  fi
+  return "$rc"
 }
 
 # wait_name <text> [timeout ms] [gone] [role]: with the driver, waits inside the page (a poll every 50 ms) until the element shows or, with
-# `gone`, disappears. Returns 1 on a timeout, without a scenario error. Without the driver it polls `has` every second.
+# `gone`, disappears. Returns 1 on a timeout, without a scenario error. Without the driver it polls `has_raw` every second (treating only a
+# confirmed "no" as gone, never a timeout).
 wait_name() {
-  local name="$1" timeout_ms="${2:-10000}" gone="${3:-}" role="${4:-}" gone_json="" query waited=0
+  local name="$1" timeout_ms="${2:-10000}" gone="${3:-}" role="${4:-}" gone_json="" query waited=0 rc=0
   if [ "$DRIVER" = "1" ]; then
     [ "$gone" = "gone" ] && gone_json=',"gone":true'
     query="$(driver_query "$name" "$role")"
@@ -285,7 +310,13 @@ wait_name() {
     return
   fi
   while [ "$waited" -lt $((timeout_ms / 1000)) ]; do
-    if [ "$gone" = "gone" ]; then has "$name" || return 0; else has "$name" && return 0; fi
+    rc=0
+    has_raw "$name" || rc=$?
+    if [ "$gone" = "gone" ]; then
+      [ "$rc" -eq 1 ] && return 0
+    else
+      [ "$rc" -eq 0 ] && return 0
+    fi
     sleep 1
     waited=$((waited + 1))
   done

@@ -76,7 +76,10 @@ fn index_source(conn: &Connection, message_id: &str, body_md: &str) -> rusqlite:
     // attachment, hidden or not. A voice note has neither and is found by its word.
     let names = match conn
         .prepare_cached(
-            "SELECT filename, display_name, description FROM attachment WHERE message_id = ?1 AND deleted_at IS NULL \
+            "SELECT filename, \
+                    CASE WHEN typeof(display_name) = 'text' THEN display_name ELSE NULL END, \
+                    CASE WHEN typeof(description) = 'text' THEN description ELSE NULL END \
+             FROM attachment WHERE message_id = ?1 AND deleted_at IS NULL AND typeof(filename) = 'text' \
              ORDER BY sort_index",
         )
         .and_then(|mut statement| {
@@ -173,20 +176,19 @@ pub(crate) fn rebuild_all(conn: &Connection) -> rusqlite::Result<()> {
         let body: String = row.get(1)?;
         put_row(conn, &id, &body)?;
     }
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (VERSION_KEY, SEARCH_INDEX_VERSION.to_string()),
-    )?;
-    Ok(())
+    crate::settings::set_setting(conn, VERSION_KEY, &SEARCH_INDEX_VERSION.to_string())
 }
 
-/// Drops `search_fts`. If the table settings are corrupt ("invalid fts5 file format"), such a table does not open and
-/// so cannot be dropped. Then the format number in the shadow table is fixed by hand (4 is the current FTS5 format),
-/// after which the drop passes.
+/// Drops `search_fts`. If the table settings are corrupt ("invalid fts5 file format") or `search_fts_config` was dropped
+/// ("vtable constructor failed: search_fts"), the virtual table cannot open to be dropped. Recreate/repair `search_fts_config`
+/// with format version 4 (current FTS5 format) so the drop passes and `rebuild_all` recreates a clean index (KINIG-23).
 fn drop_index(conn: &Connection) -> rusqlite::Result<()> {
     match conn.execute("DROP TABLE IF EXISTS search_fts", []) {
         Err(error) if is_search_index_error(&error) => {
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS search_fts_config(k PRIMARY KEY, v) WITHOUT ROWID",
+                [],
+            )?;
             conn.execute(
                 "INSERT OR REPLACE INTO search_fts_config (k, v) VALUES ('version', 4)",
                 [],

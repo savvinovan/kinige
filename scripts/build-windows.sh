@@ -9,6 +9,23 @@ cd "$(dirname "$0")/.."
 
 [ -d web/node_modules ] || npm --prefix web ci
 
+# Pin the Windows prebuilt libsodium archive by SHA-256 (KINIG-143, ADR-0018): `libsodium-sys-stable` links directly from `SODIUM_LIB_DIR`
+# without plain-HTTP downloads or running `./configure`.
+if [ -z "${SODIUM_LIB_DIR:-}" ]; then
+  if [ -z "${CARGO_TARGET_DIR:-}" ]; then
+    DIST_DIR="$PWD/target/libsodium-dist"
+  else
+    DIST_DIR="${CARGO_TARGET_DIR%/}/libsodium-dist"
+  fi
+  LIB_DIR="$(scripts/fetch-libsodium-win.sh "$DIST_DIR")"
+  if command -v cygpath >/dev/null 2>&1; then
+    SODIUM_LIB_DIR="$(cygpath -w "$LIB_DIR")"
+  else
+    SODIUM_LIB_DIR="$LIB_DIR"
+  fi
+  export SODIUM_LIB_DIR
+fi
+
 # The screens driver (KINIG-92, ADR-0016): the cargo feature goes together with the web half (`KINIGE_SCREENS_DRIVER=1`). Off by default.
 FEATURE_ARGS=()
 if [ "${KINIGE_SCREENS_DRIVER:-}" = "1" ]; then

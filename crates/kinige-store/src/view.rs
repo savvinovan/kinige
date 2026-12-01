@@ -15,10 +15,20 @@ use rusqlite::{Connection, OptionalExtension, Row};
 /// query is called `r`.
 macro_rules! reply_target_object {
     () => {
-        "json_object('chat', r.chat_id, 'date', r.journal_date, 'body', substr(r.body_md, 1, 1000), \
+        "json_object( \
+         'chat', CASE WHEN typeof(r.chat_id) = 'text' THEN r.chat_id ELSE NULL END, \
+         'date', CASE WHEN typeof(r.journal_date) = 'text' THEN r.journal_date ELSE NULL END, \
+         'body', CASE WHEN typeof(r.body_md) = 'text' THEN substr(r.body_md, 1, 1000) ELSE NULL END, \
          'trash', r.deleted_at IS NOT NULL, \
-         'att', (SELECT json_group_array(json_object('k', a.kind, 'n', COALESCE(a.display_name, a.filename), 'd', a.duration_ms, \
-                 'st', a.sticker AND NOT a.spoiler, 'se', a.sticker_emoji)) FROM attachment a \
+         'att', (SELECT json_group_array(json_object( \
+                 'k', CASE WHEN typeof(a.kind) = 'text' THEN a.kind ELSE NULL END, \
+                 'n', CASE WHEN typeof(a.display_name) = 'text' THEN a.display_name \
+                           WHEN typeof(a.filename) = 'text' THEN a.filename ELSE NULL END, \
+                 'd', CASE WHEN typeof(a.duration_ms) = 'integer' THEN a.duration_ms ELSE NULL END, \
+                 'st', CASE WHEN typeof(a.sticker) = 'integer' AND typeof(a.spoiler) = 'integer' \
+                            THEN (a.sticker AND NOT a.spoiler) ELSE 0 END, \
+                 'se', CASE WHEN typeof(a.sticker_emoji) = 'text' THEN a.sticker_emoji ELSE NULL END)) \
+                 FROM attachment a \
                  WHERE a.message_id = r.id AND a.deleted_at IS NULL))"
     };
 }

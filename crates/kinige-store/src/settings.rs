@@ -45,14 +45,19 @@ pub(crate) fn get_setting(conn: &Connection, key: &str) -> rusqlite::Result<Opti
     .optional()
 }
 
+/// Inserts or updates a single `app_setting` entry.
+pub(crate) fn set_setting(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO app_setting(key, value) VALUES (?1, ?2) \
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )?;
+    Ok(())
+}
+
 /// Writes the text size on a connection that already holds the writer (a transaction of the caller's).
 pub(crate) fn put_text_size(conn: &Connection, size: TextSize) -> Result<(), StoreError> {
-    conn.execute(
-        "INSERT INTO app_setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (KEY_TEXT_SIZE, size.as_setting()),
-    )
-    .map_err(write_err)?;
-    Ok(())
+    set_setting(conn, KEY_TEXT_SIZE, size.as_setting()).map_err(write_err)
 }
 
 /// The copy folder: chosen by the user or the default. `None` means the copy is off. The second value is "is default".
@@ -174,14 +179,7 @@ impl Store {
     /// Saves a shortcut the system has already accepted. Repeats the check of [`Store::check_shortcut`].
     pub fn save_shortcut(&self, kind: ShortcutKind, accelerator: &str) -> Result<(), StoreError> {
         let canonical = self.check_shortcut(kind, accelerator)?;
-        self.write(move |conn| {
-            conn.execute(
-                "INSERT INTO app_setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (kind.setting_key(), canonical),
-            )
-            .map_err(write_err)?;
-            Ok(())
-        })
+        self.write(move |conn| set_setting(conn, kind.setting_key(), &canonical).map_err(write_err))
     }
 
     /// "Reset": returns the default shortcut.
@@ -204,12 +202,12 @@ impl Store {
     /// The sidebar is collapsed to an emoji strip or expanded: stored, survives a restart.
     pub fn set_sidebar_collapsed(&self, collapsed: bool) -> Result<(), StoreError> {
         self.write(move |conn| {
-            conn.execute(
-                "INSERT INTO app_setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (KEY_SIDEBAR_COLLAPSED, if collapsed { "1" } else { "0" }),
+            set_setting(
+                conn,
+                KEY_SIDEBAR_COLLAPSED,
+                if collapsed { "1" } else { "0" },
             )
-            .map_err(write_err)?;
-            Ok(())
+            .map_err(write_err)
         })
     }
 
@@ -233,11 +231,7 @@ impl Store {
             list.truncate(MAX_RECENT_EMOJI);
             let text = serde_json::to_string(&list)
                 .map_err(|error| StoreError::Internal(error.to_string()))?;
-            tx.execute(
-                "INSERT INTO app_setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (KEY_RECENT_EMOJI, text),
-            )
-            .map_err(write_err)?;
+            set_setting(&tx, KEY_RECENT_EMOJI, &text).map_err(write_err)?;
             tx.commit().map_err(write_err)?;
             Ok(list)
         })
@@ -251,15 +245,15 @@ impl Store {
             .ok_or_else(|| StoreError::Internal("path is not UTF-8".into()))?
             .to_string();
         self.write(move |conn| {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(write_err)?;
-            tx.execute(
-                "INSERT INTO app_setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (KEY_MIRROR_DIR, text),
-            )
-            .map_err(write_err)?;
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            set_setting(&tx, KEY_MIRROR_DIR, &text).map_err(write_err)?;
             // Ownership records belong to the previous mirror folder; clear them so foreign files in the new folder are never treated as ours.
-            tx.execute("DELETE FROM mirror_file", []).map_err(write_err)?;
-            tx.execute("DELETE FROM mirror_chat", []).map_err(write_err)?;
+            tx.execute("DELETE FROM mirror_file", [])
+                .map_err(write_err)?;
+            tx.execute("DELETE FROM mirror_chat", [])
+                .map_err(write_err)?;
             mark_all_dirty(&tx).map_err(write_err)?;
             tx.commit().map_err(write_err)
         })?;

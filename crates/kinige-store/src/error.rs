@@ -306,7 +306,9 @@ pub(crate) fn is_search_index_error(error: &rusqlite::Error) -> bool {
         rusqlite::Error::SqliteFailure(failure, message) => {
             failure.extended_code == SQLITE_CORRUPT_VTAB
                 || (failure.code == rusqlite::ErrorCode::Unknown
-                    && message.as_deref().is_some_and(|m| m.contains("fts5")))
+                    && message.as_deref().is_some_and(|m| {
+                        m.contains("fts5") || m.contains("vtable constructor failed: search_fts")
+                    }))
         }
         _ => false,
     }

@@ -107,7 +107,7 @@ Applies to new and edited code; don't rewrite existing code en masse.
 3. **Imports through `use`, not full paths in code.** A full path only for a one-off case or on a clash with `std`. If two crates export the same name, use an alias with the crate suffix: `use foo::Bar as BarFoo;`.
 4. **Markdown tables are aligned with spaces to the column width:** they are often read raw (terminal, diff). Applies to new and edited tables; don't reformat old ones en masse.
 5. **Don't delete the user's untracked and ignored files.** You may clean up only what you created yourself; caches only with consent.
-6. **Time and dates through `chrono`,** without hand-written calendar arithmetic.
+6. **Time and dates through `jiff`** (ADR-0023), without hand-written calendar arithmetic.
 7. **Never panic** (ADR-0011): `unwrap`, `expect`, `panic!`, `unreachable!`, indexing and string slicing in app code are forbidden by workspace lints (`clippy.toml` allows them only in tests); the exception is a provable literal with `#[allow]` and a reason. Numbers from input go through `get()`/`checked_*`; mutexes through `unwrap_or_else(PoisonError::into_inner)`.
 
 ## Sensitive areas

@@ -10,8 +10,9 @@
     clippy::string_slice
 )]
 
-use chrono::{Datelike, Duration, NaiveDate, TimeZone};
-use chrono_tz::Tz;
+use jiff::ToSpan;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use kinige_domain::forest::{NoteStat, day_weight};
 use kinige_domain::groups::INBOX_ID;
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, journal_date};
@@ -82,17 +83,15 @@ pub fn seed_forest(
     data: &std::path::Path,
 ) {
     let today = journal_date(now.ms, now.utc_offset_secs, DAY_BOUNDARY_MINUTES);
-    let today = NaiveDate::parse_from_str(&today, "%Y-%m-%d").expect("journal day");
-    let tz: Tz = now.tz.parse().unwrap_or(chrono_tz::UTC);
-    let at = |date: NaiveDate, minutes: u32| {
-        let local = date
-            .and_hms_opt(6 + minutes / 60, minutes % 60, 0)
-            .expect("time");
+    let today = Date::strptime("%Y-%m-%d", &today).expect("journal day");
+    let tz = TimeZone::get(&now.tz).unwrap_or(TimeZone::UTC);
+    let at = |date: Date, minutes: u32| {
+        let local = date.at((6 + minutes / 60) as i8, (minutes % 60) as i8, 0, 0);
         let ms = tz
-            .from_local_datetime(&local)
-            .earliest()
+            .to_ambiguous_timestamp(local)
+            .compatible()
             .expect("local time exists")
-            .timestamp_millis();
+            .as_millisecond();
         Now::at(ms, &now.tz)
     };
     let long = |n: u64| filler(200 + (n % 80) as usize, n);
@@ -104,18 +103,19 @@ pub fn seed_forest(
         let last = if year == today.year() {
             today
         } else {
-            NaiveDate::from_ymd_opt(year, 12, 31).expect("end of the year")
+            Date::new(year, 12, 31).expect("end of the year")
         };
         let gap = if year == today.year() {
-            today - Duration::days(45)
+            today.checked_sub(45.days()).expect("45 days before today")
         } else {
-            NaiveDate::from_ymd_opt(year, 8, 3).expect("start of August")
+            Date::new(year, 8, 3).expect("start of August")
         };
-        let mut date = NaiveDate::from_ymd_opt(year, 1, 1).expect("start of the year");
+        let mut date = Date::new(year, 1, 1).expect("start of the year");
         while date <= last {
             // Today is set up separately below.
-            if date == today || (date >= gap && date < gap + Duration::days(7)) {
-                date += Duration::days(1);
+            if date == today || (date >= gap && date < gap.checked_add(7.days()).expect("gap end"))
+            {
+                date = date.tomorrow().expect("next day");
                 continue;
             }
             let roll = rng.below(100);
@@ -130,17 +130,18 @@ pub fn seed_forest(
             // The history is spread over several chats and the previous year sits in the archive: the feed of any chat the
             // scenario opens stays short (the window tree is read through accessibility, one element at a time). Only the
             // last ten days are in the Inbox.
-            let recent = year == today.year() && date >= today - Duration::days(10);
+            let recent =
+                year == today.year() && date >= today.checked_sub(10.days()).expect("10 days ago");
             let home = if year != today.year() {
                 old
             } else if recent {
                 INBOX_ID
             } else {
-                &history[(date.ordinal() as usize / 5) % history.len()]
+                &history[(date.day_of_year() as usize / 5) % history.len()]
             };
             // Busy days are split between two chats: the day target then picks the chat with more entries.
             let second = if count >= 4 && !recent && year == today.year() {
-                &history[(date.ordinal() as usize / 5 + 1) % history.len()]
+                &history[(date.day_of_year() as usize / 5 + 1) % history.len()]
             } else {
                 home
             };
@@ -159,12 +160,12 @@ pub fn seed_forest(
                     .send_message(chat, &body, &at(date, (n * 20) as u32))
                     .expect("forest entry");
             }
-            date += Duration::days(1);
+            date = date.tomorrow().expect("next day");
         }
     }
 
     // One day with an entry in the trash: the forest counts only the live ones.
-    let day = today - Duration::days(20);
+    let day = today.checked_sub(20.days()).expect("20 days ago");
     store
         .send_message(INBOX_ID, "Первая запись дня, остаётся", &at(day, 0))
         .expect("entry");
@@ -180,9 +181,7 @@ pub fn seed_forest(
         .prepare("SELECT body_md FROM message WHERE journal_date = ?1 AND deleted_at IS NULL")
         .expect("query");
     let have: Vec<NoteStat> = statement
-        .query_map([today.format("%Y-%m-%d").to_string()], |row| {
-            row.get::<_, String>(0)
-        })
+        .query_map([today.to_string()], |row| row.get::<_, String>(0))
         .expect("today's entries")
         .map(|body| NoteStat {
             len: body.expect("text").chars().count(),

@@ -8,7 +8,7 @@ use crate::forest::{
     season_of_month, stage_of,
 };
 use crate::reply::excerpt;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -138,7 +138,7 @@ impl ForestMode {
 /// What the store found out about one day; build it with [`DayStats::from_notes`], so the weight is `day_weight`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DayStats {
-    pub date: NaiveDate,
+    pub date: Date,
     /// How many live entries the day has.
     pub notes: u32,
     /// `forest::day_weight` of those entries.
@@ -155,7 +155,7 @@ pub struct DayStats {
 
 impl DayStats {
     /// The facts of a day from its entries one by one (the weight by `day_weight`); no photos counted yet.
-    pub fn from_notes(date: NaiveDate, notes: &[NoteStat], first_body: Option<String>) -> DayStats {
+    pub fn from_notes(date: Date, notes: &[NoteStat], first_body: Option<String>) -> DayStats {
         DayStats {
             date,
             notes: u32::try_from(notes.len()).unwrap_or(u32::MAX),
@@ -182,6 +182,8 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
     if !FOREST_YEARS.contains(&year) {
         return None;
     }
+    let year_i16 = i16::try_from(year).ok()?;
+    let jan1 = Date::new(year_i16, 1, 1).ok()?;
     let dims = grid_dims(year, first)?;
     /// Notes, weight, first body, photos, voice notes and the first entry's summary of one date.
     type Merged<'a> = (
@@ -192,8 +194,11 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
         u32,
         Option<&'a AttachmentSummary>,
     );
-    let mut by_date: BTreeMap<NaiveDate, Merged<'_>> = BTreeMap::new();
-    for stat in stats.iter().filter(|stat| stat.date.year() == year) {
+    let mut by_date: BTreeMap<Date, Merged<'_>> = BTreeMap::new();
+    for stat in stats
+        .iter()
+        .filter(|stat| i32::from(stat.date.year()) == year)
+    {
         let entry = by_date.entry(stat.date).or_default();
         entry.0 = entry.0.saturating_add(stat.notes);
         entry.1 += stat.weight;
@@ -205,18 +210,19 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
         entry.4 = entry.4.saturating_add(stat.voices);
     }
     let mut days = Vec::with_capacity(366);
-    for ordinal in 1..=366 {
-        let Some(date) = NaiveDate::from_yo_opt(year, ordinal) else {
+    for ordinal in 1..=jan1.days_in_year() {
+        let Ok(date) = jan1.with().day_of_year(ordinal).build() else {
             break;
         };
         let (notes, weight, body, photos, voices, summary) =
             by_date.get(&date).copied().unwrap_or_default();
         let pos = day_position(date, first);
+        let month = u32::try_from(date.month()).unwrap_or(0);
         days.push(ForestDay {
-            date: date.format("%Y-%m-%d").to_string(),
+            date: date.to_string(),
             row: pos.row,
             col: pos.col,
-            season: season_of_month(date.month(), false),
+            season: season_of_month(month, false),
             notes,
             stage: stage_of(weight, DEFAULT_W_MAX),
             excerpt: body.map(excerpt).filter(|text| !text.is_empty()),

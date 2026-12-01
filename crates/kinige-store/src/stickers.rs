@@ -73,12 +73,7 @@ pub(crate) fn rebuild_all(conn: &Connection) -> rusqlite::Result<()> {
             )?;
         }
     }
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (VERSION_KEY, RULES_VERSION.to_string()),
-    )?;
-    Ok(())
+    crate::settings::set_setting(conn, VERSION_KEY, &RULES_VERSION.to_string())
 }
 
 /// An attachment row as the rebuild reads it: the columns of the core and the two maps.
@@ -211,12 +206,8 @@ impl Store {
     /// Sets the flag of [`Store::telegram_token_saved`].
     pub fn set_telegram_token_saved(&self, saved: bool) -> Result<(), StoreError> {
         self.write(move |conn| {
-            conn.execute(
-                "INSERT INTO app_setting (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (TOKEN_FLAG_KEY, if saved { "1" } else { "0" }),
-            )
-            .map_err(write_err)?;
-            Ok(())
+            crate::settings::set_setting(conn, TOKEN_FLAG_KEY, if saved { "1" } else { "0" })
+                .map_err(write_err)
         })
     }
 
@@ -367,10 +358,5 @@ pub(crate) fn remember(tx: &rusqlite::Transaction<'_>, sticker_id: &str) -> Resu
     );
     list.truncate(MAX_RECENT);
     let text = serde_json::to_string(&list).map_err(|e| StoreError::Internal(e.to_string()))?;
-    tx.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (RECENT_KEY, text),
-    )
-    .map_err(write_err)?;
-    Ok(())
+    crate::settings::set_setting(tx, RECENT_KEY, &text).map_err(write_err)
 }

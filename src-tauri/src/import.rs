@@ -6,12 +6,13 @@
 //! Only one import runs at a time; progress goes as the `import-progress` event only to the `main` window.
 
 use crate::capture::{MAIN_LABEL, notify_entries_changed};
+use crate::commands::api;
 use kinige_domain::telegram::{TgExport, TgParseError, parse_export};
 use kinige_domain::{
     ApiError, ErrorCode, FeedCursor, ImportOpened, ImportProgress, ImportReport, SearchFilters,
     SearchPage,
 };
-use kinige_store::{Now, Store, StoreError};
+use kinige_store::{Now, Store};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -25,12 +26,6 @@ pub const IMPORT_PROGRESS: &str = "import-progress";
 
 /// The size limit of the export file: 1 GiB (slice 4 specification, decision 11).
 pub const MAX_IMPORT_FILE_BYTES: u64 = 1 << 30;
-
-fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: the text of an internal error may contain pieces of data.
-    log::error!("store error: {}", error.category());
-    error.code().into()
-}
 
 #[derive(Default)]
 struct Inner {

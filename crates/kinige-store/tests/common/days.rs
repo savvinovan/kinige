@@ -3,17 +3,21 @@
 #![allow(dead_code)]
 
 use super::moscow;
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff::tz::Offset;
 use kinige_store::Now;
 
 /// UTC milliseconds for Moscow local time.
 pub fn ms(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> i64 {
-    NaiveDate::from_ymd_opt(year, month, day)
+    Offset::UTC
+        .to_timestamp(Date::new(year as i16, month as i8, day as i8).unwrap().at(
+            hour as i8,
+            minute as i8,
+            0,
+            0,
+        ))
         .unwrap()
-        .and_hms_opt(hour, minute, 0)
-        .unwrap()
-        .and_utc()
-        .timestamp_millis()
+        .as_millisecond()
         - 3 * 3_600_000
 }
 

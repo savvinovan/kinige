@@ -24,8 +24,8 @@
     clippy::string_slice
 )]
 
-use chrono::{NaiveDate, TimeZone};
-use chrono_tz::Tz;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use kinige_domain::groups::INBOX_ID;
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, journal_date};
 use kinige_domain::telegram::parse_export;
@@ -227,14 +227,11 @@ const PAST_YEARS: [i32; 7] = [1, 3, 4, 6, 9, 12, 16];
 /// not from the UTC calendar day; 29 February matches only 29 February, so the missing years are taken from the spare ones.
 fn seed_on_this_day(store: &Store, now: &Now) {
     let today = journal_date(now.ms, now.utc_offset_secs, DAY_BOUNDARY_MINUTES);
-    let today = NaiveDate::parse_from_str(&today, "%Y-%m-%d").expect("journal day");
-    let tz: Tz = now.tz.parse().unwrap_or(chrono_tz::UTC);
-    let years: Vec<NaiveDate> = PAST_YEARS
+    let today = Date::strptime("%Y-%m-%d", &today).expect("journal day");
+    let tz = TimeZone::get(&now.tz).unwrap_or(TimeZone::UTC);
+    let years: Vec<Date> = PAST_YEARS
         .iter()
-        .filter_map(|ago| {
-            use chrono::Datelike;
-            NaiveDate::from_ymd_opt(today.year() - ago, today.month(), today.day())
-        })
+        .filter_map(|ago| Date::new(today.year() - *ago as i16, today.month(), today.day()).ok())
         .take(5)
         .collect();
     let long = "Нужно начать готовиться к системному дизайну. Посмотреть материалы по Raft и распределённым транзакциям, \
@@ -266,12 +263,12 @@ fn seed_on_this_day(store: &Store, now: &Now) {
     ];
     for (year, (date, bodies)) in years.iter().zip(texts).enumerate() {
         for (n, body) in bodies.iter().enumerate() {
-            let local = date.and_hms_opt(9 + 2 * n as u32, 12, 0).expect("time");
+            let local = date.at(9 + 2 * n as i8, 12, 0, 0);
             let ms = tz
-                .from_local_datetime(&local)
-                .earliest()
+                .to_ambiguous_timestamp(local)
+                .compatible()
                 .expect("local time exists")
-                .timestamp_millis();
+                .as_millisecond();
             let when = Now::at(ms, &now.tz);
             let id = store
                 .send_message(INBOX_ID, body, &when)

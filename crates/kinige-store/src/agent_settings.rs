@@ -4,18 +4,14 @@
 use crate::agent::{KEY_CHATS, KEY_ENABLED, KEY_MODE, load_settings};
 use crate::error::{read_err, write_err};
 use crate::feed::chat_list;
+use crate::settings::set_setting;
 use crate::{Store, StoreError};
 use kinige_domain::{AgentAccess, AgentChatChoice, AgentMode, AgentSocket};
 use rusqlite::{Connection, TransactionBehavior};
 use std::collections::HashSet;
 
 pub(crate) fn put(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, value),
-    )?;
-    Ok(())
+    set_setting(conn, key, value)
 }
 
 /// In the restore transaction: agent access is off, no chat is visible and the mode is "Read only", whatever the backup held

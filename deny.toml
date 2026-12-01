@@ -22,14 +22,11 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant: via zbus -> tauri-plugin-opener and tauri-plugin-single-instance (Linux only)" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: via zbus (the same path as zvariant)" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: via zbus (the same path as zvariant)" },
-    # chrono is unmaintained (all versions; the advisory recommends jiff or time). CLAUDE.md (code style 6) mandates it for time and
-    # dates, so it stays until an ADR picks a replacement: KINIG-119 decides it, and the three entries below are reviewed when it does.
-    # chrono-tz (timezones for chrono, kinige-store) and humantime (object_store 0.14.2, kinige-server only) belong to the same
-    # chronotope organization and were marked unmaintained with it; the latest releases of chrono, chrono-tz, humantime and object_store
-    # are already in use, so no upgrade exists. None of the three is a vulnerability.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained: mandated by CLAUDE.md code style 6; KINIG-119 decides the replacement (jiff, time)" },
-    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained: timezone data of chrono in kinige-store; goes with KINIG-119" },
-    { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained: via object_store 0.14.2 in kinige-server (latest release); goes with KINIG-119" },
+    # Kinige crates moved from chrono/chrono-tz to jiff (ADR-0023, KINIG-119), removing chrono-tz completely.
+    # chrono and humantime remain only as transitive dependencies of upstream crates (rmcp/schemars in src-tauri and object_store in
+    # kinige-server); none of the latest upstream releases drops them yet, and neither advisory is a vulnerability.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained: transitive only via rmcp/schemars and object_store (ADR-0023)" },
+    { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained: transitive only via object_store in kinige-server (ADR-0023)" },
 ]
 
 [licenses]

@@ -47,11 +47,16 @@ pub(crate) fn day_attachments(
     journal_date: &str,
 ) -> rusqlite::Result<Vec<DayAttachment>> {
     let mut statement = reader.prepare(
-        "SELECT a.message_id, a.id, a.kind, COALESCE(a.display_name, a.filename), l.file_name, l.state, a.duration_ms, \
-         a.description \
+        "SELECT a.message_id, a.id, a.kind, COALESCE(a.display_name, a.filename), \
+         CASE WHEN typeof(l.file_name) = 'text' THEN l.file_name END, \
+         CASE WHEN typeof(l.state) = 'text' THEN l.state END, \
+         CASE WHEN typeof(a.duration_ms) = 'integer' THEN a.duration_ms END, \
+         CASE WHEN typeof(a.description) = 'text' THEN a.description END \
          FROM attachment a JOIN message m ON m.id = a.message_id \
          LEFT JOIN attachment_local l ON l.attachment_id = a.id \
          WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL AND a.deleted_at IS NULL \
+           AND typeof(a.message_id) = 'text' AND typeof(a.id) = 'text' AND typeof(a.kind) = 'text' \
+           AND typeof(COALESCE(a.display_name, a.filename)) = 'text' \
          ORDER BY m.created_at, m.id, a.sort_index",
     )?;
     let rows: Vec<DayRow> = statement

@@ -1,17 +1,12 @@
 //! Main window commands of slice 3: chats, entry actions, trash, sidebar and picker settings. There are no business rules here
 //! (they are in `kinige-domain` and `kinige-store`); after changes the icon menu is refreshed. These commands are not granted to the capture window.
 
+use crate::commands::api;
 use kinige_domain::{ApiError, ChatColor, ChatSummary, MessageFlag, MessageView, TrashItem};
-use kinige_store::{Now, Store, StoreError};
+use kinige_store::{Now, Store};
 use tauri::{AppHandle, Runtime, State};
 
 type ApiResult<T> = Result<T, ApiError>;
-
-fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: the text of an internal error may contain pieces of data.
-    log::error!("store error: {}", error.category());
-    error.code().into()
-}
 
 /// The "+" of the "Chats" section: a new chat at the end of the section; without an emoji it gets 💬.
 #[tauri::command(async)]

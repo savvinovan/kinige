@@ -31,8 +31,8 @@ uuid = { version = "1.28", features = ["v4", "v7"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 # `blob_key` of an attachment: 32 bytes from the OS CSPRNG (what `crypto_secretstream_*_keygen` does). The 0.4 line is the one `uuid` uses.
 getrandom = "0.4"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-chrono-tz = "0.10"
+# Calendar and IANA time zones (ADR-0023): OS zoneinfo on Unix/macOS with bundled jiff-tzdb fallback (and on Windows).
+jiff = { version = "=1.0.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 iana-time-zone = "0.1"
 # Attachments (ADR-0014) hash their bytes with sha2 and open files with libc's O_NOFOLLOW; the settings file that first used both went in slice 5d.
 sha2 = "0.11"

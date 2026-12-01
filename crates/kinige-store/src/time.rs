@@ -1,7 +1,8 @@
 //! Time and time zone: the moment of an entry, the zone offset at that moment, the local time of an entry.
 
-use chrono::{DateTime, Local, NaiveTime, Offset, TimeDelta, TimeZone, Utc};
-use chrono_tz::Tz;
+use jiff::civil::{Date, Time};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Span, Timestamp};
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, journal_date};
 
 /// "Now" for one operation: UTC in ms, the device's IANA zone and its offset at that moment (including daylight saving
@@ -16,7 +17,7 @@ pub struct Now {
 impl Now {
     /// The system clock and the device's zone.
     pub fn system() -> Now {
-        let ms = Utc::now().timestamp_millis();
+        let ms = Timestamp::now().as_millisecond();
         let tz = iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".to_string());
         let utc_offset_secs = offset_secs(&tz, ms).unwrap_or_else(|| local_offset_secs(ms));
         Now {
@@ -45,44 +46,39 @@ impl Now {
 
 /// Offset of the zone `tz` at the moment `ms`, in seconds; `None` if the zone is unknown.
 pub fn offset_secs(tz: &str, ms: i64) -> Option<i32> {
-    let zone: Tz = tz.parse().ok()?;
-    let utc: DateTime<Utc> = DateTime::from_timestamp_millis(ms)?;
-    Some(
-        zone.offset_from_utc_datetime(&utc.naive_utc())
-            .fix()
-            .local_minus_utc(),
-    )
+    let zone = TimeZone::get(tz).ok()?;
+    let utc = Timestamp::from_millisecond(ms).ok()?;
+    Some(zone.to_offset(utc).seconds())
 }
 
 /// A UTC moment for a file name: `YYYYMMDDTHHMMSSZ` (sorts as a string).
 pub fn utc_stamp(ms: i64) -> String {
-    DateTime::from_timestamp_millis(ms)
-        .unwrap_or_default()
-        .format("%Y%m%dT%H%M%SZ")
+    Timestamp::from_millisecond(ms)
+        .unwrap_or(Timestamp::UNIX_EPOCH)
+        .strftime("%Y%m%dT%H%M%SZ")
         .to_string()
 }
 
 /// Offset of the operating system's zone at the moment `ms`.
 fn local_offset_secs(ms: i64) -> i32 {
-    match DateTime::from_timestamp_millis(ms) {
-        Some(utc) => Local
-            .offset_from_utc_datetime(&utc.naive_utc())
-            .fix()
-            .local_minus_utc(),
-        None => 0,
+    match Timestamp::from_millisecond(ms) {
+        Ok(utc) => TimeZone::system().to_offset(utc).seconds(),
+        Err(_) => 0,
     }
 }
 
 /// The time of day `HHMMSS` at the moment `ms` in a zone with the offset `utc_offset_secs`: the name of a pasted image.
 pub(crate) fn hhmmss(ms: i64, utc_offset_secs: i32) -> String {
-    wall_clock(ms, utc_offset_secs).format("%H%M%S").to_string()
+    wall_clock(ms, utc_offset_secs)
+        .strftime("%H%M%S")
+        .to_string()
 }
 
 /// The entry time `HH:MM` (24 hours) in the zone where it was created. A corrupted or unknown zone means UTC.
 pub fn local_hhmm(created_at_ms: i64, tz: &str) -> String {
     let offset = offset_secs(tz, created_at_ms).unwrap_or(0);
     wall_clock(created_at_ms, offset)
-        .format("%H:%M")
+        .strftime("%H:%M")
         .to_string()
 }
 
@@ -91,24 +87,28 @@ pub(crate) fn journal_day_in(ms: i64, tz: &str) -> String {
     journal_date(ms, offset_secs(tz, ms).unwrap_or(0), DAY_BOUNDARY_MINUTES)
 }
 
-/// The time of day at the moment `ms` in a zone with the offset `utc_offset_secs`. A moment beyond the years `chrono` can
-/// hold (about +-262,000) reads as midnight, like in `utc_stamp`: none reaches here in the app (the clock comes from
-/// `chrono`, stored times come from the clock or from an import cut to `1970 ... now + 1 day`).
-fn wall_clock(ms: i64, utc_offset_secs: i32) -> NaiveTime {
-    DateTime::from_timestamp_millis(ms)
-        .and_then(|utc| {
-            let offset = TimeDelta::try_seconds(i64::from(utc_offset_secs))?;
-            utc.naive_utc().checked_add_signed(offset)
+/// The time of day at the moment `ms` in a zone with the offset `utc_offset_secs`. A moment beyond the years `jiff` can
+/// hold (`-9999..=9999`) reads as midnight, like in `utc_stamp`: none reaches here in the app (the clock comes from
+/// `jiff`, stored times come from the clock or from an import cut to `1970 ... now + 1 day`).
+fn wall_clock(ms: i64, utc_offset_secs: i32) -> Time {
+    ms.div_euclid(1000)
+        .checked_add(i64::from(utc_offset_secs))
+        .and_then(|secs| {
+            let span = Span::new().try_days(secs.div_euclid(86_400)).ok()?;
+            Date::constant(1970, 1, 1).checked_add(span).ok()?;
+            Time::MIN
+                .checked_add(SignedDuration::from_secs(secs.rem_euclid(86_400)))
+                .ok()
         })
-        .map_or(NaiveTime::MIN, |local| local.time())
+        .unwrap_or(Time::MIN)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Milliseconds up to about 253,000 years from the epoch, in both directions: inside what `chrono` holds.
-    const IN_RANGE_MS: i64 = 8_000_000_000_000_000;
+    /// Milliseconds up to about 7,500 years from the epoch, in both directions: well inside what `jiff` holds (`-9999..=9999`).
+    const IN_RANGE_MS: i64 = 236_000_000_000_000;
 
     const ZONES: [&str; 7] = [
         "UTC",
@@ -190,7 +190,7 @@ mod tests {
             1_792_890_000_000 - 1, // and back
             1_792_890_000_000,
             -30_610_224_000_000, // 1000-01-01
-            253_402_300_799_999, // 9999-12-31T23:59:59.999Z
+            253_402_214_399_999, // 9999-12-30T23:59:59.999Z (valid for every offset)
             IN_RANGE_MS,
             -IN_RANGE_MS,
         ];
@@ -205,12 +205,22 @@ mod tests {
     }
 
     #[test]
+    fn utc_stamp_is_byte_identical_to_the_legacy_format() {
+        assert_eq!(utc_stamp(0), "19700101T000000Z");
+        assert_eq!(utc_stamp(1_774_746_000_000), "20260329T010000Z");
+        assert_eq!(utc_stamp(1_773_522_309_123), "20260314T210509Z");
+        // Out-of-range timestamps fall back to the Unix epoch, matching chrono's unwrap_or_default().
+        assert_eq!(utc_stamp(i64::MIN), "19700101T000000Z");
+        assert_eq!(utc_stamp(i64::MAX), "19700101T000000Z");
+    }
+
+    #[test]
     fn a_moment_beyond_the_calendar_reads_as_midnight_and_never_panics() {
         for ms in [
             i64::MIN,
             i64::MAX,
-            270_000 * 366 * 86_400_000,
-            -270_000 * 366 * 86_400_000,
+            15_000 * 366 * 86_400_000,
+            -15_000 * 366 * 86_400_000,
         ] {
             for offset in [i32::MIN, 0, i32::MAX] {
                 assert_eq!(hhmmss(ms, offset), "000000");

@@ -2,8 +2,9 @@
 //! The link has no foreign key: the old entry may be in the trash, deleted for good or not yet arrived through sync.
 
 use crate::attachment::AttachmentSummary;
+use crate::journal::full_years_since;
 use crate::search::snippet;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -93,16 +94,16 @@ pub fn excerpt(body_md: &str) -> String {
 }
 
 /// Full years between `old` (the day of the old entry) and `reply` (the day of the reply). Less than a year, a reply earlier than the original (the
-/// entry date was changed) or not a date gives 0. February 29 in a non-leap year counts as earlier than March 1 (`chrono::NaiveDate::years_since`).
+/// entry date was changed) or not a date gives 0. February 29 in a non-leap year counts as earlier than March 1.
 pub fn years_later(old: &str, reply: &str) -> i64 {
     let (Some(old), Some(reply)) = (parse_date(old), parse_date(reply)) else {
         return 0;
     };
-    reply.years_since(old).map_or(0, i64::from)
+    full_years_since(old, reply).map_or(0, i64::from)
 }
 
-fn parse_date(text: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()
+fn parse_date(text: &str) -> Option<Date> {
+    Date::strptime("%Y-%m-%d", text).ok()
 }
 
 #[cfg(test)]

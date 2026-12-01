@@ -12,9 +12,10 @@ pub use client::{BotClient, BotError};
 pub use job::{JobContext, run as run_job};
 
 use crate::capture::notify_entries_changed;
+use crate::commands::api;
 use kinige_domain::stickers::{JournalGif, StickerLibrary, TelegramTokenState, is_token};
 use kinige_domain::{ApiError, ErrorCode, MessageView};
-use kinige_store::{Now, Store, StoreError};
+use kinige_store::{Now, Store};
 use secret::{SecretError, SecretStore};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -97,12 +98,6 @@ impl Drop for JobSlot<'_> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = None;
     }
-}
-
-fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: never a pack name, a title or a path.
-    log::error!("store error: {}", error.category());
-    error.code().into()
 }
 
 /// The Stickers tab: the recent stickers, the packs, and whether a token is saved (a flag; the secret store is not touched).

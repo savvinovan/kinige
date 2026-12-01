@@ -46,6 +46,14 @@ codegen-units = 1
 strip = true
 opt-level = "s"
 
+# Compact dev/test artifacts (matches CI's line-tables-only setting): backtraces keep file and line for workspace crates
+# while external dependencies omit debug info, keeping `target/` small on low-disk machines.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # libsodium (the C library, built by the build script of libsodium-sys-stable from the profile's flags, S4b): at the dev profile's
 # `-O0` one Argon2id of profile 1 takes about 6 s and the tests of kinige-crypto take minutes. Optimized in every profile, so the
 # measurement of profile 1 is the one the shipped app will see rather than that of `opt-level = "s"`.

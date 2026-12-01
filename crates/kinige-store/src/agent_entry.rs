@@ -2,7 +2,8 @@
 
 use crate::StoreError;
 use crate::agent_read::{ReadCtx, ReadFail, ReadOutput};
-use chrono::{DateTime, FixedOffset};
+use jiff::Timestamp;
+use jiff::tz::Offset;
 use kinige_domain::MessageView;
 use kinige_domain::agent::{AgentCursor, LIST_TEXT_CHARS};
 use kinige_domain::agent_reply::{
@@ -104,17 +105,43 @@ pub(crate) fn to_entry(view: &MessageView, chat_title: &str) -> AgentEntry {
     }
 }
 
-/// Local creation time with the zone offset at that moment: `2026-03-14T21:05:09+03:00`.
+/// Local creation time with the zone offset at that moment: `2026-03-14T21:05:09+03:00` (and `+00:00` for UTC, byte-identical
+/// to `chrono`'s `%:z` format per ADR-0023).
 fn local_time(created_at: i64, tz: &str) -> String {
     let offset = crate::offset_secs(tz, created_at)
-        .and_then(FixedOffset::east_opt)
-        .or_else(|| FixedOffset::east_opt(0));
-    DateTime::from_timestamp_millis(created_at)
-        .zip(offset)
-        .map(|(utc, offset)| {
-            utc.with_timezone(&offset)
-                .format("%Y-%m-%dT%H:%M:%S%:z")
-                .to_string()
-        })
-        .unwrap_or_default()
+        .and_then(|secs| Offset::from_seconds(secs).ok())
+        .unwrap_or(Offset::UTC);
+    let Ok(utc) = Timestamp::from_millisecond(created_at) else {
+        return String::new();
+    };
+    let local = offset.to_datetime(utc);
+    let total = offset.seconds();
+    let sign = if total < 0 { '-' } else { '+' };
+    let abs = total.unsigned_abs();
+    format!(
+        "{}{sign}{:02}:{:02}",
+        local.strftime("%Y-%m-%dT%H:%M:%S"),
+        abs / 3600,
+        (abs % 3600) / 60,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mcp_local_time_format_is_byte_identical_across_offsets() {
+        // 2026-03-14T18:05:09Z
+        let ms = 1_773_511_509_000;
+        assert_eq!(local_time(ms, "UTC"), "2026-03-14T18:05:09+00:00");
+        assert_eq!(local_time(ms, "Europe/Moscow"), "2026-03-14T21:05:09+03:00");
+        assert_eq!(
+            local_time(ms, "America/New_York"),
+            "2026-03-14T14:05:09-04:00"
+        );
+        assert_eq!(local_time(ms, "Asia/Kolkata"), "2026-03-14T23:35:09+05:30");
+        assert_eq!(local_time(ms, "Not/AZone"), "2026-03-14T18:05:09+00:00");
+        assert_eq!(local_time(i64::MAX, "UTC"), "");
+    }
 }

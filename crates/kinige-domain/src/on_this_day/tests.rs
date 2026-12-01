@@ -1,10 +1,7 @@
 use super::*;
 
-fn strings(dates: Vec<NaiveDate>) -> Vec<String> {
-    dates
-        .iter()
-        .map(|d| d.format("%Y-%m-%d").to_string())
-        .collect()
+fn strings(dates: Vec<Date>) -> Vec<String> {
+    dates.iter().map(Date::to_string).collect()
 }
 
 #[test]
@@ -63,7 +60,7 @@ fn past_dates_reject_garbage() {
 
 #[test]
 fn years_ago_is_the_year_difference() {
-    let date = NaiveDate::from_ymd_opt(2023, 10, 31).unwrap();
+    let date = Date::new(2023, 10, 31).unwrap();
     assert_eq!(years_ago("2026-10-31", &date), 3);
     assert_eq!(year_of("2026-10-31"), Some(2026));
     assert_eq!(year_of("nope"), None);

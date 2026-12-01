@@ -151,21 +151,29 @@ fn child(dir: &std::path::Path, mode: &str) -> ! {
                  SELECT x FROM c); END;",
             )
             .unwrap();
-        std::thread::spawn(|| {
-            // The first batch is committed within a fraction of a second, the second one keeps "counting": after a second the writer is in the middle.
-            std::thread::sleep(std::time::Duration::from_millis(1500));
-            std::process::abort();
-        });
     }
     let abort_after_first = mode == "between";
+    let abort_inside_second = mode == "inside";
+    let timer_started = Arc::new(AtomicBool::new(false));
     let _ = store.import_telegram(
         export.clone(),
         all_chats(&export),
         Language::Ru,
         &now(),
         move |p| {
-            if abort_after_first && p.done >= 500 {
+            if p.done < 500 {
+                return;
+            }
+            if abort_after_first {
                 std::process::abort();
+            }
+            // Start the abort timer only once the first 500-message batch has committed (KINIG-167): on a slow runner a
+            // fixed sleep started before the import could fire before the first batch committed.
+            if abort_inside_second && !timer_started.swap(true, Ordering::SeqCst) {
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                    std::process::abort();
+                });
             }
         },
         Arc::new(AtomicBool::new(false)),

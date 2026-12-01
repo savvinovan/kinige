@@ -9,7 +9,7 @@ use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
 use crate::messages::load;
 use crate::send::mark_dirty;
-use crate::settings::get_setting;
+use crate::settings::{get_setting, set_setting};
 use crate::time::journal_day_in;
 use crate::view::load_view;
 use crate::{Now, Store, StoreError};
@@ -35,10 +35,16 @@ pub(crate) const RECENT_KEY: &str = "recent_reactions";
 /// and nothing else.
 macro_rules! reactions_columns {
     () => {
-        "(SELECT json_object('keys', CASE WHEN json_valid(k.keys) THEN json(k.keys) ELSE json('[]') END, \
-                             'items', k.item_count, 'live', k.live_count) \
+        "(SELECT json_object( \
+            'keys', CASE WHEN typeof(k.keys) = 'text' AND json_valid(k.keys) THEN json(k.keys) ELSE json('[]') END, \
+            'items', CASE WHEN typeof(k.item_count) = 'integer' THEN k.item_count ELSE NULL END, \
+            'live', CASE WHEN typeof(k.live_count) = 'integer' THEN k.live_count ELSE NULL END) \
           FROM message_reaction_keys k WHERE k.message_id = m.id), \
-         (SELECT json_group_array(json_object('k', r.key, 'e', r.emoji, 'a', r.put_at, 'z', r.put_tz)) \
+         (SELECT json_group_array(json_object( \
+            'k', CASE WHEN typeof(r.key) = 'text' THEN r.key ELSE NULL END, \
+            'e', CASE WHEN typeof(r.emoji) = 'text' THEN r.emoji ELSE NULL END, \
+            'a', CASE WHEN typeof(r.put_at) = 'integer' THEN r.put_at ELSE NULL END, \
+            'z', CASE WHEN typeof(r.put_tz) = 'text' THEN r.put_tz ELSE NULL END)) \
           FROM message_reaction r WHERE r.message_id = m.id)"
     };
 }
@@ -172,12 +178,7 @@ pub(crate) fn rebuild_all(conn: &Connection) -> rusqlite::Result<()> {
             (row.get(0)?, row.get(1)?, row.get(2)?);
         write_rows(conn, &id, &groups_raw, &hlc_json)?;
     }
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (VERSION_KEY, RULES_VERSION.to_string()),
-    )?;
-    Ok(())
+    set_setting(conn, VERSION_KEY, &RULES_VERSION.to_string())
 }
 
 /// On opening the database: the rules version stored differs from the app's, so the rows are rebuilt in one transaction.
@@ -263,10 +264,5 @@ fn remember(tx: &Transaction<'_>, emoji: &str) -> Result<(), StoreError> {
     let stored = get_setting(tx, RECENT_KEY).map_err(read_err)?;
     let list = push_recent(&parse_recent(stored.as_deref()), emoji);
     let text = serde_json::to_string(&list).map_err(|e| StoreError::Internal(e.to_string()))?;
-    tx.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (RECENT_KEY, text),
-    )
-    .map_err(write_err)?;
-    Ok(())
+    set_setting(tx, RECENT_KEY, &text).map_err(write_err)
 }

@@ -58,7 +58,7 @@ pub fn message_columns(groups_raw: &str) -> Result<MessageColumns, GroupError> {
         reply_to_id: opt_str(&core, "reply_to_id")?,
         origin: req_str(&core, "origin")?,
         ext_json: match core.get("ext") {
-            Some(ext @ Value::Object(_)) => Some(serde_json::to_string(ext).map_err(corrupt)?),
+            Some(ext @ Value::Object(_)) => Some(crate::jcs::canonical_string(ext)?),
             _ => None,
         },
         body_md: req_str(&body, "body_md")?,
