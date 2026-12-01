@@ -155,10 +155,11 @@ export class MockApi implements KinigeApi {
   setShortcut: KinigeApi["setShortcut"] = (kind, accelerator) => this.settings.setShortcut(kind, accelerator);
   resetShortcut: KinigeApi["resetShortcut"] = (kind) => this.settings.resetShortcut(kind);
   shortcutRecording: KinigeApi["shortcutRecording"] = (active) => this.settings.shortcutRecording(active);
-  openSettings: KinigeApi["openSettings"] = () => this.settings.openSettings();
+  openSettings: KinigeApi["openSettings"] = (section) => this.settings.openSettings(section);
   settingsOpenEntry: KinigeApi["settingsOpenEntry"] = (id) => this.settings.settingsOpenEntry(id);
   onOpenMessage: KinigeApi["onOpenMessage"] = (handler) => this.settings.onOpenMessage(handler);
   onSettingsChanged: KinigeApi["onSettingsChanged"] = (handler) => this.state.onSettingsChanged(handler);
+  onSettingsNavigate: NonNullable<KinigeApi["onSettingsNavigate"]> = (handler) => this.settings.onSettingsNavigate(handler);
 
   // ---- AI agents ----
   getAgentAccess: KinigeApi["getAgentAccess"] = () => this.agents.getAgentAccess();
@@ -326,6 +327,7 @@ export class MockApi implements KinigeApi {
   get importClosed() { return this.importer.closed; }
   get agentExcluded() { return this.agents.excluded; }
   get openSettingsCount() { return this.settings.openSettingsCount; }
+  get lastOpenSettingsSection() { return this.settings.lastOpenSettingsSection; }
   get openedEntries() { return this.settings.openedEntries; }
   get weekdaySources() { return this.forest.weekdaySources; }
   get openedAttachments() { return this.attachments.openedAttachments; }

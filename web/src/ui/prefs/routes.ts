@@ -1,10 +1,10 @@
 /** Pages of the "Settings" window (slice 4b): the tree sections and the subscreens of "AI agent access". */
-export type Route = "appearance" | "shortcuts" | "mirror" | "stickers" | "access" | "access/chats" | "access/log";
+export type Route = "appearance" | "shortcuts" | "mirror" | "sync" | "stickers" | "access" | "access/chats" | "access/log";
 
 export interface TreeItem {
   route: Route;
   /** The name key in the translation files. */
-  label: `prefs.section.${"appearance" | "shortcuts" | "mirror" | "stickers" | "access" | "accessChats" | "accessLog"}`;
+  label: `prefs.section.${"appearance" | "shortcuts" | "mirror" | "sync" | "stickers" | "access" | "accessChats" | "accessLog"}`;
   /** 0 is a section, 1 is a nested item (subscreen). */
   level: 0 | 1;
 }
@@ -14,11 +14,25 @@ export const TREE: readonly TreeItem[] = [
   { route: "appearance", label: "prefs.section.appearance", level: 0 },
   { route: "shortcuts", label: "prefs.section.shortcuts", level: 0 },
   { route: "mirror", label: "prefs.section.mirror", level: 0 },
+  { route: "sync", label: "prefs.section.sync", level: 0 },
   { route: "stickers", label: "prefs.section.stickers", level: 0 },
   { route: "access", label: "prefs.section.access", level: 0 },
   { route: "access/chats", label: "prefs.section.accessChats", level: 1 },
   { route: "access/log", label: "prefs.section.accessLog", level: 1 },
 ];
+
+const TOP_LEVEL: ReadonlySet<string> = new Set(TREE.filter((item) => item.level === 0).map((item) => item.route));
+
+/** Resolves an optional top-level route name (from `#settings/<section>` or `settings-navigate`), defaulting to `"appearance"`. */
+export function parseSection(value: string | null | undefined): Route | null {
+  return value && TOP_LEVEL.has(value) ? (value as Route) : null;
+}
+
+/** Reads the initial settings section from `window.location.hash` (`#settings` or `#settings/<section>`). */
+export function initialRouteFromHash(hash: string): Route {
+  if (!hash.startsWith("#settings/")) return "appearance";
+  return parseSection(hash.slice("#settings/".length)) ?? "appearance";
+}
 
 /** The section a subscreen belongs to; for a section, itself. */
 export const parentOf = (route: Route): Route => (route === "access/chats" || route === "access/log" ? "access" : route);

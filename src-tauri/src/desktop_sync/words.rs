@@ -109,7 +109,10 @@ pub(super) fn save_pdf<R: Runtime>(app: &AppHandle<R>, words: &str) -> Result<bo
         .file()
         .set_file_name("Kinige recovery words.pdf")
         .add_filter("PDF", &["pdf"]);
-    if let Some(parent) = app.get_webview_window(crate::capture::MAIN_LABEL) {
+    if let Some(parent) = app
+        .get_webview_window(crate::settings_window::SETTINGS_LABEL)
+        .or_else(|| app.get_webview_window(crate::capture::MAIN_LABEL))
+    {
         dialog = dialog.set_parent(&parent);
     }
     let Some(chosen) = dialog.blocking_save_file() else {

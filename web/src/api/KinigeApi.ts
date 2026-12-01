@@ -233,8 +233,8 @@ export interface KinigeApi {
   listAgentLogEntries(logId: number): Promise<AgentLogEntry[]>;
 
   // ---- settings window (slice 4b; settings live only in SQLite since slice 5d, ADR-0022) ----
-  /** Open the settings window from the main window (opening again raises the same window). */
-  openSettings(): Promise<void>;
+  /** Open the settings window from the main window (optionally navigating directly to a section like `"sync"`). */
+  openSettings(section?: string): Promise<void>;
   /**
    * Open an entry from the call log in the main window feed. Rust checks the entry: deleted forever or in the trash -
    * `message_not_found`; the content is not given to the settings window.
@@ -242,6 +242,8 @@ export interface KinigeApi {
   settingsOpenEntry(id: string): Promise<void>;
   /** Settings changed: by the window, another window or an agent's text-size change (other people's edits are seen within seconds). Returns the unsubscribe function. */
   onSettingsChanged(handler: () => void): Promise<() => void>;
+  /** The main window asks the already-open settings window to switch to a section (e.g. `"sync"`). */
+  onSettingsNavigate?: (handler: (section: string) => void) => Promise<() => void>;
   /** The settings window asks to open an entry: the main window opens the chat at that entry. Returns the unsubscribe function. */
   onOpenMessage(handler: (target: { chatId: string; messageId: string }) => void): Promise<() => void>;
 

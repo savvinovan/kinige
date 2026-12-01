@@ -21,9 +21,11 @@ export class MockSettings {
   readonly recordingLog: boolean[] = [];
   /** How many times the settings window was asked to open. */
   openSettingsCount = 0;
+  lastOpenSettingsSection: string | undefined = undefined;
   /** Entries that the settings window asked to open in the feed: `settingsOpenEntry` sends them to the main window. */
   readonly openedEntries: string[] = [];
   private readonly openMessageListeners = new Set<(target: { chatId: string; messageId: string }) => void>();
+  private readonly navigateListeners = new Set<(section: string) => void>();
 
   constructor(
     private readonly s: MockState,
@@ -69,9 +71,18 @@ export class MockSettings {
     return Promise.resolve();
   }
 
-  openSettings(): Promise<void> {
-    return this.s.run("openSettings", "", () => {
+  openSettings(section?: string): Promise<void> {
+    return this.s.run("openSettings", section ?? "", () => {
       this.openSettingsCount += 1;
+      this.lastOpenSettingsSection = section;
+      if (section) for (const handler of [...this.navigateListeners]) handler(section);
+    });
+  }
+
+  onSettingsNavigate(handler: (section: string) => void): Promise<() => void> {
+    this.navigateListeners.add(handler);
+    return Promise.resolve(() => {
+      this.navigateListeners.delete(handler);
     });
   }
 

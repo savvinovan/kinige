@@ -11,6 +11,7 @@ import { CaptureWindow } from "./capture/CaptureWindow";
 import { I18n } from "./i18n/I18n";
 import { SettingsWindow } from "./settings/SettingsWindow";
 import { loadPreferences } from "./settings/usePreferences";
+import { initialRouteFromHash } from "./ui/prefs/routes";
 import { AppRoot } from "./ui/screens/AppRoot";
 import { loadStartup } from "./ui/screens/startupSettings";
 import { applyTextSize } from "./ui/screens/textSize";
@@ -23,7 +24,8 @@ const api = new TauriApi();
 /** One page for three windows: the capture window opens it with `#capture` (`tauri.conf.json`), the settings window with
  * `#settings` (created on first opening), the main one without a hash. */
 const isCaptureWindow = window.location.hash === "#capture";
-const isSettingsWindow = window.location.hash === "#settings";
+const isSettingsWindow = window.location.hash === "#settings" || window.location.hash.startsWith("#settings/");
+const settingsInitialRoute = isSettingsWindow ? initialRouteFromHash(window.location.hash) : "appearance";
 // The capture window is transparent (CSS draws the panel shape and shadow): the page needs a marker to remove the background (ui/capture/capture.css).
 if (isCaptureWindow) document.documentElement.dataset.window = "capture";
 // The settings window: the document does not scroll, only the page on the right does (ui/prefs/prefs.css).
@@ -42,7 +44,7 @@ const start = isSettingsWindow
       createRoot(root).render(
         <StrictMode>
           <I18n language={language}>
-            <SettingsWindow api={api} initial={initial} />
+            <SettingsWindow api={api} initial={initial} initialRoute={settingsInitialRoute} />
           </I18n>
         </StrictMode>,
       );

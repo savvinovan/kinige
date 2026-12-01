@@ -5,7 +5,7 @@ import * as stickers from "./tauriStickers";
 import * as sync from "./tauriSync";
 import * as voice from "./tauriVoice";
 import {
-  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, call, listenWindow,
+  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, SETTINGS_NAVIGATE, call, listenWindow,
 } from "./tauriCall";
 import type { AgentAccess } from "./generated/AgentAccess";
 import type { AgentLogEntry } from "./generated/AgentLogEntry";
@@ -353,17 +353,10 @@ export class TauriApi implements KinigeApi {
     return call("list_agent_log_entries", { logId });
   }
 
-  async openSettings(): Promise<void> {
-    await call("open_settings");
-  }
-
-  async settingsOpenEntry(id: string): Promise<void> {
-    await call("settings_open_entry", { id });
-  }
-
-  onSettingsChanged(handler: () => void): Promise<() => void> {
-    return listenWindow(SETTINGS_CHANGED, () => handler());
-  }
+  openSettings(section?: string): Promise<void> { return call("open_settings", section ? { section } : undefined).then(() => undefined); }
+  settingsOpenEntry(id: string): Promise<void> { return call("settings_open_entry", { id }).then(() => undefined); }
+  onSettingsChanged(handler: () => void): Promise<() => void> { return listenWindow(SETTINGS_CHANGED, () => handler()); }
+  onSettingsNavigate(handler: (section: string) => void): Promise<() => void> { return listenWindow<string>(SETTINGS_NAVIGATE, (event) => handler(event.payload)); }
 
   onOpenMessage(handler: (target: { chatId: string; messageId: string }) => void): Promise<() => void> {
     return listenWindow<{ chatId: string; messageId: string }>(OPEN_MESSAGE, (event) => handler(event.payload));

@@ -23,6 +23,7 @@ export const SYNC_STATUS_CHANGED = "sync-status-changed";
 export const MAIN_WINDOW_HIDING = "main-window-hiding";
 /** Settings changed and an entry is asked to be opened (`settings_window::SETTINGS_CHANGED`, `OPEN_MESSAGE`). */
 export const SETTINGS_CHANGED = "settings-changed";
+export const SETTINGS_NAVIGATE = "settings-navigate";
 export const OPEN_MESSAGE = "open-message";
 /** Import progress (`import::IMPORT_PROGRESS`); it reaches the main window only. */
 export const IMPORT_PROGRESS = "import-progress";
