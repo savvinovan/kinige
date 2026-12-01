@@ -135,10 +135,17 @@ fn queue_messages(
         .map_err(write_err)?;
     let mut queued = 0;
     for (id, stamps) in rows {
-        if !deleted_group_supported(&stamps) {
+        if !deleted_group_supported(&stamps) || !attachments_deleted_supported(tx, &id)? {
             continue;
         }
-        let snapshot = parse_snapshot(&purged_of_best_effort(&stamps)?)?;
+        let Ok(raw_snapshot) = purged_of_best_effort(&stamps) else {
+            log::warn!("sync purge: skipping trashed message with unreadable hlc_json");
+            continue;
+        };
+        let Ok(snapshot) = parse_snapshot(&raw_snapshot) else {
+            log::warn!("sync purge: skipping trashed message with invalid purge snapshot");
+            continue;
+        };
         enqueue(
             tx,
             keys,
@@ -153,6 +160,21 @@ fn queue_messages(
         queued += 1;
     }
     Ok(queued)
+}
+
+pub(crate) fn attachments_deleted_supported(
+    tx: &Transaction<'_>,
+    message_id: &str,
+) -> Result<bool, StoreError> {
+    let mut query = tx
+        .prepare_cached("SELECT hlc_json FROM attachment WHERE message_id = ?1")
+        .map_err(write_err)?;
+    let stamps: Vec<String> = query
+        .query_map([message_id], |row| row.get(0))
+        .map_err(write_err)?
+        .collect::<Result<_, _>>()
+        .map_err(write_err)?;
+    Ok(stamps.iter().all(|raw| deleted_group_supported(raw)))
 }
 
 fn enqueue(

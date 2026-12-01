@@ -103,7 +103,7 @@ pub(super) fn apply(
     }
     match entity {
         Entity::Message => remove_message(tx, id, preserve.then_some("purged"), true, at)?,
-        Entity::Chat if preserve => remove_chat_family(tx, id, snapshot, at)?,
+        Entity::Chat => remove_chat_family(tx, id, snapshot, preserve, at)?,
         _ => {}
     }
     if entity != Entity::Message {
@@ -192,6 +192,7 @@ fn remove_chat_family(
     tx: &Transaction<'_>,
     id: &str,
     snapshot: &Snapshot,
+    preserve: bool,
     at: i64,
 ) -> Result<(), StoreError> {
     let ids = ids_of(tx, Entity::Message, "chat_id", id)?;
@@ -203,13 +204,29 @@ fn remove_chat_family(
             .get("placement")
             .is_some_and(|placement| is_chat_child(&placement.hlc, snapshot))
         {
-            quarantine(tx, Entity::Message, &child, &record, at, "purged")?;
-            remove_message(tx, &child, Some("purged"), false, at)?;
+            let keep = preserve || has_unacked_upsert(tx, Entity::Message, &child)?;
+            if keep {
+                quarantine(tx, Entity::Message, &child, &record, at, "purged")?;
+            } else {
+                hold_child(tx, Entity::Message, &child, id, &record, at)?;
+            }
+            remove_message(tx, &child, keep.then_some("purged"), !keep, at)?;
             tx.execute("DELETE FROM change_outbox WHERE entity = 'message' AND entity_id = ?1 AND kind = 'upsert' AND acked_seq IS NULL",
                 [child]).map_err(write_err)?;
         }
     }
     Ok(())
+}
+
+fn has_unacked_upsert(tx: &Transaction<'_>, entity: Entity, id: &str) -> Result<bool, StoreError> {
+    tx.prepare_cached(
+        "SELECT 1 FROM change_outbox WHERE entity = ?1 AND entity_id = ?2 AND kind = 'upsert' AND acked_seq IS NULL LIMIT 1",
+    )
+    .map_err(write_err)?
+    .query_row((entity.table(), id), |_| Ok(()))
+    .optional()
+    .map_err(write_err)
+    .map(|found| found.is_some())
 }
 
 fn ids_of(

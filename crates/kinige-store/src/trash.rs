@@ -182,7 +182,9 @@ impl Store {
             if target.deleted_at.is_none() {
                 return Err(StoreError::NotInTrash);
             }
-            if !deleted_group_supported(&target.hlc_json) {
+            if !deleted_group_supported(&target.hlc_json)
+                || !crate::sync_purge::attachments_deleted_supported(&tx, &id)?
+            {
                 return Err(StoreError::ReadOnly);
             }
             if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {

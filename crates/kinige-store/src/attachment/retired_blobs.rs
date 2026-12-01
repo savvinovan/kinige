@@ -70,8 +70,9 @@ pub(crate) fn confirm_pull(
         .map_err(write_err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(write_err)?;
+    let pruned = discard_stale_upserts(tx, id, &core.hlc)?;
     if candidates.is_empty() {
-        return Ok(false);
+        return Ok(pruned);
     }
     let raw: Value = serde_json::from_str(&core.raw).map_err(|_| invalid())?;
     let winner = raw
@@ -82,7 +83,6 @@ pub(crate) fn confirm_pull(
     let generation = get_state(tx, "generation")
         .map_err(write_err)?
         .ok_or_else(invalid)?;
-    let mut pruned = false;
     for (previous, candidate, stamp) in candidates {
         if candidate == winner {
             queue(tx, &previous, &generation)?;
@@ -91,13 +91,16 @@ pub(crate) fn confirm_pull(
                 queue(tx, &previous, &generation)?;
             }
             queue(tx, &candidate, &generation)?;
-            pruned |= discard_losing_upserts(tx, id, &stamp)?;
         }
     }
     Ok(pruned)
 }
 
-fn discard_losing_upserts(tx: &Transaction<'_>, id: &str, stamp: &str) -> Result<bool, StoreError> {
+fn discard_stale_upserts(
+    tx: &Transaction<'_>,
+    id: &str,
+    winner_hlc: &str,
+) -> Result<bool, StoreError> {
     let mut statement = tx
         .prepare_cached(
             "SELECT op_id, envelope FROM change_outbox
@@ -118,7 +121,7 @@ fn discard_losing_upserts(tx: &Transaction<'_>, id: &str, stamp: &str) -> Result
         if header
             .groups
             .get("core")
-            .is_some_and(|group| group.h == stamp)
+            .is_some_and(|group| group.h.as_str() < winner_hlc)
         {
             removed.push(row.get::<_, String>(0).map_err(write_err)?);
         }

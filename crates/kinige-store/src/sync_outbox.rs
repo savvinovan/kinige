@@ -301,7 +301,7 @@ impl Store {
                     AND p.entity = CASE WHEN t.entity = 'message' THEN 'chat' ELSE 'message' END \
                     WHERE t.entity = o.entity AND t.id = o.entity_id)) AND \
                     (?2 IS NULL OR (kind = 'upsert' AND entity = 'attachment') = ?2) \
-                    ORDER BY skew_observed_at IS NOT NULL, rowid LIMIT ?1")
+                    ORDER BY skew_observed_at IS NOT NULL, kind = 'purged', rowid LIMIT ?1")
                 .map_err(read_err)?;
             let mut rows = rows.query((limit.min(1000), require_file)).map_err(read_err)?;
             let mut selected = Vec::new();

@@ -175,11 +175,12 @@ impl Repair<'_, '_> {
             Kind::Purged => self.purge(entity, &mut rewritten)?,
         }
         rewritten.header.op = Uuid::new_v4().to_string();
-        insert_operation(self.tx, self.keys, entity, rewritten, self.at)?;
+        // Delete before inserting so a rewritten `Kind::Purged` does not collide with `change_outbox_pending_purge`.
         self.tx.execute(
             "DELETE FROM change_outbox WHERE op_id = ?1 AND acked_seq IS NULL AND skew_observed_at IS NOT NULL",
             [&original.header.op],
         ).map_err(write_err)?;
+        insert_operation(self.tx, self.keys, entity, rewritten, self.at)?;
         Ok(())
     }
 

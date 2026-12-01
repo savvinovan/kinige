@@ -39,7 +39,7 @@ impl SyncRunner {
         if status.state == BlobState::Published && status.size != blob.ciphertext_size {
             return Err(HttpError::BadResponse.into());
         }
-        let unavailable = matches!(status.state, BlobState::None | BlobState::Deleted);
+        let unavailable = status.state != BlobState::Published;
         let store = self.store.clone();
         local(move || store.record_sync_blob_probe(position, &blob, unavailable, &Now::system()))
             .await?;
@@ -121,15 +121,20 @@ impl SyncRunner {
         let already_published = status.state == BlobState::Published;
         if status.state == BlobState::Deleted {
             let store = self.store.clone();
-            let repaired = local(move || {
-                let blob = store.sync_blob(&operation.header.id)?;
-                if blob.remote_id != id {
-                    return Ok(false);
-                }
-                store.replace_retired_blob(position, &blob, &Now::system())
-            })
+            let op_id = row.op_id.clone();
+            let handled = local(
+                move || match store.sync_blob_for_upload(&operation.header.id) {
+                    Ok(blob) if blob.remote_id == id => {
+                        store.replace_retired_blob(position, &blob, &Now::system())
+                    }
+                    Ok(_) | Err(StoreError::AttachmentNotFound) => {
+                        store.discard_obsolete_attachment_upsert(&op_id, &operation.header.id, id)
+                    }
+                    Err(error) => Err(error),
+                },
+            )
             .await?;
-            if repaired {
+            if handled {
                 return Ok(false);
             }
             return Err(HttpError::Rejected(Rejection::Gone).into());
@@ -141,11 +146,22 @@ impl SyncRunner {
             true
         } else {
             let store = self.store.clone();
+            let op_id = row.op_id.clone();
             let ciphertext = local(move || {
-                let blob = store.sync_blob(&operation.header.id)?;
-                if blob.remote_id != id || blob.ciphertext_size != size {
-                    return Err(StoreError::AttachmentNotFound);
-                }
+                let blob = match store.sync_blob_for_upload(&operation.header.id) {
+                    Ok(blob) if blob.remote_id == id && blob.ciphertext_size == size => blob,
+                    Ok(_) | Err(StoreError::AttachmentNotFound) => {
+                        if store.discard_obsolete_attachment_upsert(
+                            &op_id,
+                            &operation.header.id,
+                            id,
+                        )? {
+                            return Ok(None);
+                        }
+                        return Err(StoreError::AttachmentNotFound);
+                    }
+                    Err(error) => return Err(error),
+                };
                 let (spool, saved) = store.prepare_sync_blob_upload(&blob)?;
                 let offset = if saved && status.size == size {
                     status.received
@@ -160,12 +176,15 @@ impl SyncRunner {
                     .map_err(|_| StoreError::AttachmentUnreadable)?;
                 file.read_exact(&mut ciphertext)
                     .map_err(|_| StoreError::AttachmentUnreadable)?;
-                Ok((ciphertext, offset))
+                Ok(Some((ciphertext, offset)))
             })
             .await?;
+            let Some((bytes, offset)) = ciphertext else {
+                return Ok(false);
+            };
             let status = self
                 .http
-                .upload_blob_chunk(&self.session.token, id, size, ciphertext.1, ciphertext.0)
+                .upload_blob_chunk(&self.session.token, id, size, offset, bytes)
                 .await?;
             status.state == BlobState::Published
         };

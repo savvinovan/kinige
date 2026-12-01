@@ -57,12 +57,53 @@ impl Store {
 
     /// Resolves an attachment to the current blob identity. A later install rechecks it against the writer.
     pub fn sync_blob(&self, attachment_id: &str) -> Result<SyncBlob, StoreError> {
-        Ok(self.read(|conn| material(conn, attachment_id))?.attachment)
+        Ok(self
+            .read(|conn| material(conn, attachment_id, false))?
+            .attachment)
+    }
+
+    /// Resolves a live or soft-deleted attachment for an already-queued upload.
+    pub fn sync_blob_for_upload(&self, attachment_id: &str) -> Result<SyncBlob, StoreError> {
+        Ok(self
+            .read(|conn| material(conn, attachment_id, true))?
+            .attachment)
+    }
+
+    /// Drops an unacked attachment upsert whose local row is gone or now references another blob.
+    pub fn discard_obsolete_attachment_upsert(
+        &self,
+        op_id: &str,
+        attachment_id: &str,
+        expected_remote_id: Uuid,
+    ) -> Result<bool, StoreError> {
+        let (op_id, attachment_id) = (op_id.to_string(), attachment_id.to_string());
+        self.write(move |conn| {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            let obsolete = match material(&tx, &attachment_id, true) {
+                Ok(current) => current.attachment.remote_id != expected_remote_id,
+                Err(StoreError::AttachmentNotFound) => true,
+                Err(error) => return Err(error),
+            };
+            if !obsolete {
+                return Ok(false);
+            }
+            let deleted = tx
+                .execute(
+                    "DELETE FROM change_outbox WHERE op_id = ?1 AND entity = 'attachment' \
+                     AND entity_id = ?2 AND kind = 'upsert' AND acked_seq IS NULL",
+                    (&op_id, &attachment_id),
+                )
+                .map_err(write_err)?;
+            tx.commit().map_err(write_err)?;
+            Ok(deleted > 0)
+        })
     }
 
     /// The upload spool is stable across restarts. The second value says whether a saved spool already existed.
     pub fn prepare_sync_blob_upload(&self, blob: &SyncBlob) -> Result<(PathBuf, bool), StoreError> {
-        let material = self.read(|conn| material(conn, &blob.attachment_id))?;
+        let material = self.read(|conn| material(conn, &blob.attachment_id, true))?;
         if material.attachment != *blob {
             return Err(StoreError::AttachmentNotFound);
         }
@@ -118,7 +159,7 @@ impl Store {
         blob: &SyncBlob,
         ciphertext: impl Read,
     ) -> Result<(), StoreError> {
-        let current = self.read(|conn| material(conn, &blob.attachment_id))?;
+        let current = self.read(|conn| material(conn, &blob.attachment_id, false))?;
         if current.attachment != *blob {
             return Err(StoreError::AttachmentNotFound);
         }
@@ -185,21 +226,40 @@ impl Store {
     }
 }
 
-fn material(conn: &Connection, attachment_id: &str) -> Result<Material, StoreError> {
+fn material(
+    conn: &Connection,
+    attachment_id: &str,
+    include_deleted: bool,
+) -> Result<Material, StoreError> {
     if !is_uuid_v4(attachment_id) {
         return Err(StoreError::AttachmentNotFound);
     }
-    let row = conn.query_row(
+    let query = if include_deleted {
         "SELECT a.remote_blob_id, a.byte_size, a.sha256, a.blob_key, a.filename, a.kind, a.mime, \
          json_extract(a.hlc_json, '$.core.h'), l.file_name FROM attachment a LEFT JOIN attachment_local l \
-         ON a.id = l.attachment_id AND l.state = 'local' WHERE a.id = ?1 AND a.deleted_at IS NULL",
-        [attachment_id],
-        |row| Ok((
-            row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?,
-            BlobKey::from_lower_hex(row.get_ref(3)?.as_str()?.as_bytes()), row.get(4)?,
-            row.get::<_, String>(5)?, row.get(6)?, row.get(7)?, row.get(8)?,
-        )),
-    ).optional().map_err(read_err)?.ok_or(StoreError::AttachmentNotFound)?;
+         ON a.id = l.attachment_id AND l.state = 'local' WHERE a.id = ?1"
+    } else {
+        "SELECT a.remote_blob_id, a.byte_size, a.sha256, a.blob_key, a.filename, a.kind, a.mime, \
+         json_extract(a.hlc_json, '$.core.h'), l.file_name FROM attachment a LEFT JOIN attachment_local l \
+         ON a.id = l.attachment_id AND l.state = 'local' WHERE a.id = ?1 AND a.deleted_at IS NULL"
+    };
+    let row = conn
+        .query_row(query, [attachment_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, String>(2)?,
+                BlobKey::from_lower_hex(row.get_ref(3)?.as_str()?.as_bytes()),
+                row.get(4)?,
+                row.get::<_, String>(5)?,
+                row.get(6)?,
+                row.get(7)?,
+                row.get(8)?,
+            ))
+        })
+        .optional()
+        .map_err(read_err)?
+        .ok_or(StoreError::AttachmentNotFound)?;
     let (id, byte_size, sha256, key, filename, kind, mime, stamp, file_name) = row;
     let byte_size = u64::try_from(byte_size).map_err(|_| StoreError::AttachmentUnreadable)?;
     if !is_uuid_v7(&id) || byte_size > MAX_FILE_BYTES || !is_hex64(&sha256) {
