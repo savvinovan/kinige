@@ -18,12 +18,12 @@ pub(crate) use tests::MemoryVault;
 use crate::http::{ACCOUNT_CAP, HttpError, SyncHttp, Token};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use kinige_crypto::ids::normalize_login;
 use kinige_crypto::keys::{self, SALT_LEN};
 use kinige_crypto::secret::{AuthKey, KekPw, Password, RcAuthKey, SecretBytes};
 use kinige_crypto::words::Words;
 use kinige_crypto::wrap::{WRAP_LEN, unwrap_pw};
 use kinige_crypto::{AccountId, CryptoError, Dek, Profile};
+use saved::{blocking, fixed, login_id, take_token};
 use serde::Deserialize;
 use std::fmt;
 use std::sync::Arc;
@@ -203,15 +203,25 @@ impl Accounts {
         if saved.as_ref().is_some_and(|saved| saved.login() != login) {
             return Err(AccountError::WrongAccount);
         }
+        let mut clear_superseded_change = false;
         if let Some(stored) = self.load(SecretSlot::PendingCredentials).await? {
-            let previous = previous.ok_or(AccountError::Pending)?;
-            reissue::check_account(self.http.endpoint(), &stored, previous)?;
+            if saved
+                .as_ref()
+                .is_some_and(|s| password::is_pending_for(self.http.endpoint(), &stored, s))
+            {
+                clear_superseded_change = true;
+            } else {
+                reissue::check_account(
+                    self.http.endpoint(),
+                    &stored,
+                    previous.ok_or(AccountError::Pending)?,
+                )?;
+            }
         }
         let proof = self
             .prove(&login, password, saved.as_ref().map(SavedAccount::profile))
             .await?;
-        let expected =
-            expected_account.or_else(|| offline.map(|session| session.account_id.as_str()));
+        let expected = expected_account.or_else(|| offline.map(|s| s.account_id.as_str()));
         let session = self
             .login_with_proof(login, previous, expected, &proof)
             .await?;
@@ -219,6 +229,9 @@ impl Accounts {
             saved.verify_key(&session.account_id, &session.dek)?;
         }
         self.save_session(&session).await?;
+        if clear_superseded_change {
+            self.forget(SecretSlot::PendingCredentials).await?;
+        }
         Ok(session)
     }
 
@@ -364,34 +377,4 @@ struct LoginReply {
     token: String,
     #[serde(rename = "cred_version")]
     credential_version: u64,
-}
-
-pub(super) fn login_id(raw: &str) -> Result<String, AccountError> {
-    normalize_login(raw)
-        .filter(|login| login.len() <= 254)
-        .ok_or(AccountError::InvalidLogin)
-}
-
-pub(super) fn fixed<const N: usize>(encoded: &str) -> Result<[u8; N], HttpError> {
-    if encoded.len() > N.div_ceil(3) * 4 {
-        return Err(HttpError::BadResponse);
-    }
-    URL_SAFE_NO_PAD
-        .decode(encoded)
-        .map_err(|_| HttpError::BadResponse)?
-        .try_into()
-        .map_err(|_| HttpError::BadResponse)
-}
-
-pub(super) fn take_token(raw: String) -> Result<Token, HttpError> {
-    let raw = SecretBytes::new(raw.into_bytes());
-    Token::from_base64(std::str::from_utf8(raw.as_slice()).map_err(|_| HttpError::BadResponse)?)
-}
-
-pub(super) async fn blocking<T: Send + 'static>(
-    task: impl FnOnce() -> Result<T, AccountError> + Send + 'static,
-) -> Result<T, AccountError> {
-    tokio::task::spawn_blocking(task)
-        .await
-        .map_err(|_| AccountError::Worker)?
 }

@@ -245,6 +245,7 @@
       },
       "prepare": "Prepare recovery words",
       "continue": "Continue",
+      "discardPending": "Discard prepared kit",
       "working": "Working with your account…",
       "newPassword": "New password",
       "currentPassword": "Current password",

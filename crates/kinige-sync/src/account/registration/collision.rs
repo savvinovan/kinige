@@ -193,4 +193,52 @@ mod tests {
                 .is_none()
         );
     }
+
+    #[tokio::test]
+    async fn rejected_registration_can_be_discarded_while_unrejected_saved_cannot() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let vault = Arc::new(MemoryVault::default());
+        let accounts = Accounts::new(
+            SyncHttp::with_base(&endpoint, false).unwrap(),
+            vault.clone(),
+        );
+        accounts
+            .prepare_registration(
+                "taken@example.test",
+                Password::new(b"synthetic pw".to_vec()),
+            )
+            .await
+            .unwrap();
+        assert!(
+            accounts
+                .save_registration_words(|_| Ok(true))
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            accounts.discard_rejected_registration().await,
+            Err(AccountError::Pending),
+            "unrejected saved registration cannot be discarded"
+        );
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_request(&mut socket, "POST /v1/register HTTP/1.1\r\n").await;
+            reply_status(&mut socket, "409 Conflict", r#"{"error":"login_taken"}"#).await;
+        });
+        assert!(matches!(
+            accounts.submit_registration().await,
+            Err(AccountError::Http(HttpError::Rejected(
+                Rejection::LoginTaken
+            )))
+        ));
+        accounts.discard_rejected_registration().await.unwrap();
+        assert!(
+            vault
+                .load(SecretSlot::PendingCredentials)
+                .unwrap()
+                .is_none()
+        );
+        server.await.unwrap();
+    }
 }

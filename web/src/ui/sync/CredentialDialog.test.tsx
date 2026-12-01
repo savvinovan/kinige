@@ -153,4 +153,49 @@ describe("desktop credentials", () => {
     expect(await within(dialog).findByText("Your previous password is still active.")).toBeInTheDocument();
     expect(flow.act).toHaveBeenNthCalledWith(2, { kind: "settlePasswordChange", password: "old", previous: true });
   });
+
+  it("allows discarding a saved-but-unsent recovery or rejected registration, while preserving the guard on sent recovery", async () => {
+    const unsent = context();
+    unsent.options.pending = { stage: "recoverSaved", server, login: "fixture" };
+    unsent.act.mockImplementation(async () => {
+      unsent.options.pending = null;
+      return { kind: "updated" };
+    });
+    const rendered = unsent.open();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue account recovery" }));
+    const dialog = screen.getByRole("dialog", { name: "Recover an account" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard prepared kit" }));
+    await waitFor(() => expect(unsent.act).toHaveBeenCalledWith({ kind: "discardPendingKit" }));
+    rendered.unmount();
+
+    const sent = context();
+    sent.options.pending = { stage: "recoverSent", server, login: "fixture" };
+    const sentRendered = sent.open();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue account recovery" }));
+    const sentDialog = screen.getByRole("dialog", { name: "Recover an account" });
+    expect(within(sentDialog).queryByRole("button", { name: "Discard prepared kit" })).not.toBeInTheDocument();
+    sentRendered.unmount();
+
+    const loginTaken = context();
+    loginTaken.options.pending = { stage: "registerLoginTaken", server, login: "fixture" };
+    loginTaken.act.mockResolvedValue({ kind: "updated" });
+    const regRendered = loginTaken.open();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue account creation" }));
+    const regDialog = screen.getByRole("dialog", { name: "Create an account" });
+    fireEvent.click(within(regDialog).getByRole("button", { name: "Discard prepared kit" }));
+    await waitFor(() => expect(loginTaken.act).toHaveBeenCalledWith({ kind: "discardPendingKit" }));
+    regRendered.unmount();
+  });
+
+  it("keeps Sign in reachable when loginRequired coincides with a pending password change, and shows Sync now when blocked", async () => {
+    const flow = context({ status: "loginRequired", server, login: "fixture", fileCredentials: false });
+    flow.options.pending = { stage: "changePassword", server, login: null };
+    const rendered = flow.open();
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    rendered.unmount();
+
+    const blocked = context({ status: "blocked", server, login: "fixture", fileCredentials: false });
+    blocked.open();
+    expect(await screen.findByRole("button", { name: "Sync now" })).toBeInTheDocument();
+  });
 });

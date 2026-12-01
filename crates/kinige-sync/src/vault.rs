@@ -103,22 +103,24 @@ impl SecretVault for NativeVault {
         #[cfg(target_os = "linux")]
         return match (slot, result) {
             (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(Some(secret))) => {
-                self.fallback.remove(slot_name(slot))?;
+                let _ = self.fallback.remove(slot_name(slot));
                 self.show_fallback(slot, false);
                 Ok(Some(secret))
             }
             (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(None)) => {
                 let Some(secret) = self.fallback.read(slot_name(slot))? else {
+                    self.show_fallback(slot, false);
                     return Ok(None);
                 };
                 native::replace(&self.service, slot_name(slot), &secret)?;
-                self.fallback.remove(slot_name(slot))?;
+                let _ = self.fallback.remove(slot_name(slot));
                 self.show_fallback(slot, false);
                 Ok(Some(secret))
             }
             (SecretSlot::Session | SecretSlot::DeviceIdentity, Err(VaultError::Unsupported)) => {
-                self.show_fallback(slot, true);
-                self.fallback.read(slot_name(slot))
+                let found = self.fallback.read(slot_name(slot))?;
+                self.show_fallback(slot, found.is_some());
+                Ok(found)
             }
             (SecretSlot::PendingCredentials, Err(VaultError::Unsupported)) => Ok(None),
             (_, result) => result,
@@ -136,7 +138,7 @@ impl SecretVault for NativeVault {
         #[cfg(target_os = "linux")]
         return match (slot, result) {
             (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(())) => {
-                self.fallback.remove(slot_name(slot))?;
+                let _ = self.fallback.remove(slot_name(slot));
                 self.show_fallback(slot, false);
                 Ok(())
             }
@@ -159,7 +161,13 @@ impl SecretVault for NativeVault {
             (
                 SecretSlot::Session | SecretSlot::DeviceIdentity,
                 Ok(()) | Err(VaultError::Unsupported),
-            ) => self.fallback.remove(slot_name(slot)),
+            ) => {
+                let removed = self.fallback.remove(slot_name(slot));
+                if removed.is_ok() {
+                    self.show_fallback(slot, false);
+                }
+                removed
+            }
             (_, result) => result,
         };
         #[cfg(not(target_os = "linux"))]

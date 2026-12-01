@@ -61,6 +61,7 @@ pub enum CredentialAction {
         old_words: Option<String>,
     },
     DiscardUnsavedKit,
+    DiscardPendingKit,
     RenameRegistration {
         login: String,
     },

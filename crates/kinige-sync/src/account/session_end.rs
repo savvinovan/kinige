@@ -27,6 +27,13 @@ impl SavedAccount {
         }
     }
 
+    pub(super) fn account_id(&self) -> &str {
+        match self {
+            Self::Active(session) => &session.account_id,
+            Self::Offline(session) => &session.account_id,
+        }
+    }
+
     pub(super) fn login(&self) -> &str {
         match self {
             Self::Active(session) => &session.login,

@@ -7,7 +7,7 @@ use super::{
     AccountError, Accounts, SavedAccount, SecretSlot, Session, blocking, fixed, login_id,
     take_token,
 };
-use crate::http::{ACCOUNT_CAP, HttpError};
+use crate::http::{ACCOUNT_CAP, HttpError, Rejection};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kinige_crypto::keys;
@@ -95,6 +95,20 @@ impl Accounts {
         Ok(())
     }
 
+    /// Discards a prepared recovery that has never been sent to the server (whether saved or not).
+    /// Preserves the guard on an already-sent recovery (`SENT`).
+    pub async fn discard_unsent_recovery(&self) -> Result<(), AccountError> {
+        let mut memory = self.mutation.lock().await;
+        let stored = self.recovery_record().await?;
+        let (pending, _) = self.recovery_prepared(&stored)?;
+        if pending.flags & SENT != 0 {
+            return Err(AccountError::Pending);
+        }
+        self.forget(SecretSlot::PendingCredentials).await?;
+        *memory = Default::default();
+        Ok(())
+    }
+
     /// The old recovery verifier is never saved. After restart it is obtained from the old words again.
     pub async fn reenter_old_recovery_words(
         &self,
@@ -107,13 +121,17 @@ impl Accounts {
             return Err(AccountError::SaveRequired);
         }
         let (auth, kek) = recovery_proof(&old_words)?;
-        let (reply, dek) = self.recovery_fetch(prepared.login, &auth, &kek).await?;
-        let saved = prepared.dek(pending.version)?;
-        if reply.account_id != pending.account
-            || saved.key_id() != dek.key_id()
-            || !saved.key().ct_eq(dek.key())
-        {
-            return Err(AccountError::WrongAccount);
+        // For an already-sent recovery, skip `/v1/recovery/fetch`: if the server already rotated the
+        // recovery key, `/v1/recovery/fetch` returns 401 and would block idempotent replay of `POST /v1/recovery`.
+        if pending.flags & SENT == 0 {
+            let (reply, dek) = self.recovery_fetch(prepared.login, &auth, &kek).await?;
+            let saved = prepared.dek(pending.version)?;
+            if reply.account_id != pending.account
+                || saved.key_id() != dek.key_id()
+                || !saved.key().ct_eq(dek.key())
+            {
+                return Err(AccountError::WrongAccount);
+            }
         }
         memory.old_recovery = Some(auth);
         Ok(())
@@ -148,10 +166,26 @@ impl Accounts {
             )
             .await?;
         }
-        let reply: Receipt = self
+        let reply: Receipt = match self
             .http
             .json_bytes(&["recovery"], None, bytes, ACCOUNT_CAP)
-            .await?;
+            .await
+        {
+            Ok(reply) => reply,
+            Err(
+                error @ (HttpError::Auth
+                | HttpError::Rejected(
+                    Rejection::ProfileDowngrade | Rejection::PackageMismatch,
+                )),
+            ) => {
+                // Server checks `rc_hash == new_rc` before `old_rc` and profile checks, so these
+                // rejections prove this prepared kit is not active on the server.
+                self.forget(SecretSlot::PendingCredentials).await?;
+                *memory = Default::default();
+                return Err(error.into());
+            }
+            Err(error) => return Err(error.into()),
+        };
         if reply.cred_version < 2 {
             return Err(HttpError::BadResponse.into());
         }

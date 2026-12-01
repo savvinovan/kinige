@@ -20,7 +20,7 @@
 
 .sync-account__words {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-8) + var(--space-7)), 1fr));
   gap: var(--space-1) var(--space-5);
   margin: 0;
   padding-inline-start: var(--space-5);
@@ -39,7 +39,7 @@
 .sync-account__found li {
   display: grid;
   gap: var(--space-2);
-  border-block-end: 1px solid var(--color-border-divider);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-divider);
   padding-block-end: var(--space-3);
 }
 

@@ -204,10 +204,10 @@ pub(crate) fn message_group_confirmed(
     server_known: bool,
 ) -> Result<bool, StoreError> {
     let groups: BTreeMap<String, GroupStamp> = serde_json::from_str(hlc_json)
-        .map_err(|_| StoreError::Write("invalid saved sync stamps".into()))?;
+        .map_err(|_| StoreError::Internal("invalid saved sync stamps".into()))?;
     let stamp = groups
         .get(group)
-        .ok_or_else(|| StoreError::Write("saved sync group is missing its stamp".into()))?;
+        .ok_or_else(|| StoreError::Internal("saved sync group is missing its stamp".into()))?;
     version_confirmed(tx, id, group, &stamp.h, server_known)
 }
 
@@ -219,7 +219,7 @@ pub(crate) fn version_confirmed(
     server_known: bool,
 ) -> Result<bool, StoreError> {
     let (_, author) = kinige_domain::hlc::parse(stamp)
-        .map_err(|_| StoreError::Write("invalid saved sync stamp".into()))?;
+        .map_err(|_| StoreError::Internal("invalid saved sync stamp".into()))?;
     let device = get_state(tx, "device_id")
         .map_err(write_err)?
         .ok_or_else(|| StoreError::Write("the journal has no device id".into()))?;

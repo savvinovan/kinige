@@ -1,9 +1,11 @@
 //! Private records for the platform secret vault. Neither the durable payload nor its decoded keys implement `Debug`.
 
-use super::{AccountError, OfflineSession, SavedAccount, Session, VaultError, login_id};
+use super::{AccountError, OfflineSession, SavedAccount, Session, VaultError};
 use crate::Token;
+use crate::http::HttpError;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use kinige_crypto::ids::normalize_login;
 use kinige_crypto::secret::{DekKey, SecretBytes};
 use kinige_crypto::{AccountId, Dek, Profile};
 use serde::{Deserialize, Serialize};
@@ -113,4 +115,34 @@ pub(super) fn endpoint(bytes: &SecretBytes) -> Result<&str, AccountError> {
 
 pub(super) fn corrupt() -> AccountError {
     VaultError::Corrupt.into()
+}
+
+pub(super) fn login_id(raw: &str) -> Result<String, AccountError> {
+    normalize_login(raw)
+        .filter(|login| login.len() <= 254)
+        .ok_or(AccountError::InvalidLogin)
+}
+
+pub(super) fn fixed<const N: usize>(encoded: &str) -> Result<[u8; N], HttpError> {
+    if encoded.len() > N.div_ceil(3) * 4 {
+        return Err(HttpError::BadResponse);
+    }
+    URL_SAFE_NO_PAD
+        .decode(encoded)
+        .map_err(|_| HttpError::BadResponse)?
+        .try_into()
+        .map_err(|_| HttpError::BadResponse)
+}
+
+pub(super) fn take_token(raw: String) -> Result<Token, HttpError> {
+    let raw = SecretBytes::new(raw.into_bytes());
+    Token::from_base64(std::str::from_utf8(raw.as_slice()).map_err(|_| HttpError::BadResponse)?)
+}
+
+pub(super) async fn blocking<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, AccountError> + Send + 'static,
+) -> Result<T, AccountError> {
+    tokio::task::spawn_blocking(task)
+        .await
+        .map_err(|_| AccountError::Worker)?
 }

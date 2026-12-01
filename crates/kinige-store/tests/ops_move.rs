@@ -54,11 +54,12 @@ fn moving_rewrites_only_placement_keeps_the_day_and_writes_no_revision_in_both_b
     let c = columns(dir.path(), &id);
     assert_eq!(c["placement_base"], json!(null));
     assert_eq!(c["placement_supersedes"], json!(format!(r#"["{h0}"]"#)));
+    let h1 = group_hlc(dir.path(), "message", &id, "placement");
     let after = groups(dir.path(), "message", &id);
     assert_eq!(
         after["placement"],
         format!(
-            r#"{{"base":null,"chat_id":"{books}","journal_date":"2026-10-21","supersedes":["{h0}"]}}"#
+            r#"{{"base":null,"chat_id":"{books}","journal_date":"2026-10-21","supersedes":["{h0}"],"vv":["{h1}"]}}"#
         )
     );
     for name in ["core", "body", "flags", "deleted"] {
@@ -72,7 +73,6 @@ fn moving_rewrites_only_placement_keeps_the_day_and_writes_no_revision_in_both_b
     assert_columns_match_groups(dir.path(), &id);
 
     // A version confirmed by the server: base = its HLC, supersedes is empty.
-    let h1 = group_hlc(dir.path(), "message", &id, "placement");
     raw(dir.path())
         .execute("UPDATE message SET server_known = 1 WHERE id = ?1", [&id])
         .unwrap();

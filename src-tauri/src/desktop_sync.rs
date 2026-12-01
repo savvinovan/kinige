@@ -98,7 +98,7 @@ pub(crate) fn start<R: Runtime>(app: &AppHandle<R>) {
     tauri::async_runtime::spawn(async move {
         let device = app.state::<DesktopSync>();
         let mut runtime = device.runtime.lock().await;
-        if runtime.worker.is_some() {
+        if runtime.worker.is_some() || runtime.account.is_some() {
             return;
         }
         let Ok((true, account)) = local({
@@ -134,8 +134,12 @@ pub(crate) fn sync_status(sync: State<'_, DesktopSync>) -> SyncView {
 }
 
 #[tauri::command]
-pub(crate) fn sync_now(sync: State<'_, DesktopSync>) {
-    sync.wake.notify_one();
+pub(crate) fn sync_now<R: Runtime>(app: AppHandle<R>, sync: State<'_, DesktopSync>) {
+    if sync.view().status == SyncStatus::Blocked && app.try_state::<Store>().is_some() {
+        start(&app);
+    } else {
+        sync.wake.notify_one();
+    }
 }
 
 #[tauri::command]

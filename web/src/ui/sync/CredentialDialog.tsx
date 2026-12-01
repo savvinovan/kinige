@@ -56,8 +56,13 @@ export function CredentialDialog({ api, mode, view, options, onOptions, onFinish
       }
       if (result.kind === "prepared") {
         setWords(result.phrase.split(/\s+/));
-      } else if ((result.kind === "kitSave" && result.saved) || action.kind === "discardUnsavedKit") {
+      } else if (
+        (result.kind === "kitSave" && result.saved)
+        || action.kind === "discardUnsavedKit"
+        || action.kind === "discardPendingKit"
+      ) {
         setWords([]);
+        if (action.kind === "discardPendingKit") setNeedPreviousWords(false);
       }
     } catch (reason) {
       failure = errorCode(reason);
@@ -97,7 +102,10 @@ export function CredentialDialog({ api, mode, view, options, onOptions, onFinish
             {mode !== "change" ? <StatusNote icon="alert" tone="error">{t("sync.words.warning")}</StatusNote> : null}
             {!stage ? <PrepareCredentialsForm {...form} mode={mode} view={view} min={options.minPasswordChars} /> : null}
             {stage === "registerLoginTaken" || stage === "registerIdTaken" ? (
-              <RenewRegistrationForm {...form} login={options.pending?.login ?? ""} withWords={stage === "registerIdTaken"} />
+              <>
+                <RenewRegistrationForm {...form} login={options.pending?.login ?? ""} withWords={stage === "registerIdTaken"} />
+                <Button variant="secondary" disabled={busy} onClick={() => void run({ kind: "discardPendingKit" })}>{t("sync.credentials.discardPending")}</Button>
+              </>
             ) : null}
             {unsaved ? (
               <>
@@ -121,6 +129,9 @@ export function CredentialDialog({ api, mode, view, options, onOptions, onFinish
                 ) : (
                   <Button variant="secondary" disabled={busy} onClick={() => void run({ kind: "confirmKit", oldWords: null })}>{t("sync.words.confirm")}</Button>
                 )}
+                {stage === "recoverSaved" ? (
+                  <Button variant="secondary" disabled={busy} onClick={() => void run({ kind: "discardPendingKit" })}>{t("sync.credentials.discardPending")}</Button>
+                ) : null}
               </>
             ) : null}
             {stage === "changePassword" ? <SettleCredentialsForm {...form} recovery={false} /> : null}

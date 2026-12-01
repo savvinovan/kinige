@@ -35,6 +35,7 @@ pub(crate) fn confirm_database_upgrade<R: Runtime>(
     if app.try_state::<Store>().is_some() || !recovery.upgrade.begin() {
         return Err(ApiError::from(ErrorCode::Internal));
     }
+    recovery.corruption.store(false, SeqCst);
     match crate::resume_after_restore(&app) {
         Ok(()) => recovery.upgrade.0.store(NOT_REQUIRED, SeqCst),
         Err(StoreError::Corrupt(_)) => {

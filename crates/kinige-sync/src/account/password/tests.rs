@@ -170,3 +170,128 @@ async fn a_lost_password_change_recovers_by_logging_in_without_resending_the_cha
     .unwrap();
     assert!(from_new.key().ct_eq(session.dek.key()));
 }
+
+#[tokio::test]
+async fn superseded_password_change_allows_authenticated_login_and_clears_marker() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let http = SyncHttp::with_base(&endpoint, false).unwrap();
+    let vault = Arc::new(MemoryVault::default());
+    let accounts = Accounts::new(http.clone(), vault.clone());
+    let id = Uuid::new_v4();
+    let account = AccountId::from_bytes(*id.as_bytes());
+    let dek = Dek::generate(1).unwrap();
+    let session = Session {
+        account_id: id.to_string(),
+        login: "fixture".into(),
+        profile: Profile::P1,
+        credential_version: 4,
+        dek: dek.clone(),
+        token: take_token(URL_SAFE_NO_PAD.encode([6; 32])).unwrap(),
+    };
+    accounts.save_session(&session).await.unwrap();
+    // Simulate a pending password change at version 4 with salt_a, then another device superseding with salt_b at version 6.
+    let marker = pending::pack(
+        CHANGE,
+        http.endpoint(),
+        &session.account_id,
+        4,
+        &[1; SALT_LEN + 1],
+    )
+    .unwrap();
+    accounts
+        .persist(SecretSlot::PendingCredentials, marker)
+        .await
+        .unwrap();
+
+    let other_pw = b"superseded password from device b";
+    let other_salt = [0x91; SALT_LEN];
+    let other_root =
+        keys::derive_pw_root(&Password::new(other_pw.to_vec()), &other_salt, Profile::P1).unwrap();
+    let other_verifier = URL_SAFE_NO_PAD.encode(keys::pw_auth_key(&other_root).unwrap().as_bytes());
+    let other_wrap = URL_SAFE_NO_PAD.encode(
+        wrap_pw(
+            &dek,
+            &keys::pw_kek(&other_root).unwrap(),
+            &account,
+            &other_salt,
+            Profile::P1,
+        )
+        .unwrap(),
+    );
+    let next_token = URL_SAFE_NO_PAD.encode([9; 32]);
+    let account_str = session.account_id.clone();
+    let server = tokio::spawn(async move {
+        // Attempt 1: wrong password -> 401; marker must remain.
+        // Attempt 2: right password -> 200 with same account & DEK; marker clears.
+        for ok in [false, true] {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_request(&mut socket, "POST /v1/login/params HTTP/1.1\r\n").await;
+            reply(
+                &mut socket,
+                &serde_json::json!({"salt": URL_SAFE_NO_PAD.encode(other_salt), "profile": 1})
+                    .to_string(),
+            )
+            .await;
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let body: serde_json::Value = serde_json::from_slice(
+                &read_request(&mut socket, "POST /v1/login HTTP/1.1\r\n").await,
+            )
+            .unwrap();
+            assert_eq!(body["auth_key"] == other_verifier, ok);
+            if ok {
+                reply(
+                    &mut socket,
+                    &serde_json::json!({
+                        "account_id": account_str,
+                        "key_id": 1,
+                        "wrap_pw": other_wrap,
+                        "token": next_token,
+                        "cred_version": 6
+                    })
+                    .to_string(),
+                )
+                .await;
+            } else {
+                reply_status(&mut socket, "401 Unauthorized", r#"{"error":"auth"}"#).await;
+            }
+        }
+    });
+
+    assert!(matches!(
+        accounts
+            .login_for_account(
+                "fixture",
+                Password::new(b"wrong".to_vec()),
+                Some(&session.account_id)
+            )
+            .await,
+        Err(AccountError::Http(HttpError::Auth))
+    ));
+    assert!(
+        vault
+            .load(SecretSlot::PendingCredentials)
+            .unwrap()
+            .is_some(),
+        "failed login must keep the pending marker"
+    );
+
+    let updated = accounts
+        .login_for_account(
+            "fixture",
+            Password::new(other_pw.to_vec()),
+            Some(&session.account_id),
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.credential_version, 6);
+    assert!(updated.dek.key().ct_eq(dek.key()));
+    assert!(
+        vault
+            .load(SecretSlot::PendingCredentials)
+            .unwrap()
+            .is_none(),
+        "authenticated login clears superseded pending password change"
+    );
+    server.await.unwrap();
+}

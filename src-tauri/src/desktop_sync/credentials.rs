@@ -1,16 +1,19 @@
 //! Main-window credential flows. The vault and account client own all prepared requests.
 
+mod pending;
+
 use super::{
     ApiResult, DesktopAccount, DesktopSync, SyncRuntime, account_error, activated, local, vault,
 };
 use kinige_crypto::secret::{Password, SecretBytes};
 use kinige_domain::sync_credentials::{
     CredentialAction as Action, CredentialOptions, CredentialResult as ResultView,
-    PendingCredentialStage as Stage, PendingCredentialView,
+    PendingCredentialStage as Stage,
 };
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::Store;
 use kinige_sync::{AccountError, Accounts, HttpError, NativeVault, Session, SyncHttp};
+use pending::{PendingResult, apply_pending, protect_pending};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -73,8 +76,11 @@ pub(crate) async fn sync_credentials_action<R: Runtime>(
             old_words,
             password,
         } => {
-            let password = new_password(password)?;
-            let old_words = recovery_words(old_words)?;
+            // Wrap both secrets in zeroizing types before any `?` return.
+            let old_words = SecretBytes::new(old_words.into_bytes());
+            let password = Password::new(password.into_bytes());
+            let password = check_new_password(password)?;
+            let old_words = check_recovery_words(old_words)?;
             check_login_size(&login)?;
             let (account, bound) = setup(&app, &runtime, &store, &server).await?;
             let words = account
@@ -90,8 +96,10 @@ pub(crate) async fn sync_credentials_action<R: Runtime>(
             new_password: desired,
             revoke_others,
         } => {
-            let desired = new_password(desired)?;
-            let previous = password_proof(current_password)?;
+            let previous = Password::new(current_password.into_bytes());
+            let desired = Password::new(desired.into_bytes());
+            let desired = check_new_password(desired)?;
+            let previous = check_password_proof(previous)?;
             let account = runtime.account.clone().ok_or(ErrorCode::SyncLoginRefused)?;
             let session = account
                 .accounts
@@ -101,6 +109,7 @@ pub(crate) async fn sync_credentials_action<R: Runtime>(
             finish(&app, &device, &mut runtime, store, account, session).await
         }
         pending => {
+            let pending = protect_pending(pending);
             if !setup_started(&store).await? {
                 return Err(ErrorCode::SyncCredentialPending.into());
             }
@@ -112,6 +121,9 @@ pub(crate) async fn sync_credentials_action<R: Runtime>(
                 return Err(ErrorCode::SyncCredentialPending.into());
             };
             let account = account_for(&runtime, http, vault);
+            if runtime.account.is_none() {
+                runtime.account = Some(Arc::clone(&account));
+            }
             let session = match apply_pending(&app, &account.accounts, &view, pending).await? {
                 PendingResult::Done(result) => return Ok(result),
                 PendingResult::Session(session) => session,
@@ -176,102 +188,16 @@ async fn finish<R: Runtime>(
     Ok(ResultView::Finished { view })
 }
 
-enum PendingResult {
-    Done(ResultView),
-    Session(Session),
-}
-
-async fn apply_pending<R: Runtime>(
-    app: &AppHandle<R>,
-    accounts: &Accounts,
-    view: &PendingCredentialView,
-    action: Action,
-) -> ApiResult<PendingResult> {
-    let picker = app.clone();
-    let save = move |words: &str| super::words::save_pdf(&picker, words);
-    let session = match (view.stage, action) {
-        (Stage::RegisterUnsaved, Action::SaveKit) => {
-            let saved = accounts
-                .save_registration_words(save)
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::KitSave { saved }));
-        }
-        (Stage::RecoverUnsaved, Action::SaveKit) => {
-            let saved = accounts
-                .save_recovery_words(save)
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::KitSave { saved }));
-        }
-        (Stage::RegisterUnsaved, Action::DiscardUnsavedKit) => {
-            accounts
-                .cancel_unsaved_registration()
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::Updated));
-        }
-        (Stage::RecoverUnsaved, Action::DiscardUnsavedKit) => {
-            accounts
-                .cancel_unsaved_recovery()
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::Updated));
-        }
-        (Stage::RegisterSaved, Action::ConfirmKit { old_words: None }) => {
-            accounts.submit_registration().await
-        }
-        (Stage::RecoverSaved | Stage::RecoverSent, Action::ConfirmKit { old_words }) => {
-            if let Some(words) = old_words {
-                accounts
-                    .reenter_old_recovery_words(recovery_words(words)?)
-                    .await
-                    .map_err(recovery_error)?;
-            }
-            accounts.submit_recovery().await
-        }
-        (Stage::RegisterLoginTaken, Action::RenameRegistration { login }) => {
-            check_login_size(&login)?;
-            accounts
-                .rename_prepared_registration(&login)
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::Updated));
-        }
-        (Stage::RegisterIdTaken, Action::ReplaceRegistrationId { password, words }) => {
-            accounts
-                .replace_taken_account_id(password_proof(password)?, recovery_words(words)?)
-                .await
-                .map_err(account_error)?;
-            return Ok(PendingResult::Done(ResultView::Updated));
-        }
-        (Stage::ChangePassword, Action::SettlePasswordChange { password, previous }) => {
-            let password = password_proof(password)?;
-            if previous {
-                accounts.abandon_unapplied_password_change(password).await
-            } else {
-                accounts.settle_password_change(password).await
-            }
-        }
-        (Stage::RecoverSent, Action::SettleRecovery { password }) => {
-            accounts.settle_recovery(password_proof(password)?).await
-        }
-        (Stage::RegisterUnsaved | Stage::RecoverUnsaved, Action::ConfirmKit { .. }) => {
-            return Err(ErrorCode::SyncRecoverySaveRequired.into());
-        }
-        _ => return Err(ErrorCode::SyncCredentialPending.into()),
-    }
-    .map_err(account_error)?;
-    Ok(PendingResult::Session(session))
-}
-
 fn prepared(words: SecretBytes) -> ApiResult<ResultView> {
     let phrase = String::from_utf8(words.as_slice().to_vec()).map_err(|_| ErrorCode::Internal)?;
     Ok(ResultView::Prepared { phrase })
 }
 
 fn new_password(raw: String) -> ApiResult<Password> {
-    let password = Password::new(raw.into_bytes());
+    check_new_password(Password::new(raw.into_bytes()))
+}
+
+fn check_new_password(password: Password) -> ApiResult<Password> {
     let text =
         std::str::from_utf8(password.as_slice()).map_err(|_| ErrorCode::SyncNewPasswordLength)?;
     if password.len() <= MAX_CREDENTIAL_BYTES
@@ -283,16 +209,14 @@ fn new_password(raw: String) -> ApiResult<Password> {
     }
 }
 
-fn password_proof(raw: String) -> ApiResult<Password> {
-    let password = Password::new(raw.into_bytes());
+fn check_password_proof(password: Password) -> ApiResult<Password> {
     if password.is_empty() || password.len() > MAX_CREDENTIAL_BYTES {
         return Err(ErrorCode::SyncLoginRefused.into());
     }
     Ok(password)
 }
 
-fn recovery_words(raw: String) -> ApiResult<SecretBytes> {
-    let words = SecretBytes::new(raw.into_bytes());
+fn check_recovery_words(words: SecretBytes) -> ApiResult<SecretBytes> {
     if words.is_empty() || words.len() > MAX_CREDENTIAL_BYTES {
         return Err(ErrorCode::SyncRecoveryWordsInvalid.into());
     }
@@ -330,6 +254,11 @@ mod tests {
         );
         assert!(new_password("🪴".repeat(usize::from(MIN_NEW_PASSWORD_CHARS - 1))).is_err());
         assert!(new_password("a".repeat(MAX_CREDENTIAL_BYTES + 1)).is_err());
-        assert_eq!(password_proof("x".to_string()).unwrap().as_slice(), b"x");
+        assert_eq!(
+            check_password_proof(Password::new(b"x".to_vec()))
+                .unwrap()
+                .as_slice(),
+            b"x"
+        );
     }
 }

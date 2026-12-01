@@ -188,3 +188,104 @@ async fn recovery_keeps_its_saved_words_when_restarted_before_and_after_sending(
     .unwrap();
     assert!(after.key().ct_eq(dek.key()));
 }
+
+#[tokio::test]
+async fn saved_unsent_recovery_can_be_discarded_while_sent_preserves_guard_and_replays_without_fetch()
+ {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let http = SyncHttp::with_base(&endpoint, false).unwrap();
+    let vault = Arc::new(MemoryVault::default());
+    let accounts = Accounts::new(http.clone(), vault.clone());
+    let old = Words::generate().unwrap();
+    let old_root = old.rc_root().unwrap();
+    let old_words = || SecretBytes::new(old.phrase().as_bytes().to_vec());
+    let dek = Dek::generate(1).unwrap();
+    let id = Uuid::new_v4();
+    let account = AccountId::from_bytes(*id.as_bytes());
+    let wrap = wrap_rc(&dek, &keys::rc_kek(&old_root).unwrap(), &account).unwrap();
+    let fetch = serde_json::json!({
+        "account_id": id.to_string(),
+        "key_id": 1,
+        "profile": 1,
+        "wrap_rc": URL_SAFE_NO_PAD.encode(wrap),
+    })
+    .to_string();
+
+    let server = tokio::spawn(async move {
+        // Two prepare_recovery calls (first is discarded after save, second is sent and rejected with 401).
+        for _ in 0..2 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_request(&mut socket, "POST /v1/recovery/fetch HTTP/1.1\r\n").await;
+            reply(&mut socket, &fetch).await;
+        }
+        // First submit drops connection -> RecoverSent.
+        let (mut socket, _) = listener.accept().await.unwrap();
+        read_request(&mut socket, "POST /v1/recovery HTTP/1.1\r\n").await;
+        drop(socket);
+        // Post-restart replay must go straight to POST /v1/recovery (NOT /v1/recovery/fetch!).
+        let (mut socket, _) = listener.accept().await.unwrap();
+        read_request(&mut socket, "POST /v1/recovery HTTP/1.1\r\n").await;
+        reply_status(&mut socket, "401 Unauthorized", r#"{"error":"auth"}"#).await;
+    });
+
+    accounts
+        .prepare_recovery(
+            "fixture",
+            old_words(),
+            Password::new(b"synthetic pw 1".to_vec()),
+            Some(&id.to_string()),
+        )
+        .await
+        .unwrap();
+    assert!(accounts.save_recovery_words(|_| Ok(true)).await.unwrap());
+    // Saved-but-unsent recovery can be discarded cleanly.
+    accounts.discard_unsent_recovery().await.unwrap();
+    assert!(
+        vault
+            .load(SecretSlot::PendingCredentials)
+            .unwrap()
+            .is_none()
+    );
+
+    // Prepare, save, and transmit -> SENT flag set -> discard must be refused.
+    accounts
+        .prepare_recovery(
+            "fixture",
+            old_words(),
+            Password::new(b"synthetic pw 2".to_vec()),
+            Some(&id.to_string()),
+        )
+        .await
+        .unwrap();
+    assert!(accounts.save_recovery_words(|_| Ok(true)).await.unwrap());
+    assert!(matches!(
+        accounts.submit_recovery().await,
+        Err(AccountError::Http(HttpError::Offline))
+    ));
+    drop(accounts);
+
+    let restarted = Accounts::new(http, vault.clone());
+    assert_eq!(
+        restarted.discard_unsent_recovery().await,
+        Err(AccountError::Pending),
+        "already-sent recovery must preserve the discard guard"
+    );
+    // Re-entering old words on RecoverSent skips /v1/recovery/fetch and submits directly.
+    restarted
+        .reenter_old_recovery_words(old_words())
+        .await
+        .unwrap();
+    // Definitive 401 Auth on POST /v1/recovery clears the pending record instead of bricking the device.
+    assert!(matches!(
+        restarted.submit_recovery().await,
+        Err(AccountError::Http(HttpError::Auth))
+    ));
+    assert!(
+        vault
+            .load(SecretSlot::PendingCredentials)
+            .unwrap()
+            .is_none()
+    );
+    server.await.unwrap();
+}

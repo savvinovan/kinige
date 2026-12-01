@@ -142,6 +142,22 @@ impl Accounts {
         Ok(())
     }
 
+    /// Discards a prepared registration that the server definitively rejected (`login_taken` or `account_id_taken`).
+    pub async fn discard_rejected_registration(&self) -> Result<(), AccountError> {
+        let mut words = self.mutation.lock().await;
+        let stored = self
+            .load(SecretSlot::PendingCredentials)
+            .await?
+            .ok_or(AccountError::NoPending)?;
+        let registration = decode(self.http.endpoint(), &stored)?;
+        if registration.flags & (LOGIN_TAKEN | ACCOUNT_ID_TAKEN) == 0 {
+            return Err(AccountError::Pending);
+        }
+        self.forget(SecretSlot::PendingCredentials).await?;
+        words.shown = None;
+        Ok(())
+    }
+
     /// After a definitive login clash, changes only the login. The recovery kit and both wrappings still apply.
     pub async fn rename_prepared_registration(&self, login: &str) -> Result<(), AccountError> {
         let _serial = self.mutation.lock().await;

@@ -8,8 +8,22 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 const BUS: &str = "org.freedesktop.secrets";
 const ROOT: &str = "/org/freedesktop/secrets";
 const SERVICE: &str = "org.freedesktop.Secret.Service";
+const SESSION: &str = "org.freedesktop.Secret.Session";
 const COLLECTION: &str = "org.freedesktop.Secret.Collection";
 const ITEM: &str = "org.freedesktop.Secret.Item";
+
+struct SessionGuard<'a> {
+    connection: &'a Connection,
+    path: OwnedObjectPath,
+}
+
+impl Drop for SessionGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(session) = Proxy::new(self.connection, BUS, self.path.as_str(), SESSION) {
+            let _: Result<(), zbus::Error> = session.call("Close", &());
+        }
+    }
+}
 
 type Attributes<'a> = HashMap<&'a str, &'a str>;
 type SecretTuple = (OwnedObjectPath, Vec<u8>, Vec<u8>, String);
@@ -20,12 +34,13 @@ pub(super) fn load(service: &str, slot: &str) -> Result<Option<SecretBytes>, Vau
     let Some(path) = find(&proxy, &attributes(service, slot))? else {
         return Ok(None);
     };
-    let session = open_session(&proxy)?;
+    let session = open_session(&connection, &proxy)?;
     let item = proxy_at(&connection, path, ITEM)?;
-    let (session_path, params, bytes, _): SecretTuple =
-        item.call("GetSecret", &(&session,)).map_err(classify)?;
+    let (session_path, params, bytes, _): SecretTuple = item
+        .call("GetSecret", &(&session.path,))
+        .map_err(classify)?;
     let kept = validate(bytes)?;
-    if session != session_path || !params.is_empty() {
+    if session.path != session_path || !params.is_empty() {
         return Err(VaultError::Corrupt);
     }
     Ok(Some(kept))
@@ -36,9 +51,9 @@ pub(super) fn replace(service: &str, slot: &str, bytes: &SecretBytes) -> Result<
     let service_proxy = proxy(&connection, ROOT, SERVICE)?;
     let attributes = attributes(service, slot);
     let previous = find(&service_proxy, &attributes)?;
-    let session = open_session(&service_proxy)?;
+    let session = open_session(&connection, &service_proxy)?;
     let secret = (
-        &session,
+        &session.path,
         &[] as &[u8],
         bytes.as_slice(),
         "application/octet-stream",
@@ -134,14 +149,17 @@ fn find(
     Ok(accessible.pop())
 }
 
-fn open_session(service: &Proxy<'_>) -> Result<OwnedObjectPath, VaultError> {
+fn open_session<'a>(
+    connection: &'a Connection,
+    service: &Proxy<'_>,
+) -> Result<SessionGuard<'a>, VaultError> {
     let (_output, path): (OwnedValue, OwnedObjectPath) = service
         .call("OpenSession", &("plain", Value::new("")))
         .map_err(classify)?;
     if path.as_str() == "/" {
         return Err(VaultError::Unavailable);
     }
-    Ok(path)
+    Ok(SessionGuard { connection, path })
 }
 
 fn classify(error: zbus::Error) -> VaultError {

@@ -2,7 +2,7 @@
 
 use super::pending;
 use super::saved::corrupt;
-use super::{AccountError, Accounts, SecretSlot, Session, blocking};
+use super::{AccountError, Accounts, SavedAccount, SecretSlot, Session, blocking};
 use crate::http::{ACCOUNT_CAP, HttpError, Rejection};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -13,6 +13,10 @@ use kinige_crypto::{AccountId, Dek, Profile};
 use serde::{Deserialize, Serialize};
 
 pub(super) const CHANGE: u8 = 3;
+
+pub(super) fn is_pending_for(endpoint: &str, stored: &SecretBytes, saved: &SavedAccount) -> bool {
+    pending::unpack(CHANGE, endpoint, saved.account_id(), stored, 0).is_ok()
+}
 
 impl Accounts {
     /// The caller collects the new password under the application's password policy.
@@ -121,42 +125,50 @@ impl Accounts {
         applied: bool,
     ) -> Result<Session, AccountError> {
         let _serial = self.mutation.lock().await;
-        let current = self
-            .load_session()
+        let saved = self
+            .load_account()
             .await?
             .ok_or(AccountError::WrongAccount)?;
+        let active = match &saved {
+            SavedAccount::Active(session) => Some(session),
+            SavedAccount::Offline(session) if !session.deleted => None,
+            SavedAccount::Offline(_) => return Err(AccountError::Deleted),
+        };
         let stored = self
             .load(SecretSlot::PendingCredentials)
             .await?
             .ok_or(AccountError::NoPending)?;
-        let pending = pending::unpack(
-            CHANGE,
-            self.http.endpoint(),
-            &current.account_id,
-            &stored,
-            0,
-        )?;
+        let pending =
+            pending::unpack(CHANGE, self.http.endpoint(), saved.account_id(), &stored, 0)?;
         let marker: &[u8; SALT_LEN + 1] = pending.request.try_into().map_err(|_| corrupt())?;
         let proof = self
-            .prove(&current.login, password, Some(current.profile))
+            .prove(saved.login(), password, Some(saved.profile()))
             .await?;
         let same = marker[0] == proof.profile.number() && marker[1..] == proof.salt;
-        if same != applied {
+        if !applied && same {
             return Err(AccountError::CredentialsChanged);
         }
         let reply = self
             .login_with_proof(
-                current.login.clone(),
-                Some(&current),
-                Some(&current.account_id),
+                saved.login().to_string(),
+                active,
+                Some(saved.account_id()),
                 &proof,
             )
             .await?;
+        saved.verify_key(&reply.account_id, &reply.dek)?;
         let want = pending
             .version
             .checked_add(u64::from(applied))
             .ok_or_else(corrupt)?;
-        if reply.credential_version != want {
+        // Either the expected outcome matched (`same == applied && version == want`), or another device
+        // superseded the password (`applied && !same && version > pending.version`) and the user just proved it.
+        let settled = if same == applied {
+            reply.credential_version == want
+        } else {
+            applied && reply.credential_version > pending.version
+        };
+        if !settled {
             return Err(AccountError::CredentialsChanged);
         }
         self.save_session(&reply).await?;

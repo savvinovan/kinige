@@ -37,20 +37,22 @@ pub(crate) async fn sync_prepare_reissue<R: Runtime>(
     let device = app.state::<DesktopSync>();
     let mut runtime = device.runtime.lock().await;
     let active = runtime.account.clone().ok_or_else(no_account)?;
-    let words = active
-        .accounts
-        .prepare_reissue(password)
+    let prepared = active.accounts.prepare_reissue(password).await;
+    // `prepare_reissue` rotates the bearer token on the server before writing `PendingCredentials`:
+    // always restart the worker with the refreshed session so a vault error never leaves a revoked token live.
+    if let Ok(Some(session)) = active.accounts.current_session().await
+        && let Some(store) = app.try_state::<Store>()
+        && let Ok((runner, view)) = activated(
+            store.inner().clone(),
+            active.http.clone(),
+            session,
+            &active.vault,
+        )
         .await
-        .map_err(account_error)?;
-    let session = active
-        .accounts
-        .current_session()
-        .await
-        .map_err(account_error)?
-        .ok_or_else(no_account)?;
-    let store = app.state::<Store>().inner().clone();
-    let (runner, view) = activated(store, active.http.clone(), session, &active.vault).await?;
-    device.start_worker(&mut runtime.worker, app.clone(), runner, view);
+    {
+        device.start_worker(&mut runtime.worker, app.clone(), runner, view);
+    }
+    let words = prepared.map_err(account_error)?;
     String::from_utf8(words.as_slice().to_vec()).map_err(|_| ErrorCode::Internal.into())
 }
 

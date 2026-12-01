@@ -38,17 +38,20 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
   const pending = credentialOptions?.pending;
   const pendingMode = pending ? modeForStage(pending.stage) : null;
 
+  const [refreshTick, setRefreshTick] = useState(0);
   useEffect(() => {
     if (operation === "reissue") return;
     let active = true;
-    setCredentialError(null);
     void api.syncCredentials.status().then((options) => {
-      if (active) setCredentialOptions(options);
+      if (active) {
+        setCredentialError(null);
+        setCredentialOptions(options);
+      }
     }).catch((reason: unknown) => {
       if (active) setCredentialError(errorCode(reason));
     });
     return () => { active = false; };
-  }, [api, operation]);
+  }, [api, operation, view.status, refreshTick]);
 
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,6 +67,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
         String(values.get("login") ?? ""),
         String(values.get("password") ?? ""),
       ));
+      setRefreshTick((n) => n + 1);
     } catch (reason) {
       setError(errorCode(reason));
     } finally {
@@ -77,6 +81,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
     setError(null);
     try {
       onStatus(await api.syncSignOut());
+      setRefreshTick((n) => n + 1);
     } catch (reason) {
       setError(errorCode(reason));
     } finally {
@@ -97,8 +102,12 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
           <Button variant="secondary" disabled={!!busy} onClick={() => setCredentialMode(pendingMode)}>
             {t(`sync.credentials.resume.${pendingMode}`)}
           </Button>
+        ) : pending?.stage === "reissue" ? (
+          <Button variant="secondary" disabled={!!busy} onClick={() => setOperation("reissue")}>
+            {t("sync.words.title")}
+          </Button>
         ) : null}
-        {credentials && !pendingMode ? (
+        {credentials && (!pendingMode || pending?.stage === "changePassword") ? (
           <form className="sync-account__form" onSubmit={(event) => void login(event)}>
             <TextField name="server" label={t("sync.server")} caption={t("sync.server")} defaultValue={view.server ?? ""} type="url" autoComplete="url" maxLength={1024} required disabled={!!busy} />
             <TextField name="login" label={t("sync.login")} caption={t("sync.login")} defaultValue={view.login ?? ""} autoComplete="username" maxLength={254} required disabled={!!busy} />
@@ -111,7 +120,7 @@ export function SyncAccountDialog({ api, view, onStatus, onClose }: Props) {
           <>
             {view.login ? <p className="sync-account__identity">{view.login}</p> : null}
             {view.server ? <p className="sync-account__identity">{view.server}</p> : null}
-            {["current", "offline", "mediaQuota", "mediaUnavailable", "clockWarning", "clockBehind", "clockSkew"].includes(view.status) ? (
+            {["current", "offline", "blocked", "mediaQuota", "mediaUnavailable", "clockWarning", "clockBehind", "clockSkew"].includes(view.status) ? (
               <Button variant="secondary" disabled={!!busy} onClick={() => {
                 setError(null);
                 void api.syncNow().catch((reason: unknown) => setError(errorCode(reason)));

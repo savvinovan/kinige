@@ -128,9 +128,12 @@ impl Recovery {
         self.is_active() || self.is_restoring()
     }
 
-    /// The background check found corruption in the running database, and nothing is being restored.
+    /// The background check found corruption in the running database, and nothing is being restored or upgraded.
     pub fn corruption_found(&self) -> bool {
-        self.corruption.load(Ordering::SeqCst) && !self.needs_recovery() && !self.database_too_new
+        self.corruption.load(Ordering::SeqCst)
+            && !self.needs_recovery()
+            && !self.database_too_new
+            && !self.upgrade.is_required()
     }
 
     pub fn db_path(&self) -> &Path {
