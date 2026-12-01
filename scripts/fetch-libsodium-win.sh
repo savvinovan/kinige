@@ -34,10 +34,11 @@ LIB_SUBDIR="libsodium/x64/Release/v143/static"
 LIB_DIR="$UNPACKED/$LIB_SUBDIR"
 
 sha256_file() {
+  # Read via stdin so GNU `sha256sum` never prefixes `\` when the Windows path contains backslashes.
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print tolower($1)}'
+    sha256sum < "$1" | awk '{print tolower($1)}'
   else
-    shasum -a 256 "$1" | awk '{print tolower($1)}'
+    shasum -a 256 < "$1" | awk '{print tolower($1)}'
   fi
 }
 
