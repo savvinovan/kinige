@@ -70,12 +70,14 @@ function run(argv) {
   }
 
   // A tree dump (the same line format as before: indent by depth, role, title | description | value | name).
+  // A subtree whose `uiElements` call throws is recorded as `AXError` instead of being silently dropped (KINIG-148).
   function dumpTree(el, depth) {
     if (depth > 30) return;
     let roles = [];
     try {
       roles = el.uiElements.role();
     } catch (e) {
+      out.push(" ".repeat(depth) + "AXError " + text(e).slice(0, 200));
       return;
     }
     if (!roles || roles.length === 0) return;

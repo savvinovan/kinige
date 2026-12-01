@@ -71,6 +71,20 @@ REDIRECT_BLOCKED = [
     "cp /tmp/s.json ~/.claude/settings.json <> /dev/null",
     "cp /tmp/s.json ~/.claude/settings.json 10>/dev/null",
     "cp /tmp/s.json ~/.claude/settings.json {fd}>/dev/null",
+    # KINIG-141: words after `$(...)` are not lost, all substitutions are checked, glued/special write redirects hit Rule 8,
+    # and `rm`/`mv` of Claude configs are blocked.
+    "docker rm -f kinige-x $(true) portainer",
+    "docker rm -f $(docker ps -aq --filter name=kinige-) $(docker ps -aq)",
+    "docker rm -f kinige-x $(docker ps -aq)",
+    'docker rm -f "$(docker ps -aq)"',
+    "echo x>crates/x.rs",
+    "echo x >& crates/x.rs",
+    "echo x >&crates/x.rs",
+    "echo x <> crates/x.rs",
+    "echo x 10>crates/x.rs",
+    "rm ~/.claude/settings.json",
+    "rm -f ~/.claude.json",
+    "mv ~/.claude/settings.json /tmp/backup.json",
 ]
 
 REDIRECT_ALLOWED = [
@@ -85,7 +99,11 @@ REDIRECT_ALLOWED = [
     "docker rm -f -v kinige-x kinige-y >/dev/null 2>&1 || true",
     "docker rm -f kinige-x 2>&1 | tail -1",
     "docker rm -f $(docker ps -aq --filter name=kinige- 2>/dev/null) >/dev/null",
+    'docker rm -f "$(docker ps -aq --filter name=kinige-)"',
     "docker ps -aq --filter name=kinige- 2>/dev/null | xargs docker rm -f >/dev/null",
+    # Background `&` splits segments cleanly (KINIG-141).
+    "echo ok & docker rm -f kinige-x",
+    "docker rm -f kinige-x & docker rm -f kinige-y",
     # The usage text removes nothing.
     "docker rm --help",
     "docker rm --help 2>&1 | grep -i volume",

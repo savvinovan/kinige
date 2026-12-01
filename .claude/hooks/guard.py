@@ -98,9 +98,9 @@ def check_command(command, data, cwd, depth):
     """(the first problem or None, the directory the line ends up working in)."""
     skel, bodies = shellparse.skeleton(command)
     workdir, env = cwd, {}
-    segs, feeds = shellparse.segments(skel), shellparse.feeders(skel)
+    segs, feeds, cuts = shellparse.parse_segments(skel)
     for at, raw in enumerate(segs):
-        shellparse.remember_assignments(raw, bodies, env, cut=at + 1 in feeds[at])
+        shellparse.remember_assignments(raw, bodies, env, cut=cuts[at])
         raw = [shellparse.expand(w, env) for w in raw]
         words = shellparse.command_words(raw)
         if not words:
@@ -238,6 +238,8 @@ def check_claude(name, args, words, bodies, command):
     files = [bodies.get(a, a) for a in args if not a.startswith("-")]
     if name in FILE_COPIERS and files:
         targets += copy_destinations(name, args, files)
+    if name in ("rm", "unlink", "mv") and files:
+        targets += files
     if any(is_claude_config(t) for t in targets):
         return "Claude configs are the user's: do not write them from this project."
     if is_inline_script(name, args, words) and INLINE_WRITE_RE.search(command) and CLAUDE_CONFIG_RE.search(command):
@@ -279,6 +281,26 @@ def docker_lists_ours(words, bodies):
     return any("kinige" in f for f in filters)
 
 
+def docker_target_is_ours(target, bodies):
+    """True when a docker target is named `kinige…` or is a quoted command substitution whose listing filters by `kinige`."""
+    if target.startswith("kinige"):
+        return True
+    body = bodies.get(target)
+    if not body:
+        return False
+    inner = None
+    if body.startswith("$(") and body.endswith(")"):
+        inner = body[2:-1]
+    elif len(body) >= 2 and body.startswith("`") and body.endswith("`"):
+        inner = body[1:-1]
+    if inner is None:
+        return False
+    inner_skel, inner_bodies = shellparse.skeleton(inner)
+    inner_segs = [shellparse.command_words(shellparse.without_redirects(s)) for s in shellparse.segments(inner_skel)]
+    inner_cmds = [w for w in inner_segs if w]
+    return bool(inner_cmds) and all(docker_lists_ours(w, inner_bodies) for w in inner_cmds)
+
+
 def check_docker(name, args, feeding, bodies):
     if name != "docker":
         return None
@@ -297,12 +319,13 @@ def check_docker(name, args, feeding, bodies):
         ok = bool(names) and all(n.startswith("kinige") for n in names)
     else:
         targets = [a for a in args[args.index(verbs[0]) + 1:] if not a.startswith("-")]
-        # No targets left: they come from a substitution or a pipe (`docker rm -f $(docker ps -aq --filter
-        # name=kinige-)`), which the segment split removed. Then the listing that feeds this command must filter by
-        # our name; `docker rm -f $(docker ps -aq)` would remove every project's containers, and neither a path with
-        # "kinige" in it (every checkout and scratch path) nor another, filtered listing elsewhere in the line counts.
-        ok = all(t.startswith("kinige") for t in targets) if targets else any(
-            docker_lists_ours(w, bodies) for w in feeding)
+        # Every explicit target must name `kinige…` (or a quoted filtered listing), and every feeding substitution/pipe
+        # must filter by `kinige` (KINIG-141: words after `$(...)` and second/later substitutions are all checked).
+        feed_cmds = [shellparse.command_words(shellparse.without_redirects(w)) for w in feeding]
+        feed_cmds = [w for w in feed_cmds if w]
+        ok = (bool(targets) or bool(feed_cmds)) and all(
+            docker_target_is_ours(t, bodies) for t in targets
+        ) and all(docker_lists_ours(w, bodies) for w in feed_cmds)
     if not ok:
         return ("this docker command targets objects that are not named `kinige-…` (a compose project needs `-p kinige-…`). "
                 "Touch only your own objects on ubuntu-server.")
