@@ -1,14 +1,18 @@
 //! The quick capture window (PRD §5.1): showing and hiding, window commands, the clipboard hotkey. The rules for appending and storage are in
 //! `kinige-domain` and `kinige-store`; here only the window and the platform.
 
+#[path = "capture_commands.rs"]
+mod commands;
+pub use commands::*;
+
 use crate::voice::MicrophoneClaim;
 use crate::window_events::emit_window;
-use kinige_domain::{ApiError, CaptureOutcome, CaptureState, ErrorCode};
+use kinige_domain::ErrorCode;
 use kinige_store::{Now, Store, StoreError};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, PhysicalPosition, Runtime, State};
+use tauri::{AppHandle, Manager, PhysicalPosition, Runtime};
 
 pub const CAPTURE_LABEL: &str = "capture";
 pub const MAIN_LABEL: &str = "main";
@@ -27,14 +31,6 @@ pub const MIN_HEIGHT: f64 = 100.0;
 pub const MAX_HEIGHT: f64 = 640.0;
 /// How long to wait for the capture window to save the draft and hide itself before hiding it by force.
 const HIDE_GRACE: Duration = Duration::from_millis(600);
-
-type ApiResult<T> = Result<T, ApiError>;
-
-fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: the text of an internal error may contain pieces of data.
-    log::error!("store error: {}", error.category());
-    error.code().into()
-}
 
 /// The capture window state.
 #[derive(Default)]
@@ -367,104 +363,6 @@ fn open_with_failed_clipboard<R: Runtime>(app: &AppHandle<R>, text: String, erro
 
 /// The window state on show: the language, the text size, today's context, the appending target, the draft and, if the window is opened because of a
 /// clipboard failure, the clipboard text with the error (once).
-#[tauri::command(async)]
-pub fn capture_state(
-    store: State<'_, Store>,
-    shell: State<'_, CaptureShell>,
-) -> ApiResult<CaptureState> {
-    let view = store.capture_view(&Now::system()).map_err(api)?;
-    let settings = store.get_settings().map_err(api)?;
-    let pending = shell.pending().take();
-    let (draft, error) = match pending {
-        Some(Pending { text, error }) => (text, Some(error)),
-        None => (view.draft, None),
-    };
-    Ok(CaptureState {
-        language: crate::commands::get_language(),
-        text_size: settings.text_size,
-        today: view.today,
-        context: view.context,
-        append_target: view.append_target,
-        draft,
-        error,
-        recent_emoji: settings.recent_emoji,
-    })
-}
-
-/// The emoji chosen in the picker is remembered in the shared "recent" list (the same as the main window's); the reply is the new list.
-/// The command takes neither a chat nor an entry: it changes only this list (slice 3, acceptance decision of 27.10.2026).
-#[tauri::command(async)]
-pub fn capture_add_recent_emoji(store: State<'_, Store>, emoji: String) -> ApiResult<Vec<String>> {
-    store.add_recent_emoji(&emoji).map_err(api)
-}
-
-/// Enter: a new entry in Inbox; the main window gets an event.
-#[tauri::command(async)]
-pub fn capture_send<R: Runtime>(
-    app: AppHandle<R>,
-    store: State<'_, Store>,
-    body: String,
-) -> ApiResult<CaptureOutcome> {
-    let outcome = store.capture_send(&body, &Now::system()).map_err(api)?;
-    notify_entries_changed(&app);
-    Ok(outcome)
-}
-
-/// Cmd+Enter: append to the last entry or, if there is no target, a new entry; the reply says what was done.
-#[tauri::command(async)]
-pub fn capture_append<R: Runtime>(
-    app: AppHandle<R>,
-    store: State<'_, Store>,
-    body: String,
-) -> ApiResult<CaptureOutcome> {
-    let outcome = store.capture_append(&body, &Now::system()).map_err(api)?;
-    notify_entries_changed(&app);
-    Ok(outcome)
-}
-
-#[tauri::command(async)]
-pub fn capture_save_draft(store: State<'_, Store>, body: String) -> ApiResult<()> {
-    store.set_capture_draft(&body, &Now::system()).map_err(api)
-}
-
-/// Hide the capture window (after sending, Esc, losing focus).
-#[tauri::command]
-pub fn capture_hide<R: Runtime>(app: AppHandle<R>) {
-    hide_capture(&app);
-}
-
-/// Fit the window height to the page content (logical px, together with the shadow margin). The width is fixed, and the **bottom
-/// edge of the window stays in place** (the window grows upward, like a chat: the field at the bottom, entries above it), so the input field is always in the same
-/// place. The value is clamped to `MIN_HEIGHT ... MAX_HEIGHT`; redundant requests (the same height) are not executed by Rust.
-#[tauri::command]
-pub fn capture_resize<R: Runtime>(app: AppHandle<R>, height: f64) {
-    let Some(window) = app.get_webview_window(CAPTURE_LABEL) else {
-        return;
-    };
-    let height = clamp_height(height);
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let current = window
-        .inner_size()
-        .map(|size| f64::from(size.height) / scale);
-    if current.is_ok_and(|current| (current - height).abs() < 0.5) {
-        return;
-    }
-    let _ = window.set_size(tauri::LogicalSize::new(WINDOW_WIDTH, height));
-    // `set_size` on macOS sets the content size and does not promise which corner stays in place: the position is recomputed
-    // explicitly from the show anchor (the bottom edge of the window and x). If there is no anchor (the window was not shown yet), the show will set the position.
-    let anchor = app.try_state::<CaptureShell>().and_then(|shell| {
-        *shell
-            .anchor
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    });
-    if let Some((x, bottom)) = anchor {
-        let new_height = (height * scale).round() as u32;
-        trace(&format!("resize height={height} bottom={bottom}"));
-        let _ = window.set_position(PhysicalPosition::new(x, top_for_bottom(bottom, new_height)));
-    }
-}
-
 #[cfg(test)]
 #[path = "capture_tests.rs"]
 mod tests;

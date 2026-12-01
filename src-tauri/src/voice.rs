@@ -2,8 +2,9 @@
 //! the system's microphone privacy page, and the decision about the web view's own permission prompts. There are no business
 //! rules here (they are in `kinige-domain` and `kinige-store`).
 
-use crate::attachments::{api, header_text};
+use crate::attachments::header_text;
 use crate::capture::{CAPTURE_LABEL, MAIN_LABEL, notify_entries_changed};
+use crate::commands::api;
 use kinige_domain::attachment::{MAX_PASTE_BYTES, waveform_from_hex};
 use kinige_domain::groups::INBOX_ID;
 use kinige_domain::{ApiError, ErrorCode, MessageView};

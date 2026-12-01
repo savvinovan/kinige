@@ -176,12 +176,7 @@ pub(crate) fn rebuild_all(conn: &Connection) -> rusqlite::Result<()> {
         let body: String = row.get(1)?;
         put_row(conn, &id, &body)?;
     }
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (VERSION_KEY, SEARCH_INDEX_VERSION.to_string()),
-    )?;
-    Ok(())
+    crate::settings::set_setting(conn, VERSION_KEY, &SEARCH_INDEX_VERSION.to_string())
 }
 
 /// Drops `search_fts`. If the table settings are corrupt ("invalid fts5 file format") or `search_fts_config` was dropped

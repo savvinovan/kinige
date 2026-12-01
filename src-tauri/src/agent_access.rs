@@ -1,19 +1,14 @@
-//! Commands of the "AI agent access" window (slice 4a, ADR-0009): the switch, the mode, visible chats, the socket state, the access log.
-//! The main window only. There are no business rules here: they are in `kinige-store`; the MCP server checks the settings on every call.
+//! Commands of the "AI agent access" section of Settings (slice 4a/4b, ADR-0009): the switch, the mode, visible chats, the socket state, the access log.
+//! The settings window only. There are no business rules here: they are in `kinige-store`; the MCP server checks the settings on every call.
 
+use crate::commands::api;
 use crate::mcp;
 use crate::settings_window::notify_changed;
 use kinige_domain::{AgentAccess, AgentLogEntry, AgentLogPage, AgentMode, ApiError, ErrorCode};
-use kinige_store::{Store, StoreError};
+use kinige_store::Store;
 use tauri::{AppHandle, Runtime, State};
 
 type ApiResult<T> = Result<T, ApiError>;
-
-fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: the text of an internal error may contain pieces of data.
-    log::error!("store error: {}", error.category());
-    error.code().into()
-}
 
 /// AI-agent access does not exist everywhere: Windows has no MCP server until named pipes (slice 10), so there is nothing
 /// to change. The settings in the database are not touched.

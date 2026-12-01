@@ -9,7 +9,7 @@ use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
 use crate::messages::load;
 use crate::send::mark_dirty;
-use crate::settings::get_setting;
+use crate::settings::{get_setting, set_setting};
 use crate::time::journal_day_in;
 use crate::view::load_view;
 use crate::{Now, Store, StoreError};
@@ -178,12 +178,7 @@ pub(crate) fn rebuild_all(conn: &Connection) -> rusqlite::Result<()> {
             (row.get(0)?, row.get(1)?, row.get(2)?);
         write_rows(conn, &id, &groups_raw, &hlc_json)?;
     }
-    conn.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (VERSION_KEY, RULES_VERSION.to_string()),
-    )?;
-    Ok(())
+    set_setting(conn, VERSION_KEY, &RULES_VERSION.to_string())
 }
 
 /// On opening the database: the rules version stored differs from the app's, so the rows are rebuilt in one transaction.
@@ -269,10 +264,5 @@ fn remember(tx: &Transaction<'_>, emoji: &str) -> Result<(), StoreError> {
     let stored = get_setting(tx, RECENT_KEY).map_err(read_err)?;
     let list = push_recent(&parse_recent(stored.as_deref()), emoji);
     let text = serde_json::to_string(&list).map_err(|e| StoreError::Internal(e.to_string()))?;
-    tx.execute(
-        "INSERT INTO app_setting (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (RECENT_KEY, text),
-    )
-    .map_err(write_err)?;
-    Ok(())
+    set_setting(tx, RECENT_KEY, &text).map_err(write_err)
 }

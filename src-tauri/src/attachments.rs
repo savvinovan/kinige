@@ -9,11 +9,12 @@ pub use crate::drops::{
     ATTACH_DRAG, ATTACH_DROPPED, DropTokens, Dropped, on_drag_drop, on_drag_drop_from,
 };
 
+use crate::commands::api;
 use crate::drag_source::DragImage;
 use crate::drag_tiff::tiff_to_png;
 use kinige_domain::attachment::{AttachmentDetailsChanges, MAX_PASTE_BYTES};
 use kinige_domain::{ApiError, AttachOutcome, AttachmentView, ErrorCode};
-use kinige_store::{Now, Store, StoreError};
+use kinige_store::{Now, Store};
 use std::path::PathBuf;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Runtime, State};
@@ -24,12 +25,6 @@ type ApiResult<T> = Result<T, ApiError>;
 
 /// The longest header value we read: a chat id or a percent-encoded file name.
 const MAX_HEADER_BYTES: usize = 2048;
-
-pub(crate) fn api(error: StoreError) -> ApiError {
-    // Only the category goes to the process log: never a file name or a path.
-    log::error!("store error: {}", error.category());
-    error.code().into()
-}
 
 /// The paperclip dialog: the user picks files, each becomes a tile of the chat's draft. The dialog is called here, from Rust, and
 /// is blocking (the command runs in a thread pool, not on the main thread). Cancelling attaches nothing.

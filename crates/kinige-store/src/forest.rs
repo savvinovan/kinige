@@ -5,7 +5,7 @@
 
 use crate::attachment::summary_for;
 use crate::error::{read_err, write_err};
-use crate::settings::get_setting;
+use crate::settings::{get_setting, set_setting};
 use crate::{Now, Store, StoreError};
 use jiff::civil::Date;
 use kinige_domain::chat::is_chat_id;
@@ -113,12 +113,7 @@ impl Store {
             .into_iter()
             .chain(shown)
             {
-                tx.execute(
-                    "INSERT INTO app_setting(key, value) VALUES (?1, ?2) \
-                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (key, value),
-                )
-                .map_err(write_err)?;
+                set_setting(&tx, key, value).map_err(write_err)?;
             }
             tx.commit().map_err(write_err)?;
             Ok(())

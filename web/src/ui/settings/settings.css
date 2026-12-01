@@ -1,15 +1,4 @@
-/* The "Settings" window: sections, a choice of several options, the folder row, status rows. Tokens only. */
-
-/* Sections are separated by a thin line, not cards. */
-.settings__section {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-6);
-}
-
-.settings__section + .settings__section {
-  border-top: var(--border-width-hairline) solid var(--color-border-divider);
-}
+/* The "Settings" window: headings, descriptions, token row, segmented controls, status rows. Tokens only. */
 
 .settings__heading {
   margin: 0;
@@ -38,27 +27,6 @@
 .token-row__field {
   flex: 1;
   min-width: 0;
-}
-
-/* Rows of one section (keyboard shortcuts) with a gap larger than between the elements of a row. */
-.settings__rows {
-  display: grid;
-  gap: var(--space-4);
-}
-
-/* The "Доступ ИИ-агентов" row: the state on the left, the button on the right. */
-.settings__agent-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.settings__agent-state {
-  color: var(--color-text-primary);
-  font-family: var(--type-small-family);
-  font-size: var(--type-small-size);
-  line-height: var(--type-small-line-height);
 }
 
 /* A choice of several options: segments in one fill. */

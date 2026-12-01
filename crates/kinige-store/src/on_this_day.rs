@@ -3,7 +3,7 @@
 //! `message_feed (chat_id, journal_date, …)` for each date, not over `substr` of the whole table.
 
 use crate::error::{read_err, write_err};
-use crate::settings::get_setting;
+use crate::settings::{get_setting, set_setting};
 use crate::view::{VIEW_COLUMNS, view_from_row};
 use crate::{Now, Store, StoreError};
 use kinige_domain::groups::INBOX_ID;
@@ -53,15 +53,7 @@ impl Store {
             return Err(StoreError::InvalidDate);
         }
         let date = date.to_string();
-        self.write(move |conn| {
-            conn.execute(
-                "INSERT INTO app_setting(key, value) VALUES (?1, ?2) \
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (DISMISSED_KEY, date),
-            )
-            .map_err(write_err)?;
-            Ok(())
-        })
+        self.write(move |conn| set_setting(conn, DISMISSED_KEY, &date).map_err(write_err))
     }
 }
 
