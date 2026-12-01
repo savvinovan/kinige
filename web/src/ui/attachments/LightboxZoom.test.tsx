@@ -49,8 +49,9 @@ describe("Lightbox zoom", () => {
     // Fit scale is folded into the transform: 3x then one notch of the wheel.
     expect(scale).toBeGreaterThan(0.625 * 3);
     // The point under the cursor stays: pan = anchor - (anchor - pan) * ratio, with the anchor at 200 px from the centre.
+    // CSSOM serialises lengths to six significant digits (`-83.8135px` in jsdom 31), so compare to 1e-3 px.
     const ratio = Math.exp(100 * 0.0035);
-    expect(x).toBeCloseTo(200 - 200 * ratio, 6);
+    expect(x).toBeCloseTo(200 - 200 * ratio, 3);
     expect(y).toBeCloseTo(0, 6);
   });
 

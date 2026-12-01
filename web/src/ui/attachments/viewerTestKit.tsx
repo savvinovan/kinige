@@ -39,8 +39,14 @@ export const percent = () => screen.getByRole("button", { name: /^Fit to window,
 export function view() {
   const transform = image().style.transform;
   const number = (pattern: RegExp) => Number(pattern.exec(transform)?.[1]);
-  const pan = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(transform);
-  return { x: Number(pan?.[1]), y: Number(pan?.[2]), scale: number(/scale\((-?[\d.]+)\)/), turn: number(/rotate\((-?[\d.]+)deg\)/) };
+  // CSSOM omits a zero second coordinate (`translate(-200px, 0px)` serialises as `translate(-200px)` in jsdom 31).
+  const pan = /translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/.exec(transform);
+  return {
+    x: Number(pan?.[1]),
+    y: pan ? Number(pan[2] ?? "0") : Number.NaN,
+    scale: number(/scale\((-?[\d.]+)\)/),
+    turn: number(/rotate\((-?[\d.]+)deg\)/),
+  };
 }
 
 /** A press and release at one point: a click as the viewer reads it (the pointer events, the browser's `click` comes after). */
