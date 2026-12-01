@@ -2,8 +2,8 @@
 //! second, `journal_date` with the 04:00 boundary by the zone offset at that moment.
 
 use crate::{Now, offset_secs};
-use chrono::{NaiveDateTime, TimeZone};
-use chrono_tz::Tz;
+use jiff::civil::DateTime;
+use jiff::tz::{AmbiguousOffset, Offset, TimeZone};
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, journal_date};
 use kinige_domain::telegram::TgMessage;
 use std::collections::HashMap;
@@ -48,17 +48,21 @@ impl Timeline {
     }
 }
 
-/// `date` (`YYYY-MM-DDTHH:MM:SS`) as local time of the device zone. On the switch to summer time the earlier of the two
+/// `date` (`YYYY-MM-DDTHH:MM:SS`) as local time of the device zone. On the switch from summer time the earlier of the two
 /// possible moments is taken; a nonexistent local hour gives `None`.
 fn local_to_unix(message: &TgMessage, tz: &str) -> Option<i64> {
-    let local =
-        NaiveDateTime::parse_from_str(message.local.as_deref()?, "%Y-%m-%dT%H:%M:%S").ok()?;
-    match tz.parse::<Tz>() {
-        Ok(zone) => zone
-            .from_local_datetime(&local)
-            .earliest()
-            .map(|t| t.timestamp()),
-        Err(_) => Some(local.and_utc().timestamp()),
+    let local = DateTime::strptime("%Y-%m-%dT%H:%M:%S", message.local.as_deref()?).ok()?;
+    match TimeZone::get(tz) {
+        Ok(zone) => match zone.to_ambiguous_timestamp(local).offset() {
+            AmbiguousOffset::Unambiguous { offset } => {
+                offset.to_timestamp(local).ok().map(|t| t.as_second())
+            }
+            AmbiguousOffset::Fold { before, .. } => {
+                before.to_timestamp(local).ok().map(|t| t.as_second())
+            }
+            AmbiguousOffset::Gap { .. } => None,
+        },
+        Err(_) => Offset::UTC.to_timestamp(local).ok().map(|t| t.as_second()),
     }
 }
 

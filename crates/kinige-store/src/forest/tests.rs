@@ -122,7 +122,7 @@ fn weights_equal_the_domain_weight_over_random_days_with_nul_pieces() {
 
     assert_eq!(got.len(), want.len());
     for stat in &got {
-        let (notes, first) = &want[&stat.date.format("%Y-%m-%d").to_string()];
+        let (notes, first) = &want[&stat.date.to_string()];
         assert_eq!(stat.notes as usize, notes.len(), "{}", stat.date);
         let weight = day_weight(notes);
         assert!(

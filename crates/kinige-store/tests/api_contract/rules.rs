@@ -1,7 +1,7 @@
 //! The pure rules of the contract: each test feeds the cases of one fixture file to the real function.
 
 use super::{fixture, int, list, opt_text, spec, text};
-use chrono::DateTime;
+use jiff::Timestamp;
 use kinige_domain::append::{APPEND_WINDOW_MS, AppendCandidate, can_append, joined_body};
 use kinige_domain::attachment::{
     AttachmentDetailsChanges, AttachmentKind, AttachmentSummary, ImageFormat, MAX_PASTE_BYTES,
@@ -325,9 +325,7 @@ fn constant(name: &str) -> i64 {
 
 /// Milliseconds of an RFC 3339 time.
 fn at_ms(time: &str) -> i64 {
-    DateTime::parse_from_rfc3339(time)
-        .unwrap()
-        .timestamp_millis()
+    time.parse::<Timestamp>().unwrap().as_millisecond()
 }
 
 /// `text` or `expected`, repeated `repeat` times when the case says so.

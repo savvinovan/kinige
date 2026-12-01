@@ -4,8 +4,8 @@
 
 use super::{Reaction, reaction_key};
 use crate::emoji::is_emoji_sequence;
-use crate::journal::{date_parts, is_valid_journal_date};
-use chrono::NaiveDate;
+use crate::journal::{date_parts, full_years_since, is_valid_journal_date};
+use jiff::civil::Date;
 use serde::Serialize;
 use std::collections::HashSet;
 use ts_rs::TS;
@@ -47,21 +47,26 @@ impl ReactionView {
     }
 }
 
-/// Full years from the entry's day to the day the reaction was put on, by the calendar (`chrono`); 0 when either date is not a date or
+/// Full years from the entry's day to the day the reaction was put on, by the calendar (`jiff`); 0 when either date is not a date or
 /// the reaction is earlier than the entry's day.
 pub fn years_later(entry_date: &str, put_date: &str) -> u32 {
     let (Some(entry), Some(put)) = (parse_day(entry_date), parse_day(put_date)) else {
         return 0;
     };
-    put.years_since(entry).unwrap_or(0)
+    full_years_since(entry, put).unwrap_or(0)
 }
 
-fn parse_day(text: &str) -> Option<NaiveDate> {
+fn parse_day(text: &str) -> Option<Date> {
     let (year, month, day) = date_parts(text)?;
     if !is_valid_journal_date(text) {
         return None;
     }
-    NaiveDate::from_ymd_opt(year, month, day)
+    Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()
 }
 
 /// The Markdown copy line: `<emoji> <YYYY-MM-DD>` for each reaction in the order put, joined by ` · `; `None` without reactions.

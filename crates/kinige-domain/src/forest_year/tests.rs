@@ -5,8 +5,8 @@ const MON: FirstWeekday = FirstWeekday::Monday;
 const SUN: FirstWeekday = FirstWeekday::Sunday;
 const INBOX: &str = "inbox";
 
-fn day(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn day(y: i32, m: u32, d: u32) -> Date {
+    Date::new(y as i16, m as i8, d as i8).unwrap()
 }
 
 fn note(len: usize) -> NoteStat {
@@ -16,7 +16,7 @@ fn note(len: usize) -> NoteStat {
     }
 }
 
-fn stat(date: NaiveDate, notes: &[usize], body: Option<&str>) -> DayStats {
+fn stat(date: Date, notes: &[usize], body: Option<&str>) -> DayStats {
     let notes: Vec<NoteStat> = notes.iter().map(|len| note(*len)).collect();
     DayStats::from_notes(date, &notes, body.map(str::to_string))
 }

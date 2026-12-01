@@ -5,7 +5,7 @@
 use crate::api::MessageView;
 use crate::journal::{date_parts, is_valid_journal_date};
 use crate::search::snippet;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -67,16 +67,19 @@ impl OnThisDayEntry {
 /// Dates of past years for `today` (`YYYY-MM-DD`): the same month and day, years from `oldest_year` to the year before
 /// the current one, from newest to oldest. February 29 matches only February 29 (years without it are skipped), as with
 /// `on_this_day` in MCP. If it is not a date, the result is empty.
-pub fn past_dates(today: &str, oldest_year: i32) -> Vec<NaiveDate> {
+pub fn past_dates(today: &str, oldest_year: i32) -> Vec<Date> {
     if !is_valid_journal_date(today) {
         return Vec::new();
     }
-    let Ok(today) = NaiveDate::parse_from_str(today, "%Y-%m-%d") else {
+    let Ok(today) = Date::strptime("%Y-%m-%d", today) else {
         return Vec::new();
     };
-    (oldest_year..today.year())
+    (oldest_year..i32::from(today.year()))
         .rev()
-        .filter_map(|year| NaiveDate::from_ymd_opt(year, today.month(), today.day()))
+        .filter_map(|year| {
+            let year = i16::try_from(year).ok()?;
+            Date::new(year, today.month(), today.day()).ok()
+        })
         .collect()
 }
 
@@ -88,9 +91,9 @@ pub fn year_of(journal_date: &str) -> Option<i32> {
 }
 
 /// How many years ago `date` was relative to `today` (by the year only: the dates share the month and day).
-pub fn years_ago(today: &str, date: &NaiveDate) -> i64 {
+pub fn years_ago(today: &str, date: &Date) -> i64 {
     let year = year_of(today).unwrap_or(0);
-    i64::from(year - date.year())
+    i64::from(year - i32::from(date.year()))
 }
 
 #[cfg(test)]

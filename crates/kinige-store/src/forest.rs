@@ -7,7 +7,7 @@ use crate::attachment::summary_for;
 use crate::error::{read_err, write_err};
 use crate::settings::get_setting;
 use crate::{Now, Store, StoreError};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use kinige_domain::chat::is_chat_id;
 use kinige_domain::forest::{FirstWeekday, NoteStat};
 use kinige_domain::forest_year::{
@@ -165,7 +165,7 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
     let mut rows = statement
         .query((format!("{year:04}-01-01"), format!("{year:04}-12-31")))
         .map_err(read_err)?;
-    let mut days: BTreeMap<NaiveDate, Day> = BTreeMap::new();
+    let mut days: BTreeMap<Date, Day> = BTreeMap::new();
     while let Some(row) = rows.next().map_err(read_err)? {
         let (date, id, body) = (
             row.get_ref(0).map_err(read_err)?.as_str().ok(),
@@ -175,7 +175,7 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
         let (Some(date), Some(id), Some(body)) = (date, id, body) else {
             continue;
         };
-        let Ok(date) = NaiveDate::parse_from_str(date, "%Y-%m-%d") else {
+        let Ok(date) = Date::strptime("%Y-%m-%d", date) else {
             continue;
         };
         let created: i64 = row.get(1).map_err(read_err)?;

@@ -36,7 +36,7 @@ impl Store {
             };
             let mut years = Vec::new();
             for date in past_dates(&today, oldest) {
-                let date_text = date.format("%Y-%m-%d").to_string();
+                let date_text = date.to_string();
                 let detailed = years.len() < DETAILED_YEARS;
                 if let Some(year) = load_year(conn, &date_text, years_ago(&today, &date), detailed)?
                 {

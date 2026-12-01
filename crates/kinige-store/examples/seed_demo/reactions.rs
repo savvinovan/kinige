@@ -1,5 +1,5 @@
 //! Slice 5a demo data (KINIG-138): synthetic reactions on today's Inbox entries and on entries of past years, one of them put a year after its entry, with
-//! dates counted from the run's `journal_date` (chrono, the 04:00 boundary). Only with `KINIGE_SEED_REACTIONS=1`, so earlier scenarios keep their data.
+//! dates counted from the run's `journal_date` (`jiff`, the 04:00 boundary). Only with `KINIGE_SEED_REACTIONS=1`, so earlier scenarios keep their data.
 //!
 //! The entry "Планы на выходные" gets ten reactions (the limit), "Купить билеты на субботу и позвонить маме" two, "Идея для приложения" one, and the entry of
 //! "On this day" of the newest past year a late one (🥲, a year later) while the one of three years ago gets a heart.

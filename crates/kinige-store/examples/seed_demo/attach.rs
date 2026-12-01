@@ -3,8 +3,10 @@
 //! so the "not imported" placeholders are replaced). Only with `KINIGE_SEED_ATTACH=1`, so earlier scenarios keep their data.
 //! `KINIGE_SEED_TILES=1` on top of it fills the draft of "Идеи" up to ten tiles (KINIG-135).
 
-use chrono::Datelike;
 use image::{ImageEncoder, Rgb, RgbImage};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::Offset;
 use kinige_domain::Language;
 use kinige_domain::groups::INBOX_ID;
 use kinige_domain::telegram::parse_export;
@@ -178,10 +180,14 @@ fn seed_telegram_photos(store: &Store, now: &Now, data: &Path) {
         .expect("export photo");
     }
     std::fs::write(root.join("files/Договор.pdf"), PDF_BYTES).expect("export file");
-    let year = chrono::Utc::now().year().saturating_sub(3);
-    let base = chrono::NaiveDate::from_ymd_opt(year, 6, 14)
-        .and_then(|d| d.and_hms_opt(9, 0, 0))
-        .map_or(1_600_000_000, |t| t.and_utc().timestamp());
+    let year = Offset::UTC
+        .to_datetime(Timestamp::now())
+        .year()
+        .saturating_sub(3);
+    let base = Date::new(year, 6, 14)
+        .ok()
+        .and_then(|d| Offset::UTC.to_timestamp(d.at(9, 0, 0, 0)).ok())
+        .map_or(1_600_000_000, Timestamp::as_second);
     let message = |id: u64, extra: &str, text: &str| {
         let text = serde_json::to_string(text).expect("text");
         let entities = if text == "\"\"" {

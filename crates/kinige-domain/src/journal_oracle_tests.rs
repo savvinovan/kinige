@@ -1,17 +1,18 @@
-//! `journal_date` and `is_valid_journal_date` against the hand-written code that `chrono` replaced (KINIG-103). The date is
-//! stored in `message.journal_date` and goes into the sync payload, so the bytes must not move: the old algorithms live
-//! here as the oracle, and the new functions are compared with them on random moments, on the edges of the calendar and
-//! on every shape of a date. The seed is fixed, so a failure repeats.
+//! `journal_date` and `is_valid_journal_date` against the hand-written code that `jiff` (formerly `chrono`, ADR-0023) replaced
+//! (KINIG-103). The date is stored in `message.journal_date` and goes into the sync payload, so the bytes must not move: the old
+//! algorithms live here as the oracle, and the new functions are compared with them on random moments, on the edges of the calendar
+//! and on every shape of a date. The seed is fixed, so a failure repeats.
 
 use crate::journal::{DAY_BOUNDARY_MINUTES, date_parts, is_valid_journal_date, journal_date};
-use chrono::{Datelike, NaiveDate, NaiveTime};
+use jiff::civil::Date;
 
 const SEED: u64 = 0x4B49_4E49_4745;
 
 const DAY_MS: i64 = 86_400_000;
 
-/// About 253,000 years in milliseconds: well inside the years `chrono` represents (+-262,000), with room for any offset.
-const IN_RANGE_MS: i64 = 8_000_000_000_000_000;
+/// About 7,500 years in milliseconds: well inside the years `jiff` represents (`-9999..=9999`), with room for any offset and
+/// covering all valid journal dates (`1000..=9999`).
+const IN_RANGE_MS: i64 = 236_000_000_000_000;
 
 const OFFSETS: [i32; 12] = [
     -43_200, -28_800, -18_000, -3_600, 0, 3_600, 7_200, 10_800, 19_800, 20_700, 43_200, 50_400,
@@ -23,12 +24,12 @@ fn random_moments_match_the_old_algorithm() {
     for _ in 0..400_000 {
         let ms = match rng.below(5) {
             0 => rng.signed(IN_RANGE_MS),
-            1 => rng.signed(300_000_000_000_000), // about +-9,500 years
+            1 => rng.signed(100_000_000_000_000), // about +-3,170 years
             2 => 1_767_225_600_000 + rng.signed(2 * 365 * DAY_MS), // around 2026
             3 => rng.signed(5_000_000_000_000) - 1, // 1970 +- 160 years
             _ => {
                 // A second or two around a midnight or the 04:00 boundary of a random day.
-                let day = rng.signed(3_000_000);
+                let day = rng.signed(2_500_000);
                 day * DAY_MS + [0, 4 * 3_600_000][rng.below(2) as usize] + rng.signed(3000)
             }
         };
@@ -41,7 +42,7 @@ fn random_moments_match_the_old_algorithm() {
             0 => 0,
             1 => DAY_BOUNDARY_MINUTES,
             2 => rng.below(2000) as u32,
-            _ => rng.below(1_000_000_000) as u32,
+            _ => rng.below(50_000_000) as u32,
         };
         assert_eq!(
             journal_date(ms, offset, boundary),
@@ -55,7 +56,7 @@ fn random_moments_match_the_old_algorithm() {
 fn calendar_edges_match_the_old_algorithm() {
     // Years: the lowest and highest the app accepts, the end of the Julian-looking ones (1900, 2100 are not leap, 2000 and
     // 2400 are), before the epoch, and the years where the formatting changes (0, -1).
-    let years = [
+    let years: [i16; 19] = [
         -1, 0, 1, 1000, 1600, 1899, 1900, 1969, 1970, 1999, 2000, 2023, 2024, 2025, 2026, 2100,
         2400, 9998, 9999,
     ];
@@ -64,16 +65,22 @@ fn calendar_edges_match_the_old_algorithm() {
     ];
     let mut compared = 0;
     for year in years {
-        for month in 1..=12 {
-            for day in [1, 2, 27, 28, 29, 30, 31] {
-                let Some(date) = NaiveDate::from_ymd_opt(year, month, day) else {
+        for month in 1..=12i8 {
+            for day in [1i8, 2, 27, 28, 29, 30, 31] {
+                let Ok(date) = Date::new(year, month, day) else {
                     continue;
                 };
-                let midnight = date.and_time(NaiveTime::MIN).and_utc().timestamp_millis();
+                let midnight = Date::constant(1970, 1, 1).duration_until(date).as_secs() * 1000;
                 for secs in around {
                     for offset in OFFSETS {
                         for boundary in [0, DAY_BOUNDARY_MINUTES] {
                             let ms = midnight + secs * 1000 + 999;
+                            let shifted_secs =
+                                ms.div_euclid(1000) + i64::from(offset) - i64::from(boundary) * 60;
+                            // Skip moments whose shifted date leaves `-9999..=9999` (the upper bound of jiff's Date).
+                            if shifted_secs >= 253_402_300_800 {
+                                continue;
+                            }
                             assert_eq!(
                                 journal_date(ms, offset, boundary),
                                 old_journal_date(ms, offset, boundary),
@@ -128,7 +135,8 @@ fn known_dates_are_spelled_as_before() {
     assert_eq!(journal_date(-62_135_596_800_000, 0, 0), "0001-01-01");
     assert_eq!(journal_date(-62_167_219_200_000, 0, 0), "0000-01-01");
     assert_eq!(journal_date(-62_167_219_200_001, 0, 0), "-001-12-31");
-    assert_eq!(journal_date(253_402_300_800_000, 0, 0), "10000-01-01");
+    // 1 ms past 9999-12-31T23:59:59.999Z clamps to jiff's Date::MAX (not a valid journal_date either way).
+    assert_eq!(journal_date(253_402_300_800_000, 0, 0), "9999-12-31");
 }
 
 #[test]
@@ -163,12 +171,12 @@ fn every_date_shape_is_judged_as_before() {
 
 #[test]
 fn a_moment_beyond_the_calendar_is_clamped_and_never_panics() {
-    // The old code printed a date for any i64; `chrono` stops at about +-262,000 years. Such a moment cannot reach the
-    // function in the app (the clock and the zone come from `chrono`, an imported time is cut to 1970 ... now + 1 day);
-    // if one ever does, it gets the first or the last day `chrono` has, by the sign of the moment.
-    let far_past = "-262143-01-01";
-    let far_future = "262142-12-31";
-    let beyond = 270_000 * 366 * DAY_MS; // about 270,000 years from 1970
+    // The old code printed a date for any i64; `jiff` spans `-9999-01-01..=9999-12-31`. Such a moment cannot reach the
+    // function in the app (valid journal dates are 1000..=9999, an imported time is cut to 1970 ... now + 1 day);
+    // if one ever does, it gets the first or the last day `jiff` has, by the sign of the moment.
+    let far_past = "-9999-01-01";
+    let far_future = "9999-12-31";
+    let beyond = 25_000 * 366 * DAY_MS; // about 25,000 years from 1970 (past 9999 even after a u32::MAX-minute shift)
     for offset in [i32::MIN, -50_400, 0, 50_400, i32::MAX] {
         for boundary in [0, DAY_BOUNDARY_MINUTES, u32::MAX] {
             assert_eq!(journal_date(i64::MIN, offset, boundary), far_past);
@@ -177,22 +185,19 @@ fn a_moment_beyond_the_calendar_is_clamped_and_never_panics() {
             assert_eq!(journal_date(i64::MAX, offset, boundary), far_future);
         }
     }
-    // A boundary of u32::MAX minutes (8,000 years) is a legal shift for a moment in range.
+    // A boundary of u32::MAX minutes (~8,171 years) is a legal shift for 1970 -> year -6202 (inside jiff's range).
     assert_eq!(
         journal_date(0, 0, u32::MAX),
         old_journal_date(0, 0, u32::MAX)
     );
-    // The last days `chrono` can hold are still exact.
-    assert_eq!(
-        NaiveDate::MAX.and_time(NaiveTime::MIN).and_utc().year(),
-        262_142
-    );
+    // The last day `jiff` can hold is still exact.
+    assert_eq!(Date::MAX.year(), 9_999);
     assert_eq!(
         journal_date(
-            NaiveDate::MAX
-                .and_time(NaiveTime::MIN)
-                .and_utc()
-                .timestamp_millis(),
+            Date::constant(1970, 1, 1)
+                .duration_until(Date::MAX)
+                .as_secs()
+                * 1000,
             0,
             0
         ),

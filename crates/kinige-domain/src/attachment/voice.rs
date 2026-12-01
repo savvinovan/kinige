@@ -1,7 +1,8 @@
 //! Voice notes (slice 7a, ADR-0015): the limits the recorder and `send_voice` share, the container decided by magic bytes, the
 //! generated file name, the search word and the `m:ss` form of a duration. No IO.
 
-use chrono::{DateTime, TimeDelta};
+use jiff::tz::Offset;
+use jiff::{SignedDuration, Timestamp};
 
 /// A shorter recording is not saved ("Too short to save").
 pub const MIN_VOICE_MS: i64 = 1_000;
@@ -49,18 +50,21 @@ impl VoiceContainer {
     }
 }
 
-/// `voice-YYYY-MM-DD-HHMMSS.<ext>` in the local time of the zone with the offset `utc_offset_secs`. `None` only for a moment chrono
+/// `voice-YYYY-MM-DD-HHMMSS.<ext>` in the local time of the zone with the offset `utc_offset_secs`. `None` only for a moment `jiff`
 /// cannot represent.
 pub fn voice_file_name(
     now_ms: i64,
     utc_offset_secs: i32,
     container: VoiceContainer,
 ) -> Option<String> {
-    let utc = DateTime::from_timestamp_millis(now_ms)?.naive_utc();
-    let local = utc.checked_add_signed(TimeDelta::try_seconds(i64::from(utc_offset_secs))?)?;
+    let utc = Timestamp::from_millisecond(now_ms).ok()?;
+    let shifted = utc
+        .checked_add(SignedDuration::from_secs(i64::from(utc_offset_secs)))
+        .ok()?;
+    let local = Offset::UTC.to_datetime(shifted);
     Some(format!(
         "{NAME_PREFIX}{}.{}",
-        local.format("%Y-%m-%d-%H%M%S"),
+        local.strftime("%Y-%m-%d-%H%M%S"),
         container.ext()
     ))
 }

@@ -334,7 +334,7 @@ fn on_this_day(
     let oldest_year = oldest.as_deref().and_then(year_of).unwrap_or(day.year);
     let dates: Vec<String> = past_dates(date.unwrap_or(&ctx.today), oldest_year)
         .iter()
-        .map(|date| date.format("%Y-%m-%d").to_string())
+        .map(|date| date.to_string())
         .collect();
     if dates.is_empty() {
         return page(Vec::new(), false, Vec::new(), ctx);
