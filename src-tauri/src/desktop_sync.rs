@@ -62,12 +62,7 @@ impl DesktopSync {
 
     fn replace_view<R: Runtime>(&self, app: &AppHandle<R>, next: SyncView) {
         *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
-        crate::window_events::emit_window(
-            app,
-            crate::capture::MAIN_LABEL,
-            STATUS_CHANGED,
-            serde_json::Value::Null,
-        );
+        emit_status_changed(app);
     }
 
     fn start_worker<R: Runtime>(
@@ -337,13 +332,23 @@ fn set_status<R: Runtime>(app: &AppHandle<R>, view: &Mutex<SyncView>, status: Sy
     if view.status != status {
         view.status = status;
         drop(view);
-        crate::window_events::emit_window(
-            app,
-            crate::capture::MAIN_LABEL,
-            STATUS_CHANGED,
-            serde_json::Value::Null,
-        );
+        emit_status_changed(app);
     }
+}
+
+fn emit_status_changed<R: Runtime>(app: &AppHandle<R>) {
+    crate::window_events::emit_window(
+        app,
+        crate::capture::MAIN_LABEL,
+        STATUS_CHANGED,
+        serde_json::Value::Null,
+    );
+    crate::window_events::emit_window(
+        app,
+        crate::settings_window::SETTINGS_LABEL,
+        STATUS_CHANGED,
+        serde_json::Value::Null,
+    );
 }
 
 fn account_error(error: AccountError) -> ApiError {

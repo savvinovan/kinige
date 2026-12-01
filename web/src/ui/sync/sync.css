@@ -1,21 +1,46 @@
+/* Account and sync UI: Settings page blocks and modal sub-dialogs. Tokens only. */
 .sync-account,
 .sync-account__form {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+/* Modal bodies have no built-in padding (see modal.css / about.css); sync sub-dialogs provide their own breathing room. */
+.modal__body > .sync-account {
+  padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
 .sync-account .button {
   justify-self: start;
 }
 
-.sync-account__identity,
-.sync-account__privacy {
+.sync-account__actions,
+.sync-account__found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sync-account__identity {
   margin: 0;
+  font-family: var(--type-small-family);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line-height);
   overflow-wrap: anywhere;
 }
 
-.sync-account__privacy {
+.sync-account__identity--secondary {
   color: var(--color-text-secondary);
+}
+
+.sync-account__privacy {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--type-small-family);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line-height);
+  overflow-wrap: anywhere;
 }
 
 .sync-account__words {
@@ -23,8 +48,13 @@
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-8) + var(--space-7)), 1fr));
   gap: var(--space-1) var(--space-5);
   margin: 0;
-  padding-inline-start: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-field);
   list-style-position: inside;
+  font-family: var(--type-code-family);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-line-height);
   overflow-wrap: anywhere;
 }
 
@@ -41,12 +71,6 @@
   gap: var(--space-2);
   border-block-end: var(--border-width-hairline) solid var(--color-border-divider);
   padding-block-end: var(--space-3);
-}
-
-.sync-account__found-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .sync-account__version {

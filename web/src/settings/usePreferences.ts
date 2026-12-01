@@ -8,12 +8,15 @@ import type { AgentMode } from "../api/generated/AgentMode";
 import type { ErrorCode } from "../api/generated/ErrorCode";
 import type { Settings } from "../api/generated/Settings";
 import type { ShortcutKind } from "../api/generated/ShortcutKind";
+import type { SyncView } from "../api/generated/SyncView";
 import type { TextSize } from "../api/generated/TextSize";
 import { useLanguage } from "../i18n/I18n";
 import type { SettingsWindowViewProps } from "../ui/prefs/SettingsWindowView";
-import type { Route } from "../ui/prefs/routes";
+import { type Route, parseSection } from "../ui/prefs/routes";
 import { applyTextSize } from "../ui/screens/textSize";
 import { useTelegramToken } from "./useTelegramToken";
+
+const LOCAL_SYNC: SyncView = { status: "local", server: null, login: null, fileCredentials: false };
 
 /** How often the open window rereads the backups state, the socket and the first log page (agent calls arrive on their own). */
 const REFRESH_MS = 2000;
@@ -23,12 +26,18 @@ export interface PreferencesInitial {
   settings: Settings;
   access: AgentAccess;
   log: { rows: AgentLogRow[]; older: number | null };
+  sync?: SyncView;
 }
 
 /** Reads the initial data of the settings window (before the first frame). */
 export async function loadPreferences(api: KinigeApi): Promise<PreferencesInitial> {
-  const [settings, access, log] = await Promise.all([api.getSettings(), api.getAgentAccess(), api.listAgentLog()]);
-  return { settings, access, log: { rows: log.rows, older: log.older } };
+  const [settings, access, log, sync] = await Promise.all([
+    api.getSettings(),
+    api.getAgentAccess(),
+    api.listAgentLog(),
+    api.syncStatus().catch(() => LOCAL_SYNC),
+  ]);
+  return { settings, access, log: { rows: log.rows, older: log.older }, sync };
 }
 
 /**
@@ -37,12 +46,13 @@ export async function loadPreferences(api: KinigeApi): Promise<PreferencesInitia
  * `settings-changed` event (an edit from this window, another window or an agent's text-size change) and once every two seconds (backups
  * state, agent calls).
  */
-export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
+export function usePreferences(api: KinigeApi, initial: PreferencesInitial, initialRoute: Route = "appearance") {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [route, setRoute] = useState<Route>("appearance");
+  const [route, setRoute] = useState<Route>(initialRoute);
   const [settings, setSettings] = useState(initial.settings);
   const [access, setAccess] = useState(initial.access);
+  const [syncView, setSyncView] = useState<SyncView>(initial.sync ?? LOCAL_SYNC);
   const [first, setFirst] = useState(initial.log);
   const [extra, setExtra] = useState<{ rows: AgentLogRow[]; older: number | null } | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -73,18 +83,49 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
 
   useEffect(() => {
     let closed = false;
-    let off: (() => void) | undefined;
+    let offSettings: (() => void) | undefined;
+    let offSync: (() => void) | undefined;
+    let offNav: (() => void) | undefined;
+    const refreshSync = () => {
+      if (closed) return;
+      void api.syncStatus().then((next) => {
+        if (!closed) setSyncView(next);
+      }).catch(() => undefined);
+    };
     api
       .onSettingsChanged(() => void refresh())
       .then((unlisten) => {
         if (closed) unlisten();
-        else off = unlisten;
+        else offSettings = unlisten;
+      })
+      .catch(() => undefined);
+    api
+      .onSyncStatusChanged(refreshSync)
+      .then((unlisten) => {
+        if (closed) unlisten();
+        else offSync = unlisten;
+      })
+      .finally(refreshSync)
+      .catch(() => undefined);
+    api
+      .onSettingsNavigate?.((section) => {
+        const next = parseSection(section);
+        if (next) {
+          setRoute(next);
+          setWarning(false);
+        }
+      })
+      .then((unlisten) => {
+        if (closed) unlisten();
+        else offNav = unlisten;
       })
       .catch(() => undefined);
     const timer = setInterval(() => void refresh(), REFRESH_MS);
     return () => {
       closed = true;
-      off?.();
+      offSettings?.();
+      offSync?.();
+      offNav?.();
       clearInterval(timer);
     };
   }, [api, refresh]);
@@ -163,6 +204,7 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial) {
     shortcutErrors,
     accessError: accessError ? t(`error.${accessError}`) : undefined,
     token,
+    sync: { api, view: syncView, onStatus: setSyncView },
     onTextSizeChange: (size: TextSize) => {
       // The size is applied at once; a failure brings the previous one back on reread.
       setSettings((old) => ({ ...old, textSize: size }));

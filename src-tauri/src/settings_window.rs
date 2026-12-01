@@ -14,6 +14,8 @@ pub const SETTINGS_LABEL: &str = "settings";
 /// An event for the `main` and `settings` windows: the settings changed (by a window, another window or an agent's `set_setting`).
 /// No data: the windows read on their own.
 pub const SETTINGS_CHANGED: &str = "settings-changed";
+/// An event for the `settings` window: switch directly to a top-level section (e.g. `"sync"`).
+pub const SETTINGS_NAVIGATE: &str = "settings-navigate";
 /// An event for the main window: open an entry in the feed (from the access log in the settings window).
 pub const OPEN_MESSAGE: &str = "open-message";
 
@@ -55,12 +57,30 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Me
     Ok(menu)
 }
 
+fn allowed_section(section: Option<&str>) -> Option<&'static str> {
+    match section {
+        Some("appearance") => Some("appearance"),
+        Some("shortcuts") => Some("shortcuts"),
+        Some("mirror") => Some("mirror"),
+        Some("sync") => Some("sync"),
+        Some("stickers") => Some("stickers"),
+        Some("access") => Some("access"),
+        _ => None,
+    }
+}
+
 /// Shows the settings window (creates it on first open). While the journal is not open, it does nothing. A second call raises
 /// the same window. From the background it sets the regular activation policy, like `show_main`.
 pub fn open<R: Runtime>(app: &AppHandle<R>) {
+    open_section(app, None);
+}
+
+/// Shows the settings window and optionally opens a specific top-level section (e.g. `"sync"`).
+pub fn open_section<R: Runtime>(app: &AppHandle<R>, section: Option<&str>) {
     if app.try_state::<Store>().is_none() {
         return;
     }
+    let target = allowed_section(section);
     let _guard = OPEN_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
@@ -68,19 +88,27 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        if let Some(route) = target {
+            emit_window(
+                app,
+                SETTINGS_LABEL,
+                SETTINGS_NAVIGATE,
+                serde_json::Value::String(route.into()),
+            );
+        }
         return;
     }
     let title = crate::tray::window_title(crate::commands::get_language());
-    let built = WebviewWindowBuilder::new(
-        app,
-        SETTINGS_LABEL,
-        WebviewUrl::App("index.html#settings".into()),
-    )
-    .title(title)
-    .inner_size(WIDTH, HEIGHT)
-    .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-    .resizable(true)
-    .build();
+    let url = match target {
+        Some(route) => format!("index.html#settings/{route}"),
+        None => "index.html#settings".to_string(),
+    };
+    let built = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(url.into()))
+        .title(title)
+        .inner_size(WIDTH, HEIGHT)
+        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
+        .resizable(true)
+        .build();
     match built {
         Ok(window) => {
             let _ = window.set_focus();
@@ -120,8 +148,8 @@ pub fn set_available<R: Runtime>(app: &AppHandle<R>, available: bool) {
 /// documentation). Elsewhere nothing changes.
 #[cfg_attr(windows, tauri::command(async))]
 #[cfg_attr(not(windows), tauri::command)]
-pub fn open_settings<R: Runtime>(app: AppHandle<R>) {
-    open(&app);
+pub fn open_settings<R: Runtime>(app: AppHandle<R>, section: Option<String>) {
+    open_section(&app, section.as_deref());
 }
 
 /// The same from menu and tray event handlers: they run on the main thread, so on Windows the window is created on another thread.

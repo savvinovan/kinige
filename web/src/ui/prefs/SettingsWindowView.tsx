@@ -16,6 +16,7 @@ import { AppearancePage } from "./pages/AppearancePage";
 import { MirrorPage } from "./pages/MirrorPage";
 import { NO_TOKEN_CONTROLS, StickersPage, type TokenControls } from "./pages/StickersPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
+import { SyncPage, type SyncControls } from "./pages/SyncPage";
 import { type Route, parentOf } from "./routes";
 import "./prefs.css";
 
@@ -40,6 +41,8 @@ export interface SettingsWindowViewProps {
   accessError?: string;
   /** The Telegram bot token of the Stickers page (slice 5c); without it the page shows an empty field and does nothing (stories). */
   token?: TokenControls;
+  /** Account and sync controls (slice 11): when present, powers the "Account and sync" settings section. */
+  sync?: SyncControls;
   onTextSizeChange: (size: TextSize) => void;
   onChooseFolder: () => void;
   onShortcutChange: (kind: ShortcutKind, accelerator: string) => void;
@@ -100,6 +103,7 @@ export function SettingsWindowView(props: SettingsWindowViewProps) {
               now={now}
             />
           ) : null}
+          {route === "sync" && props.sync ? <SyncPage {...props.sync} /> : null}
           {route === "stickers" ? <StickersPage {...(props.token ?? NO_TOKEN_CONTROLS)} /> : null}
           {route === "access" ? (
             <AccessPage

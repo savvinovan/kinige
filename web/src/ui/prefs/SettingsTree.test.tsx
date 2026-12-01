@@ -87,10 +87,19 @@ describe("Дерево настроек: сворачивание", () => {
     expect(within(nav()).queryByRole("button", { current: "page" })).toBeNull();
   });
 
-  it("в дереве пять разделов (с «Стикерами», слайс 5c) и нет пункта «Файл настроек» и метки ошибки (слайс 5d)", () => {
+  it("в дереве шесть разделов (с «Аккаунтом и синхронизацией» и «Стикерами») и нет пункта «Файл настроек» и метки ошибки", () => {
     const { container } = render(<Host />);
     fireEvent.click(chevron());
-    expect(names()).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Стикеры", "Доступ ИИ-агентов", "Видимые чаты", "Журнал обращений"]);
+    expect(names()).toEqual([
+      "Оформление",
+      "Сочетания клавиш",
+      "Копии",
+      "Аккаунт и синхронизация",
+      "Стикеры",
+      "Доступ ИИ-агентов",
+      "Видимые чаты",
+      "Журнал обращений",
+    ]);
     expect(within(nav()).queryByRole("button", { name: /Файл настроек/ })).toBeNull();
     expect(container.querySelector(".settings-tree__mark")).toBeNull();
   });
@@ -215,7 +224,7 @@ describe("Дерево настроек: состояние помнится", (
 describe("Settings tree: routes that are not offered (Windows has no AI-agent access, slice 10a)", () => {
   it("without the nested items the access section is an ordinary item: no chevron, no aria-expanded, nothing nested", () => {
     render(<SettingsTree route="access" onNavigate={vi.fn()} without={["access/chats", "access/log"]} />);
-    expect(names()).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Стикеры", "Доступ ИИ-агентов"]);
+    expect(names()).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Аккаунт и синхронизация", "Стикеры", "Доступ ИИ-агентов"]);
     expect(access()).not.toHaveAttribute("aria-expanded");
     expect(screen.queryByTestId("tree-chevron-access")).toBeNull();
     // Right arrow does not open anything and keeps the focus on the item.

@@ -1,17 +1,32 @@
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { MockApi } from "../../api/MockApi";
+import type { SyncView } from "../../api/generated/SyncView";
 import { fireEvent, render, screen, waitFor } from "../../test/render";
+import { SyncPage } from "../prefs/pages/SyncPage";
 import { ProfileMenu } from "../sidebar/ProfileMenu";
 import { SyncAccountProvider } from "./SyncAccountProvider";
 
-describe("account and sync in the profile", () => {
-  it("can sign in with an existing account and returns focus to the profile on Escape", async () => {
+function SyncHost({ api, initial }: { api: MockApi; initial: SyncView }) {
+  const [view, setView] = useState(initial);
+  return <SyncPage api={api} view={view} onStatus={setView} />;
+}
+
+describe("account and sync in the profile and settings", () => {
+  it("opens the Settings window directly on the sync section from the profile menu", async () => {
     const api = new MockApi();
     render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>);
     const profile = screen.getByRole("button", { name: "Профиль: Я" });
     fireEvent.keyDown(profile, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Аккаунт и синхронизация" }));
-    expect(screen.getByRole("dialog", { name: "Аккаунт и синхронизация" })).toBeInTheDocument();
+    await waitFor(() => expect(api.openSettingsCount).toBe(1));
+    expect(api.lastOpenSettingsSection).toBe("sync");
+    expect(screen.queryByRole("dialog", { name: "Аккаунт и синхронизация" })).not.toBeInTheDocument();
+  });
+
+  it("can sign in with an existing account in Settings without leaking the password", async () => {
+    const api = new MockApi();
+    render(<SyncHost api={api} initial={{ status: "local", server: null, login: null, fileCredentials: false }} />);
     fireEvent.change(screen.getByLabelText("Адрес сервера Kinige"), { target: { value: "https://example.test" } });
     fireEvent.change(screen.getByLabelText("Логин"), { target: { value: "fixture" } });
     fireEvent.change(screen.getByLabelText("Пароль"), { target: { value: "synthetic password" } });
@@ -19,22 +34,23 @@ describe("account and sync in the profile", () => {
     expect(await screen.findByText("Подключаемся к серверу…", { selector: ".status-note__text" })).toBeInTheDocument();
     expect(api.calls).toContain("syncLogin");
     expect(api.calls.join()).not.toContain("synthetic password");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Закрыть" })).toBeEnabled());
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    await waitFor(() => expect(profile).toHaveFocus());
-    expect(profile).toHaveAccessibleDescription("Подключаемся к серверу…");
   });
 
   it("shows offline and file storage with text, and offers another sync attempt", async () => {
     const api = new MockApi();
-    api.syncStatus = () => Promise.resolve({
+    const offline: SyncView = {
       status: "offline", login: "fixture", server: "https://example.test", fileCredentials: true,
-    });
-    render(<SyncAccountProvider api={api}><ProfileMenu compact /></SyncAccountProvider>, { language: "en" });
+    };
+    api.syncStatus = () => Promise.resolve(offline);
+    render(
+      <>
+        <SyncAccountProvider api={api}><ProfileMenu compact /></SyncAccountProvider>
+        <SyncHost api={api} initial={offline} />
+      </>,
+      { language: "en" },
+    );
     const profile = screen.getByRole("button", { name: "Profile: Me" });
     await waitFor(() => expect(profile).toHaveAccessibleDescription("The server is unreachable. You can keep writing here."));
-    fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Account and sync" }));
     expect(screen.getByText(/System credential storage is unavailable/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
     expect(api.calls).toContain("syncNow");
@@ -42,9 +58,10 @@ describe("account and sync in the profile", () => {
 
   it("requires PDF save and separate confirmation, then resumes a saved kit on reopening", async () => {
     const api = new MockApi();
-    api.syncStatus = () => Promise.resolve({
+    const current: SyncView = {
       status: "current", login: "fixture", server: "https://example.test", fileCredentials: false,
-    });
+    };
+    api.syncStatus = () => Promise.resolve(current);
     const save = api.syncSaveReissue;
     let cancels = true;
     api.syncSaveReissue = () => {
@@ -52,11 +69,7 @@ describe("account and sync in the profile", () => {
       cancels = false;
       return Promise.resolve(false);
     };
-    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>, { language: "en" });
-    const profile = screen.getByRole("button", { name: "Profile: Me" });
-    await waitFor(() => expect(profile).toHaveAccessibleDescription("Your journal is up to date."));
-    fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Account and sync" }));
+    render(<SyncHost api={api} initial={current} />, { language: "en" });
     const words = screen.getByRole("button", { name: "Replace recovery words" });
     fireEvent.click(words);
     expect(await screen.findByText(/no one can restore your journal from the server/)).toBeInTheDocument();
@@ -85,12 +98,8 @@ describe("account and sync in the profile", () => {
 
   it("requires explicit deletion with password and explains the backup retention", async () => {
     const api = new MockApi();
-    await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
-    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>, { language: "en" });
-    const profile = screen.getByRole("button", { name: "Profile: Me" });
-    await waitFor(() => expect(profile).toHaveAccessibleDescription("Connecting to your server…"));
-    fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Account and sync" }));
+    const initial = await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
+    render(<SyncHost api={api} initial={initial} />, { language: "en" });
     const open = screen.getByRole("button", { name: "Delete server account" });
     fireEvent.click(open);
     expect(screen.getByText(/backups are kept for 30 days/)).toHaveTextContent("keeps its newest backup until it creates another");
@@ -104,7 +113,6 @@ describe("account and sync in the profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete account permanently" }));
     const deleted = "Your server account was deleted. You can keep using this local journal.";
     expect(await screen.findByText(deleted, { selector: ".status-note__text" })).toBeInTheDocument();
-    expect(profile).toHaveAccessibleDescription(deleted);
     expect(api.calls).toContain("syncDeleteAccount");
     expect(api.calls.join()).not.toContain("synthetic deletion password");
     expect(screen.queryByRole("button", { name: "Delete server account" })).not.toBeInTheDocument();
@@ -112,12 +120,8 @@ describe("account and sync in the profile", () => {
 
   it("offers sign-in again after ending the session on the current device", async () => {
     const api = new MockApi();
-    await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
-    render(<SyncAccountProvider api={api}><ProfileMenu /></SyncAccountProvider>);
-    const profile = screen.getByRole("button", { name: "Профиль: Я" });
-    await waitFor(() => expect(profile).toHaveAccessibleDescription("Подключаемся к серверу…"));
-    fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Аккаунт и синхронизация" }));
+    const initial = await api.syncLogin("https://example.test", "fixture", "synthetic initial password");
+    render(<SyncHost api={api} initial={initial} />);
     fireEvent.click(screen.getByRole("button", { name: "Выйти на этом устройстве" }));
     expect(await screen.findByRole("button", { name: "Войти" })).toBeInTheDocument();
     expect(screen.getByLabelText("Логин")).toHaveValue("fixture");

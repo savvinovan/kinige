@@ -3,15 +3,15 @@ import type { KinigeApi } from "../../api/KinigeApi";
 import type { SyncView } from "../../api/generated/SyncView";
 import { AccountContext, ConflictContext } from "./accountContext";
 import { ConflictDialog } from "./ConflictDialog";
-import { SyncAccountDialog } from "./SyncAccountDialog";
 
 const LOCAL: SyncView = { status: "local", server: null, login: null, fileCredentials: false };
 
 export function SyncAccountProvider({ api, children }: { api: KinigeApi; children: ReactNode }) {
   const [view, setView] = useState(LOCAL);
-  const [show, setShow] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
-  const open = useCallback(() => setShow(true), []);
+  const open = useCallback(() => {
+    void api.openSettings("sync").catch(() => undefined);
+  }, [api]);
   const context = useMemo(() => ({ open, status: view.status }), [open, view.status]);
 
   useEffect(() => {
@@ -36,7 +36,6 @@ export function SyncAccountProvider({ api, children }: { api: KinigeApi; childre
   return (
     <AccountContext.Provider value={context}>
       <ConflictContext.Provider value={setConflict}>{children}</ConflictContext.Provider>
-      {show ? <SyncAccountDialog api={api} view={view} onStatus={setView} onClose={() => setShow(false)} /> : null}
       {conflict ? <ConflictDialog key={conflict} api={api} id={conflict} onClose={() => setConflict(null)} /> : null}
     </AccountContext.Provider>
   );

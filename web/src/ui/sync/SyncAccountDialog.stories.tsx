@@ -1,17 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MockApi } from "../../api/MockApi";
-import { SyncAccountDialog } from "./SyncAccountDialog";
+import { SyncPage } from "../prefs/pages/SyncPage";
+import "../prefs/prefs.css";
 
 const meta = {
   title: "Экраны/Аккаунт и синхронизация",
-  component: SyncAccountDialog,
+  component: SyncPage,
+  decorators: [
+    (Story) => (
+      <div className="prefs__column">
+        <Story />
+      </div>
+    ),
+  ],
   args: {
     api: new MockApi(),
     view: { status: "local", server: null, login: null, fileCredentials: false },
     onStatus: () => undefined,
-    onClose: () => undefined,
   },
-} satisfies Meta<typeof SyncAccountDialog>;
+} satisfies Meta<typeof SyncPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

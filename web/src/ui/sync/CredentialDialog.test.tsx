@@ -5,7 +5,7 @@ import type { CredentialAction } from "../../api/generated/CredentialAction";
 import type { CredentialOptions } from "../../api/generated/CredentialOptions";
 import type { SyncView } from "../../api/generated/SyncView";
 import { fireEvent, render, screen, waitFor, within } from "../../test/render";
-import { SyncAccountDialog } from "./SyncAccountDialog";
+import { SyncPage } from "../prefs/pages/SyncPage";
 
 const server = "https://example.test/";
 const local: SyncView = { status: "local", server: null, login: null, fileCredentials: false };
@@ -19,7 +19,7 @@ function context(view = local) {
   const onStatus = vi.fn();
   return {
     act, options, onStatus,
-    open: () => render(<SyncAccountDialog api={api} view={view} onStatus={onStatus} onClose={vi.fn()} />, { language: "en" }),
+    open: () => render(<SyncPage api={api} view={view} onStatus={onStatus} />, { language: "en" }),
   };
 }
 
