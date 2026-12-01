@@ -1,6 +1,6 @@
 # KINIG-20: Slice 11, sync two desktop journals
 
-**Branch** `slice/11-app-sync`. **Baseline** v0.9.3. **Target release** 1.0.0 after acceptance (ADR-0012). Allow 12–18 developer days and 6–10 days for review and verification. Re-estimate after the first real write survives a crash (1–2 days). Report at twice the estimate.
+**Branch** `slice/11-app-sync`. **Baseline** v0.9.4 (merged from `main`). **Target release** 1.0.0 after acceptance (ADR-0012). Allow 12–18 developer days and 6–10 days for review and verification. Re-estimate after the first real write survives a crash (1–2 days). Report at twice the estimate.
 
 ## Acceptance scenario
 
