@@ -20,7 +20,7 @@ impl Store {
         now: &Now,
     ) -> Result<ChatSummary, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             if is_inbox(&id) {
                 return Err(StoreError::InboxProtected);
             }
@@ -30,7 +30,7 @@ impl Store {
             if loaded.columns.color.as_deref() != Some(color.as_str()) {
                 let hlc = next_hlc(&tx, now.ms)?;
                 let rewritten = set_color(&loaded.groups(), color, &hlc)?;
-                apply_chat(&tx, &id, &rewritten, now.ms)?;
+                apply_chat(&tx, keys, &id, &rewritten, now.ms)?;
             }
             let summary = summary(&tx, &id)?;
             tx.commit().map_err(write_err)?;

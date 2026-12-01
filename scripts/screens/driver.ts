@@ -319,9 +319,17 @@ function windowText(root: Document): string {
   const parts: string[] = [];
   for (const element of Array.from(body.querySelectorAll("[aria-label], [title], [aria-valuetext], [placeholder], [alt], input, textarea"))) {
     for (const attribute of ["aria-label", "title", "aria-valuetext", "placeholder", "alt"]) parts.push(squash(element.getAttribute(attribute)));
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) parts.push(squash(element.value));
+    if (!element.hasAttribute("data-screen-private") && (element instanceof HTMLTextAreaElement
+      || (element instanceof HTMLInputElement && element.type !== "password"))) {
+      parts.push(squash(element.value));
+    }
   }
-  return [body.innerText ?? body.textContent ?? "", ...parts].filter(Boolean).join("\n");
+  let text = body.innerText ?? body.textContent ?? "";
+  for (const element of body.querySelectorAll<HTMLElement>("[data-screen-private]")) {
+    const privateText = element.innerText ?? element.textContent;
+    if (privateText) text = text.replaceAll(privateText, "");
+  }
+  return [text, ...parts].filter(Boolean).join("\n");
 }
 
 function sleep(ms: number): Promise<void> {

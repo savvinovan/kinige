@@ -18,6 +18,7 @@ export function listenWindow<T>(event: string, handler: (event: Event<T>) => voi
 export const ENTRIES_CHANGED = "entries-changed";
 export const OPEN_CHAT = "open-chat";
 export const DATABASE_CORRUPT = "database-corrupt";
+export const SYNC_STATUS_CHANGED = "sync-status-changed";
 /** The main window is being hidden by a close (`main_window::MAIN_WINDOW_HIDING`): a recording is stopped and kept first (KINIG-156). */
 export const MAIN_WINDOW_HIDING = "main-window-hiding";
 /** Settings changed and an entry is asked to be opened (`settings_window::SETTINGS_CHANGED`, `OPEN_MESSAGE`). */
@@ -55,6 +56,22 @@ const CODES = [
   "task_item_stale",
   "database_corrupt",
   "database_too_new",
+  "migration_backup_failed",
+  "sync_server_address",
+  "sync_offline",
+  "sync_login_refused",
+  "sync_new_password_length",
+  "sync_recovery_words_invalid",
+  "sync_recovery_words_required",
+  "sync_registration_login_taken",
+  "sync_registration_id_taken",
+  "sync_rate_limited",
+  "sync_wrong_account",
+  "sync_kdf_profile",
+  "sync_credential_pending",
+  "sync_recovery_save_required",
+  "sync_recovery_save_failed",
+  "sync_credentials_changed",
   "backup_not_found",
   "mirror_folder_busy",
   "import_not_telegram",

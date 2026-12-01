@@ -8,6 +8,7 @@ pub mod capture;
 mod command_names;
 mod commands;
 mod data_dirs;
+mod desktop_sync;
 #[cfg(target_os = "macos")]
 mod drag_pasteboard;
 pub mod drag_source;
@@ -43,20 +44,20 @@ mod window_events;
 
 pub use window_events::on_window_event;
 
-use capture::{CaptureShell, MAIN_LABEL};
+use capture::MAIN_LABEL;
 use data_dirs::{db_path, default_mirror_dir};
-use hotkeys::{Hotkeys, PluginRegistrar};
-use kinige_store::{Store, StoreError, StoreOptions};
+use kinige_store::{Store, StoreError};
 use recovery::Recovery;
+pub(crate) use startup::services::resume_after_restore;
+use startup::services::{open_store, start_services};
 use startup::{
     exit_after_failure, fail_fast, guarded, is_background_launch, launch_args,
     should_show_main_on_launch,
 };
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{Manager, Runtime};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 #[cfg(feature = "screens-driver")]
@@ -72,6 +73,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         // The web view's own permission prompts (slice 7a): the microphone for `main` only, no camera, screen capture or location.
         .on_permission_request(|webview, kind| voice::permission_decision(webview.label(), kind))
         .manage(voice::MicrophoneClaim::default()) // which recording window has the microphone (KINIG-153)
+        .manage(desktop_sync::DesktopSync::default())
         .plugin(guard::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -140,8 +142,25 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             actions::set_sidebar_collapsed,
             actions::add_recent_emoji,
             recovery::startup_state,
+            recovery::upgrade::confirm_database_upgrade,
             recovery::restore_backup,
             recovery::restart_for_recovery,
+            desktop_sync::sync_status,
+            desktop_sync::sync_login,
+            desktop_sync::sync_now,
+            desktop_sync::quarantine::sync_list_quarantine,
+            desktop_sync::quarantine::sync_list_conflicts,
+            desktop_sync::quarantine::sync_restore_quarantine,
+            desktop_sync::quarantine::sync_discard_quarantine,
+            desktop_sync::session_end::sync_sign_out,
+            desktop_sync::session_end::sync_delete_account,
+            desktop_sync::words::sync_reissue_status,
+            desktop_sync::words::sync_prepare_reissue,
+            desktop_sync::words::sync_save_reissue,
+            desktop_sync::words::sync_submit_reissue,
+            desktop_sync::words::sync_cancel_reissue,
+            desktop_sync::credentials::sync_credentials_status,
+            desktop_sync::credentials::sync_credentials_action,
             import::import_telegram_open,
             import::import_telegram_run,
             import::import_telegram_stop,
@@ -166,84 +185,6 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             #[cfg(feature = "screens-driver")]
             screens_driver::screens_driver_reply,
         ]))
-}
-
-/// Opens the store. Corruption found by the background integrity check or by any command on any thread (it
-/// read a broken page) sets a mark, the process flag and tells the main window
-/// (`recovery::corruption_hook`).
-fn open_store<R: Runtime>(
-    app: &AppHandle<R>,
-    db_path: PathBuf,
-    corruption: Arc<AtomicBool>,
-) -> Result<Store, StoreError> {
-    let mut options = StoreOptions::new(db_path.clone(), default_mirror_dir(app));
-    options.on_corruption = Some(recovery::corruption_hook(app.clone(), db_path, corruption));
-    // The first maintenance pass waits for the main window's page (`begin_maintenance` in `on_page_load`), so it is not on the
-    // cold start path.
-    options.defer_maintenance = true;
-    Store::open(options)
-}
-
-/// Everything that works on top of the open store: shortcuts, the capture window as a panel, the menu bar icon. Called at
-/// launch and, if the database was corrupt, right after restoring from a copy.
-///
-/// The store (and everything else that makes "the journal open") is handed to the app LAST, when everything that can fail
-/// (the panel, the icon) has already succeeded: otherwise on a failure the restore would count as failed while the store already stood in the
-/// app state, and a repeated "Restore" would replace the database file under an open writer.
-fn start_services<R: Runtime>(
-    app: &AppHandle<R>,
-    store: Store,
-) -> Result<(), Box<dyn std::error::Error>> {
-    #[cfg(target_os = "macos")]
-    panel::convert(
-        app,
-        capture::CAPTURE_LABEL,
-        capture::on_capture_key,
-        capture::on_capture_blur,
-        capture::request_hide,
-    )?;
-    tray::setup(app, commands::get_language())?;
-    // Nothing is read from a file (ADR-0022): the old temporary files of the retired settings file go, and that is all.
-    store.remove_settings_file_leftovers();
-    let hotkeys = Hotkeys::new(Box::new(PluginRegistrar { app: app.clone() }));
-    // A shortcut the system did not accept stays "unassigned" in the settings; the rest works.
-    hotkeys.register_saved(&store);
-    app.manage(store);
-    app.manage(hotkeys);
-    settings_window::set_available(app, true);
-    app.manage(CaptureShell::default());
-    app.manage(import::ImportState::default());
-    app.manage(attachments::DropTokens::default());
-    // Stickers (slice 5c): the token store and the Bot API client are made on first use; nothing reads the secret store or opens a socket here.
-    app.manage(stickers::StickerShell::production());
-    // The icon was built without the store (it was not yet in the app state): the recent chats now.
-    tray::refresh(app);
-    // The MCP server goes last, after `app.manage(store)`: a socket failure does not stop the journal (the error is visible in the settings).
-    if let Ok(db_path) = db_path(app)
-        && let Some(data_dir) = db_path.parent()
-    {
-        mcp::start(app, data_dir);
-    }
-    Ok(())
-}
-
-/// After restoring from a copy: the database opens, the services start on the main thread (the icon and the panel are AppKit).
-pub(crate) fn resume_after_restore<R: Runtime>(app: &AppHandle<R>) -> Result<(), StoreError> {
-    let db_path = db_path(app).map_err(|e| StoreError::Internal(e.to_string()))?;
-    let corruption = app
-        .try_state::<Recovery>()
-        .map(|recovery| recovery.corruption_flag())
-        .unwrap_or_default();
-    let store = open_store(app, db_path, corruption)?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    let handle = app.clone();
-    app.run_on_main_thread(move || {
-        let _ = tx.send(start_services(&handle, store).map_err(|e| e.to_string()));
-    })
-    .map_err(|e| StoreError::Internal(e.to_string()))?;
-    rx.recv()
-        .map_err(|e| StoreError::Internal(e.to_string()))?
-        .map_err(StoreError::Internal)
 }
 
 pub fn run() {
@@ -294,13 +235,14 @@ pub fn run() {
         // a reason to offer copies: the app does not start and says so.
         let mirror = default_mirror_dir(&handle);
         let mut too_new = false;
+        let mut needs_upgrade = false;
         // The "corruption found" flag is needed by the check hook, which starts together with the store, before `Recovery`.
         let corruption = Arc::new(AtomicBool::new(false));
         let store = if kinige_store::startup_check(&db_path) == kinige_store::StartupCheck::Recovery
         {
             None
         } else {
-            match open_store(&handle, db_path.clone(), corruption.clone()) {
+            match open_store(&handle, db_path.clone(), corruption.clone(), true) {
                 Ok(store) => Some(store),
                 Err(StoreError::Corrupt(_)) => {
                     log::error!("database is corrupt, offering copies");
@@ -311,11 +253,17 @@ pub fn run() {
                     too_new = true;
                     None
                 }
+                Err(StoreError::UpgradeRequired) => {
+                    needs_upgrade = true;
+                    None
+                }
                 Err(error) => return Err(Box::new(error)),
             }
         };
         let recovery = if too_new {
             Recovery::database_too_new(db_path)
+        } else if needs_upgrade {
+            Recovery::database_upgrade_required(db_path)
         } else {
             Recovery::new(db_path, store.is_none())
         };

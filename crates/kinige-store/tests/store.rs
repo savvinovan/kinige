@@ -33,6 +33,7 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             // Attachments (migration 7).
             "attachment",
             "attachment_local",
+            "change_outbox",
             "chat",
             "draft",
             "draft_attachment",
@@ -49,6 +50,8 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             "mirror_chat",
             "mirror_dirty",
             "mirror_file",
+            "pending_unknown",
+            "quarantine",
             // The search index (migration 4): the FTS5 virtual table and its auxiliary tables.
             "search_fts",
             "search_fts_config",
@@ -59,6 +62,12 @@ fn migration_from_scratch_creates_exactly_the_tables_of_the_slice() {
             // The sticker library (migration 11): local, not synced.
             "sticker",
             "sticker_pack",
+            "sync_blob_cleanup",
+            "sync_blob_replacement",
+            "sync_local_revision",
+            "sync_purge_request",
+            "sync_reaction_merge",
+            "sync_remote_seen",
             "sync_state",
             "tombstone"
         ]
@@ -384,11 +393,14 @@ fn group_bytes_and_hlc_of_a_sent_message_are_complete() {
         groups.keys().map(String::as_str).collect::<Vec<_>>(),
         ["body", "core", "deleted", "flags", "placement"]
     );
+    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
+    let body_stamp = hlcs["body"]["h"].as_str().unwrap();
     assert_eq!(
         groups["body"].get(),
-        r#"{"base":null,"body_md":"Привет","edited_at":null,"supersedes":[]}"#
+        format!(
+            r#"{{"base":null,"body_md":"Привет","edited_at":null,"supersedes":[],"vv":["{body_stamp}"]}}"#
+        )
     );
-    let hlcs: Value = serde_json::from_str(&hlc_json).unwrap();
     for group in ["core", "body", "flags", "placement", "deleted"] {
         assert_eq!(hlcs[group]["sv"], 1, "{group}");
         let hlc = hlcs[group]["h"].as_str().unwrap();

@@ -223,6 +223,22 @@ describe("wait, has, text", () => {
     expect(answer.ok && answer.value).toEqual(expect.stringContaining("Visible words"));
     for (const word of ["Labelled", "Tip", "typed"]) expect(answer.ok && answer.value).toEqual(expect.stringContaining(word));
   });
+
+  it("text reports a password field's label and omits its value", async () => {
+    page(`<input type="password" aria-label="Password" value="synthetic-credential" />`);
+    const answer = await runStep({ kind: "text" });
+    expect(answer.ok && answer.value).toEqual(expect.stringContaining("Password"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("synthetic-credential"));
+  });
+
+  it("text omits the words in private fields and lists", async () => {
+    page(`<textarea data-screen-private aria-label="Previous words">previous fixture</textarea>
+      <ol data-screen-private aria-label="New words"><li>new fixture</li></ol>`);
+    const answer = await runStep({ kind: "text" });
+    expect(answer.ok && answer.value).toEqual(expect.stringContaining("Previous words"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("previous fixture"));
+    expect(answer.ok && answer.value).not.toEqual(expect.stringContaining("new fixture"));
+  });
 });
 
 describe("metrics", () => {

@@ -305,14 +305,14 @@ fn changing_the_date_moves_the_entry_between_days_in_both_branches() {
     let c = columns(dir.path(), &id);
     assert_eq!(c["placement_base"], json!(null));
     assert_eq!(c["placement_supersedes"], json!(format!(r#"["{h0}"]"#)));
+    let h1 = group_hlc(dir.path(), "message", &id, "placement");
     assert_eq!(
         groups(dir.path(), "message", &id)["placement"],
         format!(
-            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-20","supersedes":["{h0}"]}}"#
+            r#"{{"base":null,"chat_id":"{INBOX_ID}","journal_date":"2026-10-20","supersedes":["{h0}"],"vv":["{h1}"]}}"#
         )
     );
 
-    let h1 = group_hlc(dir.path(), "message", &id, "placement");
     raw(dir.path())
         .execute("UPDATE message SET server_known = 1 WHERE id = ?1", [&id])
         .unwrap();

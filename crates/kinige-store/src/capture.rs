@@ -135,11 +135,11 @@ impl Store {
     pub fn capture_send(&self, body: &str, now: &Now) -> Result<CaptureOutcome, StoreError> {
         let body = groups::normalize_body(body)?;
         let now = now.clone();
-        let outcome = self.write(move |conn| {
+        let outcome = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
-            let message = insert_new_message(&tx, INBOX_ID, &body, &now)?;
+            let message = insert_new_message(&tx, keys, INBOX_ID, &body, &now)?;
             delete_draft(&tx, CAPTURE_KEY).map_err(write_err)?;
             tx.commit().map_err(write_err)?;
             Ok(CaptureOutcome {
@@ -156,11 +156,11 @@ impl Store {
     pub fn save_clipboard(&self, text: &str, now: &Now) -> Result<MessageView, StoreError> {
         let body = groups::normalize_body(text)?;
         let now = now.clone();
-        let message = self.write(move |conn| {
+        let message = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
-            let message = insert_new_message(&tx, INBOX_ID, &body, &now)?;
+            let message = insert_new_message(&tx, keys, INBOX_ID, &body, &now)?;
             tx.commit().map_err(write_err)?;
             Ok(message)
         })?;
@@ -174,7 +174,7 @@ impl Store {
     pub fn capture_append(&self, body: &str, now: &Now) -> Result<CaptureOutcome, StoreError> {
         let addition = groups::normalize_body(body)?;
         let now = now.clone();
-        let outcome = self.write(move |conn| {
+        let outcome = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -196,8 +196,9 @@ impl Store {
                         &CurrentBody {
                             groups_raw: &last.groups_raw,
                             hlc_json: &last.hlc_json,
-                            // The outbox arrives in slice 11: then confirmation is both a column and an outbox row (ADR §3.4).
-                            body_confirmed: last.server_known,
+                            body_confirmed: crate::sync_outbox::message_group_confirmed(
+                                &tx, &last.view.id, &last.hlc_json, "body", last.server_known,
+                            )?,
                         },
                         &combined,
                         now.ms,
@@ -223,6 +224,9 @@ impl Store {
                     if changed != 1 {
                         return Err(StoreError::Internal("the entry to append to disappeared".into()));
                     }
+                    crate::sync_outbox::enqueue_upsert(
+                        &tx, keys, crate::sync_outbox::Entity::Message, &last.view.id, now.ms,
+                    )?;
                     crate::tags::replace_tags(&tx, &last.view.id, &rewritten.body_md)
                         .map_err(write_err)?;
                     crate::search::reindex(&tx, &last.view.id, &rewritten.body_md)
@@ -239,7 +243,7 @@ impl Store {
                 }
                 None => CaptureOutcome {
                     action: CaptureAction::Created,
-                    message: insert_new_message(&tx, INBOX_ID, &addition, &now)?,
+                    message: insert_new_message(&tx, keys, INBOX_ID, &addition, &now)?,
                 },
             };
             delete_draft(&tx, CAPTURE_KEY).map_err(write_err)?;

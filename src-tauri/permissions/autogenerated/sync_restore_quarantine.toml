@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-restore-quarantine"
+description = "Enables the sync_restore_quarantine command without any pre-configured scope."
+commands.allow = ["sync_restore_quarantine"]
+
+[[permission]]
+identifier = "deny-sync-restore-quarantine"
+description = "Denies the sync_restore_quarantine command without any pre-configured scope."
+commands.deny = ["sync_restore_quarantine"]

@@ -4,6 +4,7 @@
 use crate::StoreError;
 use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use kinige_domain::attachment::sticker::clean_emoji;
 use kinige_domain::attachment::{
     AttachmentKind, AttachmentRow, AttachmentState, AttachmentSummary, AttachmentView,
@@ -116,22 +117,25 @@ pub(crate) struct StickerNote {
 /// v7) and `blob_key` (32 bytes from the OS CSPRNG), both made here, in the transaction of the send or the import (ADR-0001 §7).
 pub(crate) fn insert_attachment(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     message_id: &str,
     sort_index: u32,
     file: &NewFile,
     now_ms: i64,
 ) -> Result<AttachmentView, StoreError> {
     let hlc = next_hlc(tx, now_ms)?;
-    insert_attachment_at(tx, &hlc, message_id, sort_index, file)
+    insert_attachment_at(tx, keys, &hlc, message_id, sort_index, file, now_ms)
 }
 
 /// The same under an HLC the caller made: a bulk import keeps its clock in memory and saves it once.
 pub(crate) fn insert_attachment_at(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     hlc: &str,
     message_id: &str,
     sort_index: u32,
     file: &NewFile,
+    now_ms: i64,
 ) -> Result<AttachmentView, StoreError> {
     let mut key = [0u8; 32];
     getrandom::fill(&mut key)
@@ -167,6 +171,7 @@ pub(crate) fn insert_attachment_at(
         (&file.id, &file.file_name),
     )
     .map_err(write_err)?;
+    enqueue_upsert(tx, keys, Entity::Attachment, &row.id, now_ms)?;
     Ok(AttachmentView {
         id: row.id,
         kind: row.kind,
@@ -234,16 +239,16 @@ pub(crate) fn delete_for_purge(
     message_id: &str,
     now_ms: i64,
 ) -> Result<Vec<PurgedFile>, StoreError> {
-    let found: Vec<(String, String, Option<String>)> = {
+    let found: Vec<(String, String, Option<String>, String)> = {
         let mut statement = tx
             .prepare_cached(
-                "SELECT a.id, a.hlc_json, l.file_name FROM attachment a \
+                "SELECT a.id, a.hlc_json, l.file_name, a.remote_blob_id FROM attachment a \
                  LEFT JOIN attachment_local l ON l.attachment_id = a.id WHERE a.message_id = ?1",
             )
             .map_err(write_err)?;
         let rows = statement
             .query_map([message_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
             })
             .map_err(write_err)?;
         rows.collect::<Result<_, _>>().map_err(write_err)?
@@ -252,16 +257,16 @@ pub(crate) fn delete_for_purge(
     // otherwise a newer device could still restore the row, so the whole entry stays as it is (`ReadOnly`, nothing written).
     if found
         .iter()
-        .any(|(_, hlc_json, _)| !deleted_group_supported(hlc_json))
+        .any(|(_, hlc_json, _, _)| !deleted_group_supported(hlc_json))
     {
         return Err(StoreError::ReadOnly);
     }
     let mut files = Vec::with_capacity(found.len());
-    for (id, hlc_json, file_name) in found {
+    for (id, hlc_json, file_name, blob) in found {
         tx.execute(
-            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
-             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL)",
-            (&id, purged_of_best_effort(&hlc_json)?, now_ms, message_id),
+            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, remote_blob_id, known_parent) \
+             VALUES ('attachment', ?1, ?2, ?3, ?4, NULL, ?5, ?4)",
+            (&id, purged_of_best_effort(&hlc_json)?, now_ms, message_id, blob),
         )
         .map_err(write_err)?;
         tx.execute(

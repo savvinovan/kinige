@@ -3,6 +3,7 @@
 use crate::attachment::promote_draft;
 use crate::error::write_err;
 use crate::hlc_state::{get_state, load_clock, next_hlc, save_clock, set_state};
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use crate::view::load_reply_to;
 use crate::{Now, Store, StoreError};
 use kinige_domain::MessageView;
@@ -43,11 +44,24 @@ pub(crate) fn ensure_initialized(conn: &mut Connection, now: &Now) -> Result<(),
 }
 
 pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Result<()> {
-    tx.execute(
-        "INSERT INTO chat (id, title, icon, color, sort_key, is_inbox, ai_excluded, pinned_at, archived_at, created_at, \
+    write_chat(tx, chat, false)
+}
+
+pub(crate) fn write_chat(
+    tx: &Transaction<'_>,
+    chat: &ChatRow,
+    received: bool,
+) -> rusqlite::Result<()> {
+    let mode = if received {
+        "INSERT OR REPLACE"
+    } else {
+        "INSERT"
+    };
+    tx.prepare_cached(&format!(
+        "{mode} INTO chat (id, title, icon, color, sort_key, is_inbox, ai_excluded, pinned_at, archived_at, created_at, \
          updated_at, deleted_at, hlc_json, server_known, schema_version, groups_raw) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, ?15)",
-        rusqlite::params![
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
+    ))?.execute(rusqlite::params![
             chat.id,
             chat.title,
             chat.icon,
@@ -61,6 +75,7 @@ pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Res
             chat.updated_at,
             chat.deleted_at,
             chat.hlc_json,
+            received,
             chat.schema_version,
             chat.groups_raw
         ],
@@ -69,12 +84,25 @@ pub(crate) fn insert_chat(tx: &Transaction<'_>, chat: &ChatRow) -> rusqlite::Res
 }
 
 pub(crate) fn insert_message(tx: &Transaction<'_>, m: &MessageRow) -> rusqlite::Result<()> {
-    tx.execute(
-        "INSERT INTO message (id, chat_id, body_md, journal_date, created_at, created_tz, edited_at, is_task, \
+    write_message(tx, m, false)
+}
+
+pub(crate) fn write_message(
+    tx: &Transaction<'_>,
+    m: &MessageRow,
+    received: bool,
+) -> rusqlite::Result<()> {
+    let mode = if received {
+        "INSERT OR REPLACE"
+    } else {
+        "INSERT"
+    };
+    tx.prepare_cached(&format!(
+        "{mode} INTO message (id, chat_id, body_md, journal_date, created_at, created_tz, edited_at, is_task, \
          task_done_at, favorite_at, pinned_at, reply_to_id, origin, ext_json, deleted_at, body_base, body_supersedes, \
          placement_base, placement_supersedes, hlc_json, server_known, schema_version, groups_raw) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, 0, ?21, ?22)",
-        rusqlite::params![
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)"
+    ))?.execute(rusqlite::params![
             m.id,
             m.chat_id,
             m.body_md,
@@ -95,6 +123,7 @@ pub(crate) fn insert_message(tx: &Transaction<'_>, m: &MessageRow) -> rusqlite::
             m.placement_base,
             m.placement_supersedes,
             m.hlc_json,
+            received,
             m.schema_version,
             m.groups_raw
         ],
@@ -122,11 +151,12 @@ pub(crate) fn mark_dirty(
 /// commits the transaction; sending from the main window and from the capture window takes the same path.
 pub(crate) fn insert_new_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
-    insert_built_message(tx, chat_id, body, now, groups::new_message)
+    insert_built_message(tx, keys, chat_id, body, now, groups::new_message)
 }
 
 /// A reply to an entry (slice 5): the same path, `core.reply_to_id` = the id of the target entry. The target is checked
@@ -134,13 +164,14 @@ pub(crate) fn insert_new_message(
 /// `ReplyTargetNotFound`, nothing is written.
 pub(crate) fn insert_reply_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     reply_to_id: &str,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
     check_reply_target(tx, chat_id, reply_to_id)?;
-    insert_built_message(tx, chat_id, body, now, |input, hlc| {
+    insert_built_message(tx, keys, chat_id, body, now, |input, hlc| {
         groups::new_reply_message(input, reply_to_id, hlc)
     })
 }
@@ -172,18 +203,20 @@ fn check_reply_target(
 /// The chat was already checked by the caller (the set visible to the agent), here only its existence.
 pub(crate) fn insert_agent_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     task: bool,
     now: &Now,
 ) -> Result<MessageView, StoreError> {
-    insert_built_message(tx, chat_id, body, now, |input, hlc| {
+    insert_built_message(tx, keys, chat_id, body, now, |input, hlc| {
         groups::new_agent_message(input, task, hlc)
     })
 }
 
 fn insert_built_message(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     chat_id: &str,
     body: &str,
     now: &Now,
@@ -215,6 +248,7 @@ fn insert_built_message(
     )
     .map_err(|e| StoreError::Internal(e.to_string()))?;
     insert_message(tx, &row).map_err(write_err)?;
+    enqueue_upsert(tx, keys, Entity::Message, &row.id, now.ms)?;
     crate::tags::replace_tags(tx, &row.id, &row.body_md).map_err(write_err)?;
     crate::search::reindex(tx, &row.id, &row.body_md).map_err(write_err)?;
     mark_dirty(tx, chat_id, &date).map_err(write_err)?;
@@ -235,6 +269,7 @@ fn insert_built_message(
         task_done_at: None,
         favorite_at: None,
         read_only: false,
+        has_conflict: None,
         origin: row.origin,
         attachments: Vec::new(),
         reactions: Vec::new(),
@@ -291,16 +326,16 @@ impl Store {
         let ids = attachment_ids.to_vec();
         let dirs = self.dirs();
         let now = now.clone();
-        let view = self.write(move |conn| {
+        let view = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
             let mut view = match &reply_to_id {
-                Some(target) => insert_reply_message(&tx, &chat_id, &body, target, &now)?,
-                None => insert_new_message(&tx, &chat_id, &body, &now)?,
+                Some(target) => insert_reply_message(&tx, keys, &chat_id, &body, target, &now)?,
+                None => insert_new_message(&tx, keys, &chat_id, &body, &now)?,
             };
             if !ids.is_empty() {
-                view.attachments = promote_draft(&tx, &dirs, &key, &ids, &view.id, now.ms)?;
+                view.attachments = promote_draft(&tx, keys, &dirs, &key, &ids, &view.id, now.ms)?;
                 // The file names are part of the entry's search text: index again, now that the rows exist.
                 crate::search::reindex(&tx, &view.id, &view.body_md).map_err(write_err)?;
             }

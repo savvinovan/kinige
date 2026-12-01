@@ -12,6 +12,8 @@
 //! A database newer than the app (`StoreError::TooNew`, §10.4) is a separate state: the journal does not open, copies are not offered
 //! (they come from the same or a newer version), the window asks to update Kinige.
 
+pub(crate) mod upgrade;
+
 use kinige_domain::{ApiError, ErrorCode, RestoreOutcome, StartupState};
 use kinige_store::{CorruptionHook, Now, RestoreReport, Store};
 use std::path::{Path, PathBuf};
@@ -35,6 +37,7 @@ pub struct Recovery {
     /// a marker file: with `Integrity::Unknown` there is no mark and no flag, while a file from a previous launch may remain.
     corruption: Arc<AtomicBool>,
     database_too_new: bool,
+    upgrade: upgrade::Gate,
     mirror_folder: Option<PathBuf>,
 }
 
@@ -46,6 +49,7 @@ impl Recovery {
             restoring: AtomicBool::new(false),
             corruption: Arc::new(AtomicBool::new(false)),
             database_too_new: false,
+            upgrade: upgrade::Gate::default(),
             mirror_folder: None,
         }
     }
@@ -70,6 +74,13 @@ impl Recovery {
     pub fn database_too_new(db_path: PathBuf) -> Recovery {
         Recovery {
             database_too_new: true,
+            ..Recovery::new(db_path, false)
+        }
+    }
+
+    pub fn database_upgrade_required(db_path: PathBuf) -> Recovery {
+        Recovery {
+            upgrade: upgrade::Gate::required(),
             ..Recovery::new(db_path, false)
         }
     }
@@ -117,9 +128,12 @@ impl Recovery {
         self.is_active() || self.is_restoring()
     }
 
-    /// The background check found corruption in the running database, and nothing is being restored.
+    /// The background check found corruption in the running database, and nothing is being restored or upgraded.
     pub fn corruption_found(&self) -> bool {
-        self.corruption.load(Ordering::SeqCst) && !self.needs_recovery() && !self.database_too_new
+        self.corruption.load(Ordering::SeqCst)
+            && !self.needs_recovery()
+            && !self.database_too_new
+            && !self.upgrade.is_required()
     }
 
     pub fn db_path(&self) -> &Path {
@@ -154,6 +168,10 @@ pub fn corruption_hook<R: Runtime>(
 /// What to show at launch: the journal, the "Database is corrupt" window with a list of copies, or the "update the app" message.
 #[tauri::command]
 pub fn startup_state(recovery: State<'_, Recovery>) -> StartupState {
+    state_of(&recovery)
+}
+
+fn state_of(recovery: &Recovery) -> StartupState {
     let needs_recovery = recovery.needs_recovery();
     StartupState {
         needs_recovery,
@@ -163,6 +181,7 @@ pub fn startup_state(recovery: State<'_, Recovery>) -> StartupState {
             Vec::new()
         },
         database_too_new: recovery.database_too_new,
+        database_upgrade_required: recovery.upgrade.is_required(),
         // The journal is open, and a check or a command found database corruption (the page may have missed the event).
         corruption_found: recovery.corruption_found(),
     }

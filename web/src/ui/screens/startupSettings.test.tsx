@@ -5,7 +5,7 @@ import { render, screen } from "../../test/render";
 import { AppRoot } from "./AppRoot";
 import { RECOVERY_SETTINGS, loadStartup } from "./startupSettings";
 
-const NORMAL: StartupState = { needsRecovery: false, backups: [], databaseTooNew: false, corruptionFound: false };
+const NORMAL: StartupState = { needsRecovery: false, backups: [], databaseTooNew: false, databaseUpgradeRequired: false, corruptionFound: false };
 
 describe("loadStartup", () => {
   it("база открыта: настройки из Rust, состояние как есть", async () => {
@@ -18,7 +18,7 @@ describe("loadStartup", () => {
   it("журнал не открыт или база новее приложения: настроек не читаем (их не из чего читать)", async () => {
     const api = new MockApi();
     api.failNext("getSettings", "internal");
-    for (const state of [{ ...NORMAL, needsRecovery: true }, { ...NORMAL, databaseTooNew: true }]) {
+    for (const state of [{ ...NORMAL, needsRecovery: true }, { ...NORMAL, databaseTooNew: true }, { ...NORMAL, databaseUpgradeRequired: true }]) {
       const loaded = await loadStartup(api, state);
       expect(loaded.settings).toBe(RECOVERY_SETTINGS);
       expect(loaded.startup).toEqual(state);

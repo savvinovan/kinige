@@ -19,18 +19,25 @@ pub const MAX_VV: usize = 16;
 /// An old-format parent has no `vv`: it is rebuilt from what its bytes say (its own HLC, `base`, `supersedes`), which says less and so
 /// can only make later losers look concurrent. A parent with an unusable `vv` is treated the same way.
 pub fn next_vv(parent: Option<&Group>, new_hlc: &str) -> Vec<String> {
+    next_vv_from_parts(
+        parent.map(|group| (group.hlc.as_str(), group.raw.as_str())),
+        new_hlc,
+    )
+}
+
+pub(crate) fn next_vv_from_parts(parent: Option<(&str, &str)>, new_hlc: &str) -> Vec<String> {
     let mut newest: BTreeMap<&str, &str> = BTreeMap::new();
     let lineage = parent
-        .map(|group| Lineage::parse(&group.raw))
+        .map(|(_, raw)| Lineage::parse(raw))
         .unwrap_or_default();
     let known: Vec<&str> = match (&lineage.vv, parent) {
-        (Some(vv), Some(group)) => vv
+        (Some(vv), Some((hlc, _))) => vv
             .iter()
             .map(String::as_str)
-            .chain(std::iter::once(group.hlc.as_str()))
+            .chain(std::iter::once(hlc))
             .collect(),
         (Some(vv), None) => vv.iter().map(String::as_str).collect(),
-        (None, Some(group)) => std::iter::once(group.hlc.as_str())
+        (None, Some((hlc, _))) => std::iter::once(hlc)
             .chain(lineage.base.as_deref())
             .chain(lineage.supersedes.iter().map(String::as_str))
             .collect(),

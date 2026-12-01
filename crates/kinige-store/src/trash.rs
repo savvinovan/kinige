@@ -11,6 +11,7 @@
 
 use crate::attachment::{PurgedFile, delete_for_purge, delete_stored_files};
 use crate::error::{read_err, write_err};
+use crate::hlc_state::get_state;
 use crate::send::mark_dirty;
 use crate::view::{VIEW_COLUMNS, VIEW_LEN, view_from_row_at};
 use crate::{Now, Store, StoreError};
@@ -59,18 +60,6 @@ fn purge(
     now_ms: i64,
 ) -> Result<Vec<PurgedFile>, StoreError> {
     let message_snapshot = purged_of_best_effort(&target.hlc_json)?;
-    // The day is marked so that the Markdown copy removes the entry's attachment files from the day folder.
-    let place: Option<(String, String)> = tx
-        .query_row(
-            "SELECT chat_id, journal_date FROM message WHERE id = ?1",
-            [&target.id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(write_err)?;
-    if let Some((chat_id, journal_date)) = place {
-        mark_dirty(tx, &chat_id, &journal_date).map_err(write_err)?;
-    }
     let files = delete_for_purge(tx, &target.id, now_ms)?;
     tx.execute(
         "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
@@ -89,8 +78,8 @@ fn purge(
     };
     for (revision_id, hlc_json) in &revisions {
         tx.execute(
-            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held) \
-             VALUES ('message_revision', ?1, ?2, ?3, ?4, NULL)",
+            "INSERT OR REPLACE INTO tombstone (entity, id, purged_of, purged_at, cascade_of, held, known_parent) \
+             VALUES ('message_revision', ?1, ?2, ?3, ?4, NULL, ?4)",
             (
                 revision_id,
                 purged_of_best_effort(hlc_json)?,
@@ -101,25 +90,48 @@ fn purge(
         .map_err(write_err)?;
     }
     tx.execute(
-        "DELETE FROM message_revision WHERE message_id = ?1",
+        "DELETE FROM sync_local_revision WHERE revision_id IN (SELECT id FROM message_revision WHERE message_id = ?1)",
         [&target.id],
     )
     .map_err(write_err)?;
     tx.execute(
-        "DELETE FROM message_tag WHERE message_id = ?1",
+        "DELETE FROM message_revision WHERE message_id = ?1",
         [&target.id],
     )
     .map_err(write_err)?;
-    crate::ext::remove(tx, &target.id).map_err(write_err)?;
+    erase_message(tx, &target.id)?;
+    Ok(files)
+}
+
+/// Removes a message and its local indexes. The caller handles the child records and attachment files.
+pub(crate) fn erase_message(tx: &Connection, id: &str) -> Result<(), StoreError> {
+    let place: Option<(String, String)> = tx
+        .query_row(
+            "SELECT chat_id, journal_date FROM message WHERE id = ?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(write_err)?;
+    if let Some((chat_id, journal_date)) = place {
+        mark_dirty(tx, &chat_id, &journal_date).map_err(write_err)?;
+    }
+    tx.execute("DELETE FROM message_tag WHERE message_id = ?1", [id])
+        .map_err(write_err)?;
+    crate::ext::remove(tx, id).map_err(write_err)?;
     // The derived rows of the entry's reactions go with it: the group is part of the record, reactions are not records of their own.
-    crate::reactions::remove_rows(tx, &target.id).map_err(write_err)?;
+    crate::reactions::remove_rows(tx, id).map_err(write_err)?;
     // The entry's traces in the agent access log go with it; the access row itself stays (ADR-0009).
-    crate::agent_log::delete_log_messages(tx, &target.id).map_err(write_err)?;
-    tx.execute("DELETE FROM message WHERE id = ?1", [&target.id])
+    crate::agent_log::delete_log_messages(tx, id).map_err(write_err)?;
+    tx.execute(
+        "DELETE FROM sync_purge_request WHERE entity = 'message' AND entity_id = ?1",
+        [id],
+    )
+    .map_err(write_err)?;
+    tx.execute("DELETE FROM message WHERE id = ?1", [id])
         .map_err(write_err)?;
     // After the `message` row is deleted: a damaged index is rebuilt from the remaining entries, and the deleted one will not return to it.
-    crate::search::remove(tx, &target.id).map_err(write_err)?;
-    Ok(files)
+    crate::search::remove(tx, id).map_err(write_err)
 }
 
 impl Store {
@@ -170,8 +182,16 @@ impl Store {
             if target.deleted_at.is_none() {
                 return Err(StoreError::NotInTrash);
             }
-            if !deleted_group_supported(&target.hlc_json) {
+            if !deleted_group_supported(&target.hlc_json)
+                || !crate::sync_purge::attachments_deleted_supported(&tx, &id)?
+            {
                 return Err(StoreError::ReadOnly);
+            }
+            if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
+                purged_of_best_effort(&target.hlc_json)?;
+                crate::sync_purge::request(&tx, &id)?;
+                tx.commit().map_err(write_err)?;
+                return Ok(Vec::new());
             }
             let files = purge(&tx, &target, now_ms)?;
             tx.commit().map_err(write_err)?;
@@ -215,6 +235,9 @@ impl Store {
                 let mut tx = conn
                     .transaction_with_behavior(TransactionBehavior::Immediate)
                     .map_err(write_err)?;
+                if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
+                    return Ok((0, Vec::new(), None, Vec::new()));
+                }
                 let ids: Vec<String> = {
                     let mut statement = tx
                         .prepare(

@@ -73,6 +73,10 @@ pub enum StoreError {
     StickerEntryReadOnly,
     /// The database was created by a newer app version (schema `found`): downgrade is not supported (PRD §10.4).
     TooNew(i64),
+    /// An existing database can be migrated after the caller has confirmed the upgrade.
+    UpgradeRequired,
+    /// The pre-migration backup failed and the database was not migrated.
+    MigrationBackupFailed,
     /// Writing to the database failed: nothing was written (the transaction rolled back).
     Write(String),
     /// Reading failed.
@@ -119,6 +123,8 @@ impl StoreError {
             StoreError::StickerUnreadable => ErrorCode::StickerUnreadable,
             StoreError::StickerEntryReadOnly => ErrorCode::StickerEntryReadOnly,
             StoreError::TooNew(_) => ErrorCode::DatabaseTooNew,
+            StoreError::UpgradeRequired => ErrorCode::Internal,
+            StoreError::MigrationBackupFailed => ErrorCode::MigrationBackupFailed,
             StoreError::Write(_) => ErrorCode::StoreWriteFailed,
             StoreError::Read(_) => ErrorCode::StoreReadFailed,
             StoreError::Internal(_) => ErrorCode::Internal,
@@ -164,6 +170,8 @@ impl StoreError {
             StoreError::StickerUnreadable => "sticker_unreadable",
             StoreError::StickerEntryReadOnly => "sticker_entry_read_only",
             StoreError::TooNew(_) => "too_new",
+            StoreError::UpgradeRequired => "upgrade_required",
+            StoreError::MigrationBackupFailed => "migration_backup_failed",
             StoreError::Write(_) => "write",
             StoreError::Read(_) => "read",
             StoreError::Internal(_) => "internal",
@@ -215,6 +223,8 @@ impl fmt::Display for StoreError {
                 )
             }
             StoreError::Write(why) => write!(f, "writing to the database failed: {why}"),
+            StoreError::UpgradeRequired => f.write_str("upgrade confirmation is required"),
+            StoreError::MigrationBackupFailed => f.write_str("backup before the upgrade failed"),
             StoreError::Read(why) => write!(f, "reading the database failed: {why}"),
             StoreError::Internal(why) => write!(f, "internal error: {why}"),
         }

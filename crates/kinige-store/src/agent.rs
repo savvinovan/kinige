@@ -285,7 +285,8 @@ impl Store {
         let call = call.clone();
         #[cfg(feature = "test-hooks")]
         self.run_agent_gap_hook();
-        let reply = self.write(move |conn| run_write_job(conn, &call, &args))??;
+        let reply =
+            self.write_with_sync(move |conn, keys| run_write_job(conn, keys, &call, &args))??;
         self.wake_mirror();
         Ok(reply)
     }

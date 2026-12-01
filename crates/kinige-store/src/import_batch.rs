@@ -8,6 +8,7 @@ use crate::hlc_state::{get_state, load_clock, save_clock};
 use crate::import_lookup::chat_title;
 use crate::import_media::{Late, LateOutcome, StagedMedia, attach_late, attach_to_new};
 use crate::send::{insert_message, mark_dirty};
+use crate::sync_outbox::{Entity, enqueue_upsert};
 use crate::{Now, Store, StoreError};
 use kinige_domain::chat::DEFAULT_ICON;
 use kinige_domain::import::{EXT_SRC_TELEGRAM, NewImportedMessage, new_imported_message};
@@ -68,7 +69,7 @@ impl Store {
     ) -> Result<BatchOutcome, StoreError> {
         let (ext_chat, title) = (chat.id.clone(), chat_title(chat));
         let dirs = self.dirs();
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -120,7 +121,7 @@ impl Store {
                         }
                         (id, false)
                     }
-                    None => (insert_new_chat(&tx, &title, DEFAULT_ICON, pt_ms)?, true),
+                    None => (insert_new_chat(&tx, keys, &title, DEFAULT_ICON, pt_ms)?, true),
                 };
                 // The clock is read after the chat is created, which moves it by itself. Then the tick goes in memory, saved once.
                 let device = get_state(&tx, "device_id")
@@ -152,12 +153,13 @@ impl Store {
                         &clock.format(&device),
                     )?;
                     insert_message(&tx, &message).map_err(write_err)?;
+                    enqueue_upsert(&tx, keys, Entity::Message, &message.id, pt_ms)?;
                     if let Some(media) = &row.media {
                         // The file's rows take the next stamp of the same in-memory clock.
                         clock = clock
                             .tick(u64::try_from(pt_ms).unwrap_or(0))
                             .map_err(|e| StoreError::Internal(e.to_string()))?;
-                        attach_to_new(&tx, &dirs, &row.id, media, &clock.format(&device))?;
+                        attach_to_new(&tx, keys, &dirs, &row.id, media, &clock.format(&device), pt_ms)?;
                         outcome.attached += 1;
                         outcome.attached_bytes += media.bytes();
                     }
@@ -175,7 +177,7 @@ impl Store {
             // Files for entries imported before use the stored clock, which is saved above.
             let now = Now::at(pt_ms, &tz);
             for item in &late {
-                if let LateOutcome::Attached { bytes } = attach_late(&tx, &dirs, item, &now)? {
+                if let LateOutcome::Attached { bytes } = attach_late(&tx, keys, &dirs, item, &now)? {
                     outcome.attached += 1;
                     outcome.attached_bytes += bytes;
                 }

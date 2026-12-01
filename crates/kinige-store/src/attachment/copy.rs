@@ -157,7 +157,7 @@ fn copy_path(faults: &Faults, path: &Path, part: &Path) -> Result<Copied, StoreE
 /// Opens the source for reading and checks that what was opened is a regular file. The `symlink_metadata` check above and this open
 /// are two steps, so a path swapped for a symlink or a FIFO in between must not be followed or waited on: on Unix the open refuses
 /// a final symlink (`O_NOFOLLOW`) and does not block on a FIFO (`O_NONBLOCK`), and the opened handle is checked again.
-fn open_regular(path: &Path) -> Result<File, StoreError> {
+pub(super) fn open_regular(path: &Path) -> Result<File, StoreError> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

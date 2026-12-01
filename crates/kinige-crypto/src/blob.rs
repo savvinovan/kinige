@@ -7,8 +7,11 @@
 //! ```
 //!
 //! Reading takes chunks of exactly `1 MiB + 17` bytes (the last may be shorter), so a chunk cannot be re-cut. A stream that ends
-//! before `TAG_FINAL`, and bytes after it, are errors. This version holds the file in memory; the chunk loop is the same one a
-//! streaming reader will use (slice 11).
+//! before `TAG_FINAL`, and bytes after it, are errors.
+
+mod streaming;
+
+pub use streaming::{blob_ciphertext_size, open_blob_to, seal_blob_from};
 
 use crate::error::{BlobError, CryptoError};
 use crate::secret::BlobKey;

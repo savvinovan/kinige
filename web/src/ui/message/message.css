@@ -298,3 +298,7 @@
   font-size: var(--type-small-size);
   line-height: var(--type-small-line-height);
 }
+.message__versions {
+  justify-self: start;
+  font-size: var(--type-meta-size);
+}

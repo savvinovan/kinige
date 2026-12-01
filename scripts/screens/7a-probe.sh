@@ -49,6 +49,8 @@ COUNT_AFTER="$(sqlite3 "$K/data/kinige.db" "select count(*) from message where b
 [ "$COUNT_BEFORE" -ge 1 ] || fail "the first probe run left no entry"
 [ "$COUNT_AFTER" -ge 2 ] || fail "the second probe run (after the press) left no entry"
 grep -q 'navigator.mediaDevices' "$OUT/formats.txt" || fail "the probe report has no facts"
+grep -Fxq 'waveform IPC at 16 MiB: exact ArrayBuffer' "$OUT/formats.txt" || fail "waveform IPC failed at the 16 MiB limit"
+grep -Fxq 'waveform IPC at 16 MiB + 1 byte: attachment_too_large' "$OUT/formats.txt" || fail "waveform IPC accepted an oversized file or returned the wrong error"
 
 shoot 01-window
 finish

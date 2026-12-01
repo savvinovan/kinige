@@ -8,7 +8,7 @@ use kinige_domain::chat::{NewChat, new_chat, set_meta};
 use kinige_domain::groups::{GroupError, INBOX_ID, NewMessage, inbox_chat, new_message};
 use kinige_domain::message_ops::{FlagChange, change_flag, move_to_chat, set_deleted};
 use kinige_domain::rewrite::{Groups, Rewritten};
-use kinige_domain::sync::{Group, Versioned, next_vv, with_vv};
+use kinige_domain::sync::{Group, Versioned};
 use serde_json::Value;
 
 pub const JOURNAL_DATE: &str = "2026-03-14";
@@ -106,7 +106,7 @@ impl Client {
         .ok()?;
         let mut v = Versioned::from_columns(&row.groups_raw, &row.hlc_json).ok()?;
         for group in ["body", "placement"] {
-            self.add_vv(&mut v, group, None);
+            self.disable_vv(&mut v, group);
         }
         let key = (Entity::Message, id);
         self.records.insert(
@@ -147,6 +147,36 @@ impl Client {
                 hlc_json: rewritten.hlc_json,
                 schema_version: rewritten.schema_version,
             })
+        })
+    }
+
+    pub fn set_reaction(
+        &mut self,
+        key: &Key,
+        emoji: &str,
+        on: bool,
+        now: u64,
+    ) -> Result<(), OpError> {
+        use kinige_domain::reactions::{GROUP, write};
+        let local = self.records.get(key).ok_or(OpError::NotFound)?;
+        if super::purge::deleted_at(&local.v).is_some() {
+            return Ok(());
+        }
+        let (raw, hlcs) = local
+            .v
+            .to_columns()
+            .map_err(|e| OpError::Other(e.to_string()))?;
+        let groups = Groups {
+            groups_raw: &raw,
+            hlc_json: &hlcs,
+        };
+        let Some(plan) =
+            write::plan(&groups, emoji, on).map_err(|e| OpError::Other(format!("{e:?}")))?
+        else {
+            return Ok(());
+        };
+        self.rewrite(key, GROUP, now, |groups, hlc, _| {
+            write::apply(groups, &plan, (now as i64, "UTC"), hlc)
         })
     }
 
@@ -226,8 +256,7 @@ impl Client {
         };
         let mut v = Versioned::from_columns(&rewritten.groups_raw, &rewritten.hlc_json)
             .map_err(|e| OpError::Other(e.to_string()))?;
-        let parent_group = self.records.get(key).and_then(|l| l.v.get(group)).cloned();
-        self.add_vv(&mut v, group, parent_group.as_ref());
+        self.disable_vv(&mut v, group);
         if let Some(local) = self.records.get_mut(key) {
             local.v = v;
         }
@@ -236,16 +265,19 @@ impl Client {
         Ok(())
     }
 
-    /// Adds `vv` (ADR-0001 §3.4, S4a) to a freshly written `body` / `placement` group, computed from the version it was made from.
-    /// The app's own rewrite functions do not write it yet (slice 11 will); the simulation adds it right after them.
-    fn add_vv(&self, v: &mut Versioned, group: &str, parent: Option<&Group>) {
-        if self.switches.no_vv || !matches!(group, "body" | "placement") {
+    /// Keep the negative control for clients that do not write lineage.
+    fn disable_vv(&self, v: &mut Versioned, group: &str) {
+        if !self.switches.no_vv || !matches!(group, "body" | "placement") {
             return;
         }
         let Some(new) = v.get(group).cloned() else {
             return;
         };
-        let Ok(raw) = with_vv(&new.raw, &next_vv(parent, &new.hlc)) else {
+        let Ok(Value::Object(mut value)) = serde_json::from_str(&new.raw) else {
+            return;
+        };
+        value.remove("vv");
+        let Ok(raw) = kinige_domain::jcs::canonical_string(&Value::Object(value)) else {
             return;
         };
         if let Ok(group_value) = Group::new(&new.hlc, new.sv, &raw) {
@@ -264,7 +296,7 @@ impl Client {
         }
     }
 
-    fn note_write(&mut self, key: &Key, group: &str, parent: Option<String>) {
+    pub(super) fn note_write(&mut self, key: &Key, group: &str, parent: Option<String>) {
         let Some(group_value) = self.records.get(key).and_then(|l| l.v.get(group)) else {
             return;
         };

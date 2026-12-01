@@ -5,6 +5,7 @@ use super::Dirs;
 use super::rows::{DraftDetails, NewFile, insert_attachment, name_of};
 use crate::StoreError;
 use crate::error::read_err;
+use crate::sync_outbox::SyncKeys;
 use kinige_domain::attachment::{
     AttachmentKind, AttachmentState, AttachmentView, MAX_PER_ENTRY, normalize_description,
     valid_display_name,
@@ -79,6 +80,7 @@ pub(crate) fn draft_views(conn: &Connection, key: &str) -> Result<Vec<Attachment
 /// draft's own attachments, each once, at most ten, files present: otherwise nothing is written (the caller rolls back).
 pub(crate) fn promote_draft(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     dirs: &Dirs,
     key: &str,
     ids: &[String],
@@ -106,7 +108,9 @@ pub(crate) fn promote_draft(
             return Err(StoreError::AttachmentUnreadable);
         }
         let sort_index = u32::try_from(index).unwrap_or(u32::MAX);
-        views.push(insert_attachment(tx, message_id, sort_index, file, now_ms)?);
+        views.push(insert_attachment(
+            tx, keys, message_id, sort_index, file, now_ms,
+        )?);
         tx.execute(
             "DELETE FROM draft_attachment WHERE attachment_id = ?1",
             [&file.id],

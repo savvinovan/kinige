@@ -12,6 +12,7 @@ use crate::attachment::{DESCRIPTION_GROUP, NAME_GROUP, PRIVACY_GROUP};
 use crate::groups::{GroupError, SCHEMA_VERSION, parse_groups_raw};
 use crate::hlc;
 use crate::jcs;
+use crate::sync::next_vv_from_parts;
 use serde_json::{Map, Value, json, value::RawValue};
 use std::collections::BTreeMap;
 
@@ -169,7 +170,14 @@ fn rewrite_value(
         return Err(GroupError::HlcNotNewer);
     }
 
-    let new_value = build(old_value, &old_hlc)?;
+    let mut new_value = build(old_value, &old_hlc)?;
+    if matches!(group, "body" | "placement") {
+        let object = new_value
+            .as_object_mut()
+            .ok_or_else(|| corrupt("invalid causal group"))?;
+        let vv = next_vv_from_parts(Some((&old_hlc, old_group.get())), new_hlc);
+        object.insert("vv".to_string(), json!(vv));
+    }
 
     let text = jcs::canonical_string(&new_value)?;
     if max_bytes.is_some_and(|max| text.len() > max) {

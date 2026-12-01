@@ -1,5 +1,5 @@
 # Facts about audio recording and playback in the webview of the built app (slice 7a probe, macOS runner).
-# AX press on the Inbox chat before the second run: pressed: AXPopUpButton Inbox | Inbox
+# AX press on the Inbox chat before the second run: pressed: AXPopUpButton Inbox , entries: 1 | Inbox , entries: 1
 
 KINIGE PROBE 7a, without a user gesture
 origin: tauri://localhost
@@ -19,18 +19,20 @@ canPlayType(audio/mp4): maybe
 canPlayType(audio/webm;codecs=opus): probably
 canPlayType(audio/ogg; codecs=opus): probably
 recorder type chosen: audio/mp4;codecs=mp4a.40.2
+waveform IPC at 16 MiB: exact ArrayBuffer
 fake source tracks: 1
+waveform IPC at 16 MiB + 1 byte: attachment_too_large
 recorder.mimeType: audio/mp4; codecs=mp4a.40.2
-chunks: 4
-bytes: 16228
+chunks: 5
+bytes: 16381
 seconds (own clock): 5.01
-observed bytes per second: 3237
+observed bytes per second: 3269
 first 12 bytes (hex): 00 00 00 20 66 74 79 70 69 73 6f 35
 decode AudioContext.state: suspended
 decoded duration (s): 5.01
 decoded channels: 2
 decoded sample rate: 48000
-decoded peak amplitude (0 = silence): 0.219
+decoded peak amplitude (0 = silence): 0.336
 ----
 KINIGE PROBE 7a, on the first user gesture
 origin: tauri://localhost
@@ -52,14 +54,14 @@ canPlayType(audio/ogg; codecs=opus): probably
 recorder type chosen: audio/mp4;codecs=mp4a.40.2
 fake source tracks: 1
 recorder.mimeType: audio/mp4; codecs=mp4a.40.2
-chunks: 5
-bytes: 16563
-seconds (own clock): 5.00
-observed bytes per second: 3309
+chunks: 4
+bytes: 16144
+seconds (own clock): 5.01
+observed bytes per second: 3225
 first 12 bytes (hex): 00 00 00 20 66 74 79 70 69 73 6f 35
 decode AudioContext.state: suspended
 decoded duration (s): 5.01
 decoded channels: 2
 decoded sample rate: 48000
-decoded peak amplitude (0 = silence): 0.213
+decoded peak amplitude (0 = silence): 0.336
 ----

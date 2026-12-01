@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-submit-reissue"
+description = "Enables the sync_submit_reissue command without any pre-configured scope."
+commands.allow = ["sync_submit_reissue"]
+
+[[permission]]
+identifier = "deny-sync-submit-reissue"
+description = "Denies the sync_submit_reissue command without any pre-configured scope."
+commands.deny = ["sync_submit_reissue"]

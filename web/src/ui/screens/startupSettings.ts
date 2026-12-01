@@ -27,7 +27,9 @@ export async function loadStartup(
   api: KinigeApi,
   startup: StartupState,
 ): Promise<{ settings: Settings; startup: StartupState }> {
-  if (startup.needsRecovery || startup.databaseTooNew) return { settings: RECOVERY_SETTINGS, startup };
+  if (startup.needsRecovery || startup.databaseTooNew || startup.databaseUpgradeRequired) {
+    return { settings: RECOVERY_SETTINGS, startup };
+  }
   try {
     return { settings: await api.getSettings(), startup };
   } catch (reason) {

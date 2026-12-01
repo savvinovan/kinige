@@ -1,4 +1,4 @@
-import type { KinigeApi } from "./KinigeApi";
+import { KinigeApiError, type KinigeApi } from "./KinigeApi";
 import type { MockApiOptions } from "./mockData";
 import type { AgentLogEntry } from "./generated/AgentLogEntry";
 import type { AgentLogRow } from "./generated/AgentLogRow";
@@ -85,6 +85,26 @@ export class MockApi implements KinigeApi {
   getLanguage: KinigeApi["getLanguage"] = () => this.app.getLanguage();
   openExternalUrl: KinigeApi["openExternalUrl"] = (url) => this.app.openExternalUrl(url);
   startupState: KinigeApi["startupState"] = () => this.app.startupState();
+  confirmDatabaseUpgrade: KinigeApi["confirmDatabaseUpgrade"] = () => this.app.confirmDatabaseUpgrade();
+  syncStatus: KinigeApi["syncStatus"] = () => this.app.syncStatus();
+  onSyncStatusChanged: KinigeApi["onSyncStatusChanged"] = (handler) => this.app.onSyncStatusChanged(handler);
+  syncLogin: KinigeApi["syncLogin"] = (server, login) => this.app.syncLogin(server, login);
+  syncNow: KinigeApi["syncNow"] = () => this.app.syncNow();
+  syncListQuarantine: KinigeApi["syncListQuarantine"] = () => Promise.resolve([]);
+  syncListConflicts: KinigeApi["syncListConflicts"] = () => Promise.resolve({ versions: [], next: null });
+  syncRestoreQuarantine: KinigeApi["syncRestoreQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
+  syncDiscardQuarantine: KinigeApi["syncDiscardQuarantine"] = () => Promise.reject(new KinigeApiError("store_write_failed"));
+  syncSignOut: KinigeApi["syncSignOut"] = () => this.app.syncEnd("syncSignOut", "loginRequired");
+  syncDeleteAccount: KinigeApi["syncDeleteAccount"] = () => this.app.syncEnd("syncDeleteAccount", "deleted");
+  syncReissueStatus: KinigeApi["syncReissueStatus"] = () => this.app.syncReissueStatus();
+  syncPrepareReissue: KinigeApi["syncPrepareReissue"] = () => this.app.syncPrepareReissue();
+  syncSaveReissue: KinigeApi["syncSaveReissue"] = () => this.app.syncSaveReissue();
+  syncSubmitReissue: KinigeApi["syncSubmitReissue"] = () => this.app.syncSubmitReissue();
+  syncCancelReissue: KinigeApi["syncCancelReissue"] = () => this.app.syncCancelReissue();
+  readonly syncCredentials: KinigeApi["syncCredentials"] = {
+    status: () => Promise.resolve({ minPasswordChars: 8, pending: null }),
+    act: () => Promise.reject(new KinigeApiError("unsupported")),
+  };
   restoreBackup: KinigeApi["restoreBackup"] = (name) => this.app.restoreBackup(name);
   onDatabaseCorrupt: KinigeApi["onDatabaseCorrupt"] = (handler) => this.app.onDatabaseCorrupt(handler);
   restartForRecovery: KinigeApi["restartForRecovery"] = () => this.app.restartForRecovery();

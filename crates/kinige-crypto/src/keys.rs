@@ -5,13 +5,18 @@ use crate::error::CryptoError;
 use crate::profile::Profile;
 use crate::secret::{
     AuthKey, DekKey, EnvKey, KEY_LEN, KekPw, KekRc, Password, PwRoot, RcAuthKey, RcRoot, RevKey,
-    take_key,
+    random_array, take_key,
 };
 use libsodium_rs::crypto_kdf;
 use libsodium_rs::crypto_pwhash::argon2id;
 
 /// Length of the Argon2id salt (appendix §D).
 pub const SALT_LEN: usize = argon2id::SALTBYTES;
+
+/// A fresh salt for registration or a new password (ADR-0001 §8.3, §8.5).
+pub fn new_password_salt() -> [u8; SALT_LEN] {
+    random_array()
+}
 
 const CONTEXT_PW: &[u8; 8] = b"kinigePW";
 const CONTEXT_RC: &[u8; 8] = b"kinigeRC";

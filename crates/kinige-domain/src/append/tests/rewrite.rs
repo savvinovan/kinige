@@ -16,7 +16,7 @@ fn unconfirmed_version_gets_base_from_itself_and_supersedes_the_old_hlc() {
     assert_eq!(
         body_group(&out.groups_raw),
         format!(
-            r#"{{"base":null,"body_md":"Идея\n\nи ещё","edited_at":1760000100000,"supersedes":["{}"]}}"#,
+            r#"{{"base":null,"body_md":"Идея\n\nи ещё","edited_at":1760000100000,"supersedes":["{}"],"vv":["{new_hlc}"]}}"#,
             hlc(1_760_000_000_000)
         )
     );
@@ -87,8 +87,9 @@ fn confirmed_version_becomes_base_and_supersedes_is_empty() {
     assert_eq!(
         body_group(&out.groups_raw),
         format!(
-            r#"{{"base":"{}","body_md":"Идея\n\nи ещё","edited_at":1760000000005,"supersedes":[]}}"#,
-            hlc(1_760_000_000_000)
+            r#"{{"base":"{}","body_md":"Идея\n\nи ещё","edited_at":1760000000005,"supersedes":[],"vv":["{}"]}}"#,
+            hlc(1_760_000_000_000),
+            hlc(1_760_000_100_000)
         )
     );
     assert_eq!(out.body_base, Some(hlc(1_760_000_000_000)));

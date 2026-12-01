@@ -13,6 +13,8 @@ pub enum CryptoError {
     CiphertextLength,
     /// The whole envelope is above the cap that is applied before anything else is read (§A.4 step 1).
     TooLarge,
+    /// The writer's payload is above the 1 MiB size limit before padding (§5.3).
+    PayloadTooLarge,
     /// `format_version` this client does not know: the envelope goes to `pending_unknown` (§4, §A.4 step 2).
     UnknownFormat(u8),
     /// `key_id` this client has no key for: also `pending_unknown` (§A.4 step 2).
@@ -31,6 +33,8 @@ pub enum CryptoError {
     Words(WordsError),
     /// A damaged attachment blob (§A.2).
     Blob(BlobError),
+    /// An attachment stream read or write failed. Only the error kind is retained.
+    BlobIo(std::io::ErrorKind),
     /// The caller's own input is outside the limits (a payload above 1 MiB, a wrong length): a bug of the caller, not of the wire.
     Input(&'static str),
     /// The binding failed where it cannot for valid input (out of memory in Argon2id, for one).
@@ -65,6 +69,8 @@ pub enum BlobError {
     TrailingBytes,
     /// A chunk did not authenticate.
     Chunk,
+    /// The stream length differs from the attachment metadata.
+    Length,
 }
 
 impl CryptoError {
@@ -74,7 +80,8 @@ impl CryptoError {
             CryptoError::Truncated
             | CryptoError::HeaderLength
             | CryptoError::CiphertextLength
-            | CryptoError::TooLarge => "length",
+            | CryptoError::TooLarge
+            | CryptoError::PayloadTooLarge => "length",
             CryptoError::UnknownFormat(_)
             | CryptoError::UnknownKeyId(_)
             | CryptoError::UnknownWrapVersion(_) => "unknown_version",
@@ -83,6 +90,7 @@ impl CryptoError {
             CryptoError::Profile(_) => "profile",
             CryptoError::Words(_) => "words",
             CryptoError::Blob(_) => "blob",
+            CryptoError::BlobIo(_) => "blob_io",
             CryptoError::Input(_) => "input",
             CryptoError::Sodium => "sodium",
         }

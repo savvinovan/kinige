@@ -94,7 +94,11 @@ pub fn normalize_body(raw: &str) -> Result<String, BodyError> {
     if text.is_empty() {
         return Err(BodyError::Empty);
     }
-    let group = jcs::canonical_bytes(&body_group(&text)).map_err(|_| BodyError::TooLarge)?;
+    // All valid HLCs occupy the same number of unescaped JSON bytes, even before the writer assigns one.
+    const SIZE_HLC: &str = "0000000000000-00000-00000000-0000-4000-8000-000000000000";
+    const _: () = assert!(SIZE_HLC.len() == crate::hlc::HLC_LEN);
+    let group =
+        jcs::canonical_bytes(&body_group(&text, SIZE_HLC)).map_err(|_| BodyError::TooLarge)?;
     if group.len() > MAX_BODY_GROUP_BYTES {
         return Err(BodyError::TooLarge);
     }
@@ -111,8 +115,8 @@ pub fn normalize_body_or_empty(raw: &str) -> Result<String, BodyError> {
 }
 
 /// The value of a new entry's `body` group (one place for both the size check and the group's bytes).
-fn body_group(body_md: &str) -> Value {
-    json!({"base": null, "body_md": body_md, "edited_at": null, "supersedes": []})
+fn body_group(body_md: &str, hlc: &str) -> Value {
+    json!({"base": null, "body_md": body_md, "edited_at": null, "supersedes": [], "vv": [hlc]})
 }
 
 /// The initial values of a new entry; the text is already normalized.
@@ -237,14 +241,14 @@ pub(crate) fn build_message(
         .transpose()?;
     let groups: [(&str, Value); 5] = [
         ("core", Value::Object(core)),
-        ("body", body_group(input.body_md)),
+        ("body", body_group(input.body_md, hlc)),
         (
             "flags",
             json!({"favorite_at": null, "is_task": provenance.is_task, "pinned_at": null, "task_done_at": null}),
         ),
         (
             "placement",
-            json!({"base": null, "chat_id": input.chat_id, "journal_date": input.journal_date, "supersedes": []}),
+            json!({"base": null, "chat_id": input.chat_id, "journal_date": input.journal_date, "supersedes": [], "vv": [hlc]}),
         ),
         ("deleted", json!({"deleted_at": null})),
     ];

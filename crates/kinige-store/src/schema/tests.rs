@@ -59,6 +59,38 @@ const PINNED: &[(i64, &str)] = &[
         11,
         "30c85d2b616a337017ccc3c18a5ab0a2a99c816cb88accc75dbde4505931db43",
     ),
+    (
+        12,
+        "ce8f3f3dd8a41ea8f04c568d08b4b5caebf526d5c60bb6b328b13ff8ef411fe4",
+    ),
+    (
+        13,
+        "26d9252063dfbba92b1f0e8a16b821e196c2e575787fa3d8bfc4d1f399d92bad",
+    ),
+    (
+        14,
+        "aa0b0d794943e9244a85adc6766a28b3324bb47583fa5f5ffe1b4ddbb9627cc7",
+    ),
+    (
+        15,
+        "0da3a2bbc67f2424316fc07dfa51140297e46a7e8684751b413de4a503a27c1c",
+    ),
+    (
+        16,
+        "c59d3494007d339f24b08cd3a6278faa02903ea30163d7eb80ccdd4e23b78d75",
+    ),
+    (
+        17,
+        "c04c7966afcc39c183e7e26133d6da072268346fde28e786b65568f4a2520094",
+    ),
+    (
+        18,
+        "2e412bb06f9b2887d118c7771efddf26cf5cd6a79fd8e740cd33cc32b70b0088",
+    ),
+    (
+        19,
+        "d63cc219226f24eec7d19ab57083c3bb3bd8cdbe36ac3242666f0bff7dbbf352",
+    ),
 ];
 
 #[test]

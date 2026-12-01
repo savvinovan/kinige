@@ -58,7 +58,7 @@ export class MockState {
       }),
     ];
     this.settings = options.settings ?? DEFAULT_SETTINGS;
-    this.startup = options.startup ?? { needsRecovery: false, backups: [], databaseTooNew: false, corruptionFound: false };
+    this.startup = options.startup ?? { needsRecovery: false, backups: [], databaseTooNew: false, databaseUpgradeRequired: false, corruptionFound: false };
   }
 
   /** The next call of this command fails with an error (once). */

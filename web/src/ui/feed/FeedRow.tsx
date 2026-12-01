@@ -1,4 +1,4 @@
-import { memo, useMemo, type PointerEvent } from "react";
+import { memo, useContext, useMemo, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttachmentView } from "../../api/generated/AttachmentView";
 import type { ReplyTo } from "../../api/generated/ReplyTo";
@@ -10,6 +10,7 @@ import { Message } from "../message/Message";
 import type { MoveTarget } from "../message/moveTargets";
 import { ReplyQuote } from "../reply/ReplyQuote";
 import { showsWaveform } from "../voice/VoicePlayer";
+import { ConflictContext } from "../sync/accountContext";
 import type { FeedMessage } from "./buildFeed";
 import type { FeedActions } from "./Feed";
 
@@ -61,6 +62,11 @@ export const FeedRow = memo(function FeedRow({
   const { t } = useTranslation();
   const { isRevealed } = useReveal();
   const id = message.id;
+  const openConflict = useContext(ConflictContext);
+  const versions = useMemo(
+    () => message.hasConflict && openConflict ? () => openConflict(id) : undefined,
+    [message.hasConflict, openConflict, id],
+  );
   const sentAt = useMemo(() => new Date(message.createdAt), [message.createdAt]);
   const retry = useMemo(() => (onRetry ? () => onRetry(id) : undefined), [onRetry, id]);
   const handlers = useMemo(() => (actions ? messageHandlers(actions, id) : undefined), [actions, id]);
@@ -136,6 +142,7 @@ export const FeedRow = memo(function FeedRow({
         sticker={sticker !== null}
         caption={imagesOnly && !sticker ? caption : undefined}
         onAttachmentDetails={openDetails}
+        onVersions={versions}
         reactions={message.reactions}
         reactionKeysHad={message.reactionKeysHad}
         reactionCounts={reactionCounts}

@@ -12,6 +12,7 @@ use crate::attachment::{
 use crate::draft::{chat_key, delete_empty_draft};
 use crate::error::{read_err, write_err};
 use crate::send::{insert_new_message, insert_reply_message};
+use crate::sync_outbox::SyncKeys;
 use crate::{Now, Store, StoreError};
 use kinige_domain::MessageView;
 use kinige_domain::attachment::sticker::{FILE_STEM, clean_emoji};
@@ -145,7 +146,7 @@ impl Store {
             part: part.clone(),
         };
         let faults = self.inner.faults.clone();
-        let result = self.write(move |conn| commit(conn, &faults, &job));
+        let result = self.write_with_sync(move |conn, keys| commit(conn, keys, &faults, &job));
         if result.is_err() {
             let _ = fs::remove_file(&part);
         }
@@ -226,13 +227,18 @@ struct Job {
 
 /// In the writer: `BEGIN IMMEDIATE`; the chat and the reply target are checked; the entry; the rename; the rows; the search index; the
 /// recent list; the reply line of the draft; commit; `sync_dir`.
-fn commit(conn: &mut Connection, faults: &Faults, job: &Job) -> Result<MessageView, StoreError> {
+fn commit(
+    conn: &mut Connection,
+    keys: Option<&SyncKeys>,
+    faults: &Faults,
+    job: &Job,
+) -> Result<MessageView, StoreError> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(write_err)?;
     let mut view = match &job.reply_to_id {
-        Some(target) => insert_reply_message(&tx, &job.chat_id, "", target, &job.now)?,
-        None => insert_new_message(&tx, &job.chat_id, "", &job.now)?,
+        Some(target) => insert_reply_message(&tx, keys, &job.chat_id, "", target, &job.now)?,
+        None => insert_new_message(&tx, keys, &job.chat_id, "", &job.now)?,
     };
     let target = job
         .dirs
@@ -242,7 +248,7 @@ fn commit(conn: &mut Connection, faults: &Faults, job: &Job) -> Result<MessageVi
     fs::rename(&job.part, &target).map_err(io_error)?;
     let written = (|| {
         faults.run_after_rename();
-        let attachment = insert_attachment(&tx, &view.id, 0, &job.file, job.now.ms)?;
+        let attachment = insert_attachment(&tx, keys, &view.id, 0, &job.file, job.now.ms)?;
         view.attachments = vec![attachment];
         // The file name is part of the entry's search text: index again, now that the row exists.
         crate::search::reindex(&tx, &view.id, &view.body_md).map_err(write_err)?;

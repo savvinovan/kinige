@@ -132,6 +132,7 @@ impl Client {
                         self.finish_resync();
                     }
                     // The cycle is always "pull first, then push" (§3.5): a push is allowed only right after a pull reached the head.
+                    self.merge_reactions_at_head(now_ms);
                     self.cycle_ready = true;
                 }
             }
@@ -235,6 +236,42 @@ impl Client {
         }
     }
 
+    fn merge_reactions_at_head(&mut self, now: u64) {
+        use kinige_domain::reactions::{GROUP, merge::union};
+        for (key, candidate) in std::mem::take(&mut self.reaction_candidates) {
+            let Some(local) = self.records.get(&key) else {
+                continue;
+            };
+            if local.v.is_read_only()
+                || super::purge::deleted_at(&local.v).is_some()
+                || self.tombstones.contains_key(&key)
+                || self.quarantine.iter().any(|q| q.key == key)
+            {
+                continue;
+            }
+            let Some(chat) = super::purge::chat_id_of(&local.v)
+                .and_then(|id| self.records.get(&(Entity::Chat, id)))
+            else {
+                continue;
+            };
+            if super::purge::deleted_at(&chat.v).is_some() {
+                continue;
+            }
+            let Some(old) = local.v.get(GROUP) else {
+                continue;
+            };
+            let Some(mut group) = union(old, &candidate).filter(|g| g.raw != old.raw) else {
+                continue;
+            };
+            let parent = old.hlc.clone();
+            let Ok(stamp) = self.stamp(now) else { continue };
+            group.hlc = stamp;
+            self.records.get_mut(&key).unwrap().v.set(GROUP, group);
+            self.note_write(&key, GROUP, Some(parent));
+            self.enqueue_upsert(&key);
+        }
+    }
+
     fn apply_upsert(&mut self, key: &Key, incoming: Versioned, group_hlcs: &Snapshot) {
         if let Some(tombstone) = self.tombstones.get(key) {
             match envelope_vs_tombstone(group_hlcs, &tombstone.purged_of) {
@@ -297,6 +334,18 @@ impl Client {
             return;
         };
         let merged = merge_with_switches(&local, &incoming, &self.switches);
+        if key.0 == Entity::Message
+            && let Some(c) = merged.contests.iter().find(|c| c.group == "reactions")
+        {
+            let mut candidate = kinige_domain::reactions::merge::union(&c.winner, &c.loser);
+            if let Some(old) = self.reaction_candidates.remove(key) {
+                candidate =
+                    candidate.and_then(|new| kinige_domain::reactions::merge::union(&new, &old));
+            }
+            if let Some(new) = candidate.filter(|new| new.raw != c.winner.raw) {
+                self.reaction_candidates.insert(key.clone(), new);
+            }
+        }
         for group in &merged.equal_hlc_different_bytes {
             self.events
                 .push(Event::EqualHlcDifferentBytes(group.clone()));

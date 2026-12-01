@@ -8,7 +8,7 @@ import { AppRoot } from "./AppRoot";
 // press (Tab) the mode is `keyboard` and the ring is drawn. jsdom does not apply `:focus-visible` and CSS, so the input
 // mode on `<html>` is checked; the rule that hides the ring based on it is in `ui/focus-ring.test.ts`.
 
-const NORMAL = { needsRecovery: false, backups: [], databaseTooNew: false, corruptionFound: false };
+const NORMAL = { needsRecovery: false, backups: [], databaseTooNew: false, databaseUpgradeRequired: false, corruptionFound: false };
 const mode = () => document.documentElement.dataset.input;
 
 async function mainWindow() {

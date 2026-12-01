@@ -2586,8 +2586,10 @@ dependencies = [
  "arboard",
  "image",
  "kinige",
+ "kinige-crypto",
  "kinige-domain",
  "kinige-store",
+ "kinige-sync",
  "log",
  "objc2",
  "objc2-app-kit",
@@ -2677,6 +2679,7 @@ dependencies = [
  "getrandom 0.4.3",
  "iana-time-zone",
  "image",
+ "kinige-crypto",
  "kinige-domain",
  "kinige-store",
  "libc",
@@ -2686,6 +2689,29 @@ dependencies = [
  "sha2 0.11.1",
  "tempfile",
  "uuid",
+]
+
+[[package]]
+name = "kinige-sync"
+version = "0.9.4"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "kinige-crypto",
+ "kinige-domain",
+ "kinige-server",
+ "kinige-store",
+ "libc",
+ "reqwest",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "uuid",
+ "windows-sys 0.61.2",
+ "zbus",
 ]
 
 [[package]]

@@ -10,6 +10,7 @@ use crate::message_body::replace_body_without_revision;
 use crate::messages::load;
 use crate::send::mark_dirty;
 use crate::stickers::{StickerProbe, add_to_export_pack, probe_sticker};
+use crate::sync_outbox::SyncKeys;
 use crate::{Now, StoreError};
 use kinige_domain::attachment::AttachmentKind;
 use kinige_domain::attachment::sticker::{FILE_STEM, clean_emoji};
@@ -209,13 +210,15 @@ impl StagedMedia {
 /// The file of a new entry, in the batch transaction: placed, and its rows written under `hlc`.
 pub(crate) fn attach_to_new(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     dirs: &Dirs,
     message_id: &str,
     media: &StagedMedia,
     hlc: &str,
+    now_ms: i64,
 ) -> Result<(), StoreError> {
     media.place(dirs)?;
-    insert_attachment_at(tx, hlc, message_id, 0, &media.new_file())?;
+    insert_attachment_at(tx, keys, hlc, message_id, 0, &media.new_file(), now_ms)?;
     media.add_to_library(tx, dirs)?;
     Ok(())
 }
@@ -242,6 +245,7 @@ pub(crate) enum LateOutcome {
 /// revision (ADR-0014, appendix §C.6).
 pub(crate) fn attach_late(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     dirs: &Dirs,
     late: &Late,
     now: &Now,
@@ -266,7 +270,14 @@ pub(crate) fn attach_late(
         return Ok(LateOutcome::Skipped);
     }
     late.media.place(dirs)?;
-    insert_attachment(tx, &late.message_id, 0, &late.media.new_file(), now.ms)?;
+    insert_attachment(
+        tx,
+        keys,
+        &late.message_id,
+        0,
+        &late.media.new_file(),
+        now.ms,
+    )?;
     late.media.add_to_library(tx, dirs)?;
     let rewrite = untouched_since_import(&loaded.hlc_json).then(|| {
         late.renderings
@@ -275,7 +286,7 @@ pub(crate) fn attach_late(
             .map(|(_, without)| without.as_str())
     });
     match rewrite.flatten() {
-        Some(without) => replace_body_without_revision(tx, &loaded, without, now)?,
+        Some(without) => replace_body_without_revision(tx, keys, &loaded, without, now)?,
         None => {
             crate::search::reindex(tx, &late.message_id, &loaded.columns.body_md)
                 .map_err(crate::error::write_err)?;

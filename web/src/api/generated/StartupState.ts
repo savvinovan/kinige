@@ -18,6 +18,10 @@ backups: Array<BackupInfo>,
  */
 databaseTooNew: boolean, 
 /**
+ * An existing database is waiting for confirmation before its backup and migration.
+ */
+databaseUpgradeRequired: boolean, 
+/**
  * The journal is open, but the background check in this process has already found corruption in it. The Rust event
  * "database is corrupted" may arrive before the page subscribes to it (the check runs at startup), so after
  * subscribing the page asks for the state once more. It is not set while a restore is running.

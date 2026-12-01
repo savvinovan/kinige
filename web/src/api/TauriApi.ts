@@ -1,9 +1,11 @@
 import type { KinigeApi, ListMessagesOptions } from "./KinigeApi";
 import { attachPaste, setAttachmentDetails, setDraftAttachmentDetails, setDropTarget } from "./tauriAttachments";
+import * as startup from "./tauriStartup";
 import * as stickers from "./tauriStickers";
+import * as sync from "./tauriSync";
 import * as voice from "./tauriVoice";
 import {
-  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, DATABASE_CORRUPT, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, call, listenWindow,
+  ATTACHMENTS_DRAG, ATTACHMENTS_DROPPED, ENTRIES_CHANGED, IMPORT_PROGRESS, MAIN_WINDOW_HIDING, OPEN_CHAT, OPEN_MESSAGE, SETTINGS_CHANGED, call, listenWindow,
 } from "./tauriCall";
 import type { AgentAccess } from "./generated/AgentAccess";
 import type { AgentLogEntry } from "./generated/AgentLogEntry";
@@ -33,12 +35,10 @@ import type { MessageFlag } from "./generated/MessageFlag";
 import type { MessagePage } from "./generated/MessagePage";
 import type { MessageView } from "./generated/MessageView";
 import type { OnThisDay } from "./generated/OnThisDay";
-import type { RestoreOutcome } from "./generated/RestoreOutcome";
 import type { SearchFilters } from "./generated/SearchFilters";
 import type { SearchPage } from "./generated/SearchPage";
 import type { Settings } from "./generated/Settings";
 import type { ShortcutKind } from "./generated/ShortcutKind";
-import type { StartupState } from "./generated/StartupState";
 import type { TextSize } from "./generated/TextSize";
 import type { TrashItem } from "./generated/TrashItem";
 import type { WeekdaySource } from "./generated/WeekdaySource";
@@ -276,22 +276,27 @@ export class TauriApi implements KinigeApi {
     return listenWindow(MAIN_WINDOW_HIDING, () => handler());
   }
 
-  startupState(): Promise<StartupState> {
-    return call("startup_state");
-  }
-
-  restoreBackup(name: string): Promise<RestoreOutcome> {
-    return call("restore_backup", { name });
-  }
-
-  onDatabaseCorrupt(handler: () => void): Promise<() => void> {
-    return listenWindow(DATABASE_CORRUPT, () => handler());
-  }
-
-  async restartForRecovery(): Promise<void> {
-    await call("restart_for_recovery");
-  }
-
+  readonly startupState = startup.startupState;
+  readonly confirmDatabaseUpgrade = startup.confirmDatabaseUpgrade;
+  readonly restoreBackup = startup.restoreBackup;
+  readonly onDatabaseCorrupt = startup.onDatabaseCorrupt;
+  readonly restartForRecovery = startup.restartForRecovery;
+  readonly syncStatus = sync.syncStatus;
+  readonly onSyncStatusChanged = sync.onSyncStatusChanged;
+  readonly syncLogin = sync.syncLogin;
+  readonly syncNow = sync.syncNow;
+  readonly syncListQuarantine = sync.syncListQuarantine;
+  readonly syncListConflicts = sync.syncListConflicts;
+  readonly syncRestoreQuarantine = sync.syncRestoreQuarantine;
+  readonly syncDiscardQuarantine = sync.syncDiscardQuarantine;
+  readonly syncSignOut = sync.syncSignOut;
+  readonly syncDeleteAccount = sync.syncDeleteAccount;
+  readonly syncReissueStatus = sync.syncReissueStatus;
+  readonly syncPrepareReissue = sync.syncPrepareReissue;
+  readonly syncSaveReissue = sync.syncSaveReissue;
+  readonly syncSubmitReissue = sync.syncSubmitReissue;
+  readonly syncCancelReissue = sync.syncCancelReissue;
+  readonly syncCredentials = sync.syncCredentials;
   importTelegramOpen(): Promise<ImportOpened | null> {
     return call("import_telegram_open");
   }

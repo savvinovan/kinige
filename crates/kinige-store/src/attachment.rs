@@ -5,6 +5,7 @@
 //! `thumbs/<id>.jpg|png`, `open/<process>/<id>/<name>`. `<process>` is made at startup, so the sweep never touches a live copy.
 
 mod audio;
+mod blob_rescan;
 mod copy;
 mod decode;
 mod details;
@@ -13,12 +14,15 @@ mod faults;
 mod media;
 mod open;
 mod promote;
+pub(crate) mod retired_blobs;
 mod rows;
 mod sweep;
+mod sync_blob;
 mod voice;
 mod waveform;
 
 pub use audio::AudioFile;
+pub(crate) use blob_rescan::BLOB_PROBE_AFTER;
 pub(crate) use copy::{Hints, Source, Staged, io_error, stage};
 #[cfg(feature = "test-hooks")]
 pub use faults::AttachFault;
@@ -33,6 +37,7 @@ pub(crate) use rows::{
 };
 pub use sweep::SweepReport;
 pub(crate) use sweep::remove_other_processes;
+pub use sync_blob::SyncBlob;
 pub use waveform::MAX_DECODE_BYTES;
 
 use kinige_domain::hlc::is_uuid_v4;
@@ -155,6 +160,11 @@ pub(crate) fn delete_stored_files(
     for (id, file_name) in files {
         if let Some(path) = file_name.as_deref().and_then(|name| dirs.stored(name)) {
             let _ = fs::remove_file(path);
+        }
+        if let Some(file_id) = file_name.as_deref().and_then(stored_id) {
+            for thumb in dirs.thumb_paths(file_id) {
+                let _ = fs::remove_file(thumb);
+            }
         }
         if is_uuid_v4(id) {
             for thumb in dirs.thumb_paths(id) {

@@ -217,7 +217,7 @@ impl Store {
         }
         let (id, emoji, now) = (id.to_string(), emoji.to_string(), now.clone());
         let faults = std::sync::Arc::clone(&self.inner.faults);
-        let (view, written) = self.write(move |conn| {
+        let (view, written) = self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -236,6 +236,9 @@ impl Store {
                     rusqlite::params![done.groups_raw, done.hlc_json, done.schema_version, id],
                 )
                 .map_err(write_err)?;
+                crate::sync_outbox::enqueue_upsert(
+                    &tx, keys, crate::sync_outbox::Entity::Message, &id, now.ms,
+                )?;
                 write_rows(&tx, &id, &done.groups_raw, &done.hlc_json).map_err(write_err)?;
                 if on {
                     remember(&tx, &emoji)?;

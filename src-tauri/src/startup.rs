@@ -1,6 +1,8 @@
 //! App startup and the safety net around it (KINIG-28, ADR-0011): process arguments, a startup error without a panic, a wrapper
 //! around the Tauri command handler that turns a panic into a reply to the window.
 
+pub(crate) mod services;
+
 use kinige_domain::ErrorCode;
 use kinige_store::StoreError;
 use std::ffi::OsString;

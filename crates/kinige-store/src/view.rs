@@ -23,7 +23,7 @@ macro_rules! reply_target_object {
     };
 }
 
-/// The `message` columns that [`MessageView`] is built from; the table in the query is called `m`. The last column is
+/// The `message` columns that [`MessageView`] is built from; the table in the query is called `m`. The reply column is
 /// the entry that was replied to: the same as `LEFT JOIN message r ON r.id = m.reply_to_id` (there is no foreign key,
 /// the entry may be missing), but as a subquery, so that all queries with these columns get it without editing their
 /// `FROM`. Without a reply the subquery is not executed.
@@ -35,10 +35,11 @@ pub(crate) const VIEW_COLUMNS: &str = concat!(
     " FROM message r WHERE r.id = m.reply_to_id) END), ",
     attachments_column!(),
     ", ",
-    reactions_columns!()
+    reactions_columns!(),
+    ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id AND v.reason = 'conflict')"
 );
 /// How many columns [`VIEW_COLUMNS`] has: the query's extra columns start from this index.
-pub(crate) const VIEW_LEN: usize = 16;
+pub(crate) const VIEW_LEN: usize = 17;
 
 /// An entry from a row with the [`VIEW_COLUMNS`] columns, starting at `first`. Tags are parsed from the text, not read
 /// from `message_tag`: the reply does not depend on the derived table. An entry is "read only" if any of its groups
@@ -64,6 +65,10 @@ pub(crate) fn view_from_row_at(row: &Row<'_>, first: usize) -> rusqlite::Result<
         task_done_at: row.get(first + 7)?,
         favorite_at: row.get(first + 8)?,
         read_only: row.get::<_, i64>(first + 9)? > i64::from(SCHEMA_VERSION),
+        has_conflict: row
+            .get::<_, Option<i64>>(first + 16)?
+            .is_some_and(|version| version <= i64::from(SCHEMA_VERSION))
+            .then_some(true),
         origin: row.get(first + 10)?,
         tags: parse_tags(&body_md),
         body_md,

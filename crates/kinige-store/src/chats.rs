@@ -6,6 +6,7 @@ use crate::error::{read_err, write_err};
 use crate::feed::chat_list;
 use crate::hlc_state::next_hlc;
 use crate::send::insert_chat;
+use crate::sync_outbox::{Entity, SyncKeys, enqueue_upsert};
 use crate::{Now, Store, StoreError};
 use kinige_domain::ChatSummary;
 use kinige_domain::chat::{
@@ -61,6 +62,7 @@ impl LoadedChat {
 
 pub(crate) fn apply_chat(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     id: &str,
     rewritten: &Rewritten,
     now_ms: i64,
@@ -91,7 +93,7 @@ pub(crate) fn apply_chat(
     if changed != 1 {
         return Err(StoreError::ChatNotFound);
     }
-    Ok(())
+    enqueue_upsert(tx, keys, Entity::Chat, id, now_ms)
 }
 
 /// The folder of each chat in the Markdown copy by the current titles (chats without the deleted ones).
@@ -128,7 +130,7 @@ fn mark_chat_dirty(tx: &Transaction<'_>, chat_id: &str) -> rusqlite::Result<()> 
 }
 
 /// Chats whose copy folder changed after the edit (the chat itself and those that shared its name) are marked for rewriting.
-fn mark_folder_changes(
+pub(crate) fn mark_folder_changes(
     tx: &Transaction<'_>,
     before: &BTreeMap<String, String>,
     after: &BTreeMap<String, String>,
@@ -158,6 +160,7 @@ pub(crate) fn summary(conn: &Connection, id: &str) -> Result<ChatSummary, StoreE
 /// are already normalised (`normalize_title`, `normalize_icon`). The "+" button and the import of a personal chat share this path.
 pub(crate) fn insert_new_chat(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     title: &str,
     icon: &str,
     now_ms: i64,
@@ -180,6 +183,7 @@ pub(crate) fn insert_new_chat(
         &hlc,
     )?;
     insert_chat(tx, &chat).map_err(write_err)?;
+    enqueue_upsert(tx, keys, Entity::Chat, &id, now_ms)?;
     // A new chat with the name of an existing one takes the suffix, and other folders do not change; but in case
     // the owner of the plain name changes, we compare anyway.
     mark_folder_changes(tx, &before, &folder_map(tx)?)?;
@@ -197,9 +201,9 @@ impl Store {
         let title = normalize_title(title)?;
         let icon = normalize_icon(icon)?;
         let now = now.clone();
-        let summary = self.write(move |conn| {
+        let summary = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
-            let id = insert_new_chat(&tx, &title, &icon, now.ms)?;
+            let id = insert_new_chat(&tx, keys, &title, &icon, now.ms)?;
             let summary = summary(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(summary)
@@ -235,7 +239,7 @@ impl Store {
         icon: Option<String>,
     ) -> Result<ChatSummary, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             if is_inbox(&id) {
                 return Err(StoreError::InboxProtected);
             }
@@ -251,7 +255,7 @@ impl Store {
                 let hlc = next_hlc(&tx, now.ms)?;
                 let rewritten =
                     set_meta(&loaded.groups(), title.as_deref(), icon.as_deref(), &hlc)?;
-                apply_chat(&tx, &id, &rewritten, now.ms)?;
+                apply_chat(&tx, keys, &id, &rewritten, now.ms)?;
                 mark_folder_changes(&tx, &before, &folder_map(&tx)?)?;
             }
             let summary = summary(&tx, &id)?;
@@ -291,7 +295,7 @@ impl Store {
         on: bool,
     ) -> Result<ChatSummary, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        self.write(move |conn| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load_chat(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -307,7 +311,7 @@ impl Store {
                 };
                 let hlc = next_hlc(&tx, now.ms)?;
                 let rewritten = set_state(&loaded.groups(), change, &hlc)?;
-                apply_chat(&tx, &id, &rewritten, now.ms)?;
+                apply_chat(&tx, keys, &id, &rewritten, now.ms)?;
             }
             let summary = summary(&tx, &id)?;
             tx.commit().map_err(write_err)?;

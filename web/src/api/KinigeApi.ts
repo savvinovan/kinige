@@ -33,6 +33,11 @@ import type { SearchPage } from "./generated/SearchPage";
 import type { Settings } from "./generated/Settings";
 import type { ShortcutKind } from "./generated/ShortcutKind";
 import type { StartupState } from "./generated/StartupState";
+import type { SyncView } from "./generated/SyncView";
+import type { RecoveryKitStatus } from "./generated/RecoveryKitStatus";
+import type { QuarantineCursor } from "./generated/QuarantineCursor";
+import type { QuarantineEntry } from "./generated/QuarantineEntry";
+import type { ConflictPage } from "./generated/ConflictPage";
 import type { JournalGif } from "./generated/JournalGif";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
@@ -41,6 +46,7 @@ import type { TelegramTokenState } from "./generated/TelegramTokenState";
 import type { TextSize } from "./generated/TextSize";
 import type { TrashItem } from "./generated/TrashItem";
 import type { WeekdaySource } from "./generated/WeekdaySource";
+import type { SyncCredentialsApi } from "./syncCredentials";
 
 /** The position and size of a feed page (`KinigeApi.listMessages`). */
 export interface ListMessagesOptions {
@@ -161,6 +167,23 @@ export interface KinigeApi {
   // ---- startup and database backups (slice 3) ----
   /** The journal or the "Database is corrupted" window with a list of backups. */
   startupState(): Promise<StartupState>;
+  confirmDatabaseUpgrade(): Promise<StartupState>;
+  syncStatus(): Promise<SyncView>;
+  onSyncStatusChanged(handler: () => void): Promise<() => void>;
+  syncLogin(server: string, login: string, password: string): Promise<SyncView>;
+  syncNow(): Promise<void>;
+  syncListQuarantine(after?: QuarantineCursor): Promise<QuarantineEntry[]>;
+  syncListConflicts(id: string, after?: string): Promise<ConflictPage>;
+  syncRestoreQuarantine(id: string): Promise<void>;
+  syncDiscardQuarantine(id: string): Promise<void>;
+  syncSignOut(): Promise<SyncView>;
+  syncDeleteAccount(password: string): Promise<SyncView>;
+  syncReissueStatus(): Promise<RecoveryKitStatus>;
+  syncPrepareReissue(password: string): Promise<string>;
+  syncSaveReissue(): Promise<boolean>;
+  syncSubmitReissue(): Promise<boolean>;
+  syncCancelReissue(): Promise<void>;
+  readonly syncCredentials: SyncCredentialsApi;
   /**
    * Restore from the backup `name` (only when the journal is not open; a repeated call during restoring is an error).
    * The reply is where the previous Markdown copy folder was moved.

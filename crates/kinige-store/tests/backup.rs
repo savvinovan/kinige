@@ -133,7 +133,10 @@ fn no_copy_means_no_migration() {
     // A file lies where the copies folder should be: a copy cannot be taken.
     fs::write(backups_dir(&db_path(dir.path())), b"file").unwrap();
     let error = Store::open_at(options(dir.path()), &at(T0)).err().unwrap();
-    assert!(matches!(error, StoreError::Write(_)), "{error}");
+    assert!(
+        matches!(error, StoreError::MigrationBackupFailed),
+        "{error}"
+    );
     assert_eq!(
         user_version(&db_path(dir.path())),
         2,

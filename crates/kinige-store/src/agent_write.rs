@@ -11,6 +11,7 @@ use crate::hlc_state::next_hlc;
 use crate::message_body::edit_body;
 use crate::messages::{apply, load};
 use crate::send::insert_agent_message;
+use crate::sync_outbox::SyncKeys;
 use crate::view::load_view;
 use crate::{Now, StoreError};
 use kinige_domain::agent::ToolArgs;
@@ -54,6 +55,7 @@ struct Done {
 /// to the agent (the refusal log row is written).
 pub(crate) fn run_write_job(
     conn: &mut Connection,
+    keys: Option<&SyncKeys>,
     call: &Call,
     args: &ToolArgs,
 ) -> Result<Result<AgentReply, AgentError>, StoreError> {
@@ -67,7 +69,7 @@ pub(crate) fn run_write_job(
     } else if settings.mode != AgentMode::ReadWrite {
         Err(Fail::Refused(AgentError::ReadOnly))
     } else {
-        execute(&tx, call, args)
+        execute(&tx, keys, call, args)
     };
     let tool = call.tool.name();
     match result {
@@ -107,22 +109,27 @@ pub(crate) fn run_write_job(
     }
 }
 
-fn execute(tx: &Transaction<'_>, call: &Call, args: &ToolArgs) -> Result<Done, Fail> {
+fn execute(
+    tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
+    call: &Call,
+    args: &ToolArgs,
+) -> Result<Done, Fail> {
     match args {
         ToolArgs::AddEntry {
             text,
             chat_id,
             task,
-        } => add_entry(tx, call, text, chat_id.as_deref(), *task),
+        } => add_entry(tx, keys, call, text, chat_id.as_deref(), *task),
         ToolArgs::AppendToLastEntry { text, chat_id } => {
-            append_to_last_entry(tx, call, text, chat_id.as_deref())
+            append_to_last_entry(tx, keys, call, text, chat_id.as_deref())
         }
         ToolArgs::SetTaskDone {
             id,
             done,
             item,
             item_text,
-        } => set_task_done(tx, call, id, *done, *item, item_text.as_deref()),
+        } => set_task_done(tx, keys, call, id, *done, *item, item_text.as_deref()),
         ToolArgs::SetSetting {
             key,
             value: Some(size),
@@ -156,6 +163,7 @@ fn target_chat<'a>(tx: &Transaction<'_>, chat_id: Option<&'a str>) -> Result<&'a
 
 fn add_entry(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     call: &Call,
     text: &str,
     chat_id: Option<&str>,
@@ -163,12 +171,13 @@ fn add_entry(
 ) -> Result<Done, Fail> {
     let body = body_of(text)?;
     let chat = target_chat(tx, chat_id)?;
-    let view = insert_agent_message(tx, chat, &body, task, &call.now)?;
+    let view = insert_agent_message(tx, keys, chat, &body, task, &call.now)?;
     Ok(done("created", &view, tx, call)?)
 }
 
 fn append_to_last_entry(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     call: &Call,
     text: &str,
     chat_id: Option<&str>,
@@ -211,7 +220,7 @@ fn append_to_last_entry(
     let loaded = load(tx, &id)?;
     // The user may have edited the entry: the version before the append is kept as an `edit` revision (an exception to §A.0).
     let combined = joined_body(&loaded.columns.body_md, &addition);
-    match edit_body(tx, &loaded, &combined, &call.now) {
+    match edit_body(tx, keys, &loaded, &combined, &call.now) {
         Ok(()) => {}
         Err(StoreError::TooLarge) => {
             return Err(Fail::Refused(AgentError::Invalid(
@@ -233,6 +242,7 @@ fn append_to_last_entry(
 /// written; without `item_text` the number is taken as is.
 fn set_task_done(
     tx: &Transaction<'_>,
+    keys: Option<&SyncKeys>,
     call: &Call,
     id: &str,
     done_flag: bool,
@@ -269,7 +279,7 @@ fn set_task_done(
             )));
         }
         match set_task_item(&loaded.columns.body_md, index, done_flag) {
-            Ok(body) => match edit_body(tx, &loaded, &body, &call.now) {
+            Ok(body) => match edit_body(tx, keys, &loaded, &body, &call.now) {
                 Ok(()) => {}
                 Err(StoreError::TooLarge) => {
                     return Err(Fail::Refused(AgentError::Invalid(
@@ -300,7 +310,7 @@ fn set_task_done(
             &hlc,
         )
         .map_err(StoreError::from)?;
-        apply(tx, id, &rewritten)?;
+        apply(tx, keys, id, &rewritten, call.now.ms)?;
     }
     let view = load_view(tx, id)?;
     Ok(done("updated", &view, tx, call)?)

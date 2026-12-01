@@ -11,6 +11,7 @@ const NORMAL: StartupState = {
   needsRecovery: false,
   backups: [],
   databaseTooNew: false,
+  databaseUpgradeRequired: false,
   corruptionFound: false,
 };
 
@@ -99,5 +100,18 @@ describe("AppRoot: запуск и восстановление (слайс 3)",
     expect(await screen.findByText("База создана более новой версией Kinige")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Новая заметка" })).toBeNull();
+  });
+
+  it("shows the rollback limitation and keeps the journal closed when the backup fails", async () => {
+    const api = setup({ ...NORMAL, databaseUpgradeRequired: true });
+    expect(screen.getByRole("main", { name: "Обновление базы журнала" })).toBeInTheDocument();
+    expect(screen.getByText(/Старые версии Kinige смогут открыть только резервную копию/)).toBeInTheDocument();
+    expect(api.calls).not.toContain("confirmDatabaseUpgrade");
+    api.failNext("confirmDatabaseUpgrade", "migration_backup_failed");
+    fireEvent.click(screen.getByRole("button", { name: "Сделать копию и обновить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("База осталась в прежнем формате.");
+    expect(screen.queryByRole("textbox", { name: "Новая заметка" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Сделать копию и обновить" }));
+    expect(await screen.findByRole("textbox", { name: "Новая заметка" })).toBeInTheDocument();
   });
 });

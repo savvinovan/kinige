@@ -3,15 +3,12 @@
 
 use crate::StoreError;
 use kinige_domain::hlc::{Clock, HlcError};
-use rusqlite::{OptionalExtension, Transaction};
+use rusqlite::{Connection, OptionalExtension, Transaction};
 
-pub(crate) fn get_state(tx: &Transaction<'_>, key: &str) -> rusqlite::Result<Option<String>> {
-    tx.query_row(
-        "SELECT value FROM sync_state WHERE key = ?1",
-        [key],
-        |row| row.get(0),
-    )
-    .optional()
+pub(crate) fn get_state(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
+    conn.prepare_cached("SELECT value FROM sync_state WHERE key = ?1")?
+        .query_row([key], |row| row.get(0))
+        .optional()
 }
 
 pub(crate) fn set_state(tx: &Transaction<'_>, key: &str, value: &str) -> rusqlite::Result<()> {
