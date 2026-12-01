@@ -174,6 +174,7 @@ fn day_reactions(
         "SELECT r.message_id, r.emoji, r.put_at, r.put_tz FROM message_reaction r \
          JOIN message m ON m.id = r.message_id \
          WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL \
+           AND typeof(r.emoji) = 'text' AND typeof(r.put_at) = 'integer' AND typeof(r.put_tz) = 'text' \
          ORDER BY r.put_at, r.key",
     )?;
     let rows = statement.query_map((chat_id, journal_date), |row| {

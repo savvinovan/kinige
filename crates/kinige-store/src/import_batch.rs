@@ -26,6 +26,8 @@ pub(crate) struct Row {
     pub reply_to_id: Option<String>,
     /// The file copied for it, if the message has one and the export holds it.
     pub media: Option<StagedMedia>,
+    /// Whether this entry carries a media placeholder (counted only if the entry is actually inserted).
+    pub has_placeholder: bool,
 }
 
 /// What a batch returned.
@@ -37,6 +39,8 @@ pub(crate) struct BatchOutcome {
     pub skipped: i64,
     /// The prepared id of a skipped entry -> the id of the entry that owns its external id: replies to the skipped one go to it.
     pub replaced: HashMap<String, String>,
+    /// Media placeholders actually inserted in this batch (excluding skipped taken keys, KINIG-23).
+    pub placeholders: i64,
     /// Files attached in this batch (to new entries and to entries imported before) and their size.
     pub attached: i64,
     pub attached_bytes: i64,
@@ -98,11 +102,16 @@ impl Store {
                 }
             }
             let skipped = replaced.len() as i64;
+            let placeholders = fresh
+                .iter()
+                .filter(|row| row.has_placeholder)
+                .count() as i64;
             let mut outcome = BatchOutcome {
                 chat_id: dest.clone(),
                 created_chat: false,
                 skipped,
                 replaced: HashMap::new(),
+                placeholders,
                 attached: 0,
                 attached_bytes: 0,
             };

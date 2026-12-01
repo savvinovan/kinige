@@ -35,10 +35,16 @@ pub(crate) const RECENT_KEY: &str = "recent_reactions";
 /// and nothing else.
 macro_rules! reactions_columns {
     () => {
-        "(SELECT json_object('keys', CASE WHEN json_valid(k.keys) THEN json(k.keys) ELSE json('[]') END, \
-                             'items', k.item_count, 'live', k.live_count) \
+        "(SELECT json_object( \
+            'keys', CASE WHEN typeof(k.keys) = 'text' AND json_valid(k.keys) THEN json(k.keys) ELSE json('[]') END, \
+            'items', CASE WHEN typeof(k.item_count) = 'integer' THEN k.item_count ELSE NULL END, \
+            'live', CASE WHEN typeof(k.live_count) = 'integer' THEN k.live_count ELSE NULL END) \
           FROM message_reaction_keys k WHERE k.message_id = m.id), \
-         (SELECT json_group_array(json_object('k', r.key, 'e', r.emoji, 'a', r.put_at, 'z', r.put_tz)) \
+         (SELECT json_group_array(json_object( \
+            'k', CASE WHEN typeof(r.key) = 'text' THEN r.key ELSE NULL END, \
+            'e', CASE WHEN typeof(r.emoji) = 'text' THEN r.emoji ELSE NULL END, \
+            'a', CASE WHEN typeof(r.put_at) = 'integer' THEN r.put_at ELSE NULL END, \
+            'z', CASE WHEN typeof(r.put_tz) = 'text' THEN r.put_tz ELSE NULL END)) \
           FROM message_reaction r WHERE r.message_id = m.id)"
     };
 }

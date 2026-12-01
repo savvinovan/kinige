@@ -17,14 +17,28 @@ use uuid::Uuid;
 
 /// The live attachments of the entry `m` as one JSON array, a column of `view::VIEW_COLUMNS`. `LEFT JOIN`: a row without a local
 /// row counts as `missing`. The order is restored in Rust (`o`), because the aggregate does not promise one. `dn`, `ds` and `sp` are
-/// the details columns of slice 7b (the read function's output, never raw bytes).
+/// the details columns of slice 7b (the read function's output, never raw bytes). Every column is guarded by `typeof(...)` so a
+/// damaged BLOB cell never makes SQLite's `json_object` fail the whole chat page (KINIG-168): `parse_one` skips the one damaged
+/// attachment (for required fields) or degrades an optional field to `None` (and fails closed on `spoiler`).
 macro_rules! attachments_column {
     () => {
-        "(SELECT json_group_array(json_object('i', a.id, 'k', a.kind, 'n', a.filename, \
-         'm', a.mime, 'b', a.byte_size, 'w', a.width, 'h', a.height, 'd', a.duration_ms, \
-         's', COALESCE(l.state, 'missing'), 'o', a.sort_index, \
-         'dn', a.display_name, 'ds', a.description, 'sp', a.spoiler, 'st', a.sticker, 'se', a.sticker_emoji, \
-         'p', CASE WHEN l.waveform IS NULL THEN NULL ELSE hex(l.waveform) END)) \
+        "(SELECT json_group_array(json_object( \
+          'i', CASE WHEN typeof(a.id) = 'text' THEN a.id ELSE NULL END, \
+          'k', CASE WHEN typeof(a.kind) = 'text' THEN a.kind ELSE NULL END, \
+          'n', CASE WHEN typeof(a.filename) = 'text' THEN a.filename ELSE NULL END, \
+          'm', CASE WHEN typeof(a.mime) = 'text' THEN a.mime ELSE NULL END, \
+          'b', CASE WHEN typeof(a.byte_size) = 'integer' THEN a.byte_size ELSE NULL END, \
+          'w', CASE WHEN typeof(a.width) = 'integer' THEN a.width ELSE NULL END, \
+          'h', CASE WHEN typeof(a.height) = 'integer' THEN a.height ELSE NULL END, \
+          'd', CASE WHEN typeof(a.duration_ms) = 'integer' THEN a.duration_ms ELSE NULL END, \
+          's', CASE WHEN typeof(l.state) = 'text' THEN l.state ELSE 'missing' END, \
+          'o', CASE WHEN typeof(a.sort_index) = 'integer' THEN a.sort_index ELSE NULL END, \
+          'dn', CASE WHEN typeof(a.display_name) = 'text' THEN a.display_name ELSE NULL END, \
+          'ds', CASE WHEN typeof(a.description) = 'text' THEN a.description ELSE NULL END, \
+          'sp', CASE WHEN typeof(a.spoiler) = 'integer' THEN a.spoiler ELSE NULL END, \
+          'st', CASE WHEN typeof(a.sticker) = 'integer' THEN a.sticker ELSE NULL END, \
+          'se', CASE WHEN typeof(a.sticker_emoji) = 'text' THEN a.sticker_emoji ELSE NULL END, \
+          'p', CASE WHEN typeof(l.waveform) = 'blob' THEN hex(l.waveform) ELSE NULL END)) \
          FROM attachment a LEFT JOIN attachment_local l ON l.attachment_id = a.id \
          WHERE a.message_id = m.id AND a.deleted_at IS NULL)"
     };

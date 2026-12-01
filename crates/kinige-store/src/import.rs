@@ -175,7 +175,6 @@ impl Store {
                 let mut rows: Vec<Row> = Vec::new();
                 let mut late: Vec<Late> = Vec::new();
                 let mut new_ids: HashMap<String, String> = HashMap::new();
-                let mut placeholders = 0;
                 // How many messages of the batch are part of "N of M": not service and not empty.
                 let mut counted = 0i64;
                 let (mut batch_files, mut batch_bytes) = (0usize, 0i64);
@@ -267,13 +266,11 @@ impl Store {
                             .as_ref()
                             .and_then(|r| existing.get(r).or_else(|| new_ids.get(r)))
                             .cloned();
-                        placeholders += i64::from(
-                            media.is_none()
-                                && message
-                                    .media
-                                    .as_ref()
-                                    .is_some_and(|m| !matches!(m, TgMedia::Poll { .. })),
-                        );
+                        let has_placeholder = media.is_none()
+                            && message
+                                .media
+                                .as_ref()
+                                .is_some_and(|m| !matches!(m, TgMedia::Poll { .. }));
                         if let Some(staged) = &media {
                             batch_files += 1;
                             batch_bytes += staged.bytes();
@@ -288,6 +285,7 @@ impl Store {
                             journal_date: journal_date_of(created_at, now),
                             reply_to_id,
                             media,
+                            has_placeholder,
                         });
                     }
                 }
@@ -337,7 +335,7 @@ impl Store {
                     run.report.chats_created += i64::from(outcome.created_chat);
                     run.report.imported += count - outcome.skipped;
                     run.report.skipped_existing += outcome.skipped;
-                    run.report.media_placeholders += placeholders;
+                    run.report.media_placeholders += outcome.placeholders;
                     run.report.media_attached += outcome.attached;
                     run.report.media_bytes += outcome.attached_bytes;
                     existing.extend(new_ids);

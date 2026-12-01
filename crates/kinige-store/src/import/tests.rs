@@ -25,6 +25,7 @@ fn prepared(ext_msg: &str, body: &str) -> Row {
         journal_date: "2019-03-08".to_string(),
         reply_to_id: None,
         media: None,
+        has_placeholder: false,
     }
 }
 
@@ -42,11 +43,11 @@ fn a_taken_external_id_inside_the_transaction_skips_the_record_and_keeps_the_res
                 .map_err(write_err)
         })
         .unwrap();
-    let rows = vec![
-        prepared("1", "первая"),
-        prepared("2", "вторая"),
-        prepared("3", "третья"),
-    ];
+    let mut first = prepared("1", "первая");
+    first.has_placeholder = true;
+    let mut second = prepared("2", "вторая");
+    second.has_placeholder = true;
+    let rows = vec![first, second, prepared("3", "третья")];
     let lost = rows[1].id.clone();
     let outcome = store
         .write_batch(
@@ -58,6 +59,10 @@ fn a_taken_external_id_inside_the_transaction_skips_the_record_and_keeps_the_res
         )
         .unwrap();
     assert_eq!(outcome.skipped, 1);
+    assert_eq!(
+        outcome.placeholders, 1,
+        "skipped taken key does not inflate media_placeholders"
+    );
     let (bodies, lost_rows, owner): (Vec<String>, i64, String) = store
         .read(|conn| {
             let mut statement = conn
