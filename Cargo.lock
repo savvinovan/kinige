@@ -2614,7 +2614,7 @@ dependencies = [
 
 [[package]]
 name = "kinige"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "arboard",
  "image",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "kinige-crypto"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "bip39",
  "kinige-domain",
@@ -2663,7 +2663,7 @@ dependencies = [
 
 [[package]]
 name = "kinige-domain"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "jiff 1.0.0",
  "rust-stemmers",
@@ -2675,14 +2675,14 @@ dependencies = [
 
 [[package]]
 name = "kinige-mcp"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "kinige-server"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "axum",
  "deadpool-postgres",
@@ -2705,7 +2705,7 @@ dependencies = [
 
 [[package]]
 name = "kinige-store"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "getrandom 0.4.3",
  "iana-time-zone",
@@ -2725,7 +2725,7 @@ dependencies = [
 
 [[package]]
 name = "kinige-sync"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
