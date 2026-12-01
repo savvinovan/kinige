@@ -12,6 +12,7 @@ pub use client::{BotClient, BotError};
 pub use job::{JobContext, run as run_job};
 
 use crate::capture::notify_entries_changed;
+use crate::commands::api;
 use kinige_domain::stickers::{JournalGif, StickerLibrary, TelegramTokenState, is_token};
 use kinige_domain::{ApiError, ErrorCode, MessageView};
 use kinige_store::{Now, Store};
@@ -98,8 +99,6 @@ impl Drop for JobSlot<'_> {
             .unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
-
-use crate::commands::api;
 
 /// The Stickers tab: the recent stickers, the packs, and whether a token is saved (a flag; the secret store is not touched).
 #[tauri::command(async)]

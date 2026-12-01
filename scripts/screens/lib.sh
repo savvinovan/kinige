@@ -275,7 +275,7 @@ has_raw() {
     fi
     answer="$(drive_value)"
   else
-    answer="$(ax has "$(app_pid)" "$1" 2>&1)"
+    answer="$(ax has "$(app_pid)" "$1" 2>&1 || true)"
   fi
   case "$answer" in
     yes) return 0 ;;

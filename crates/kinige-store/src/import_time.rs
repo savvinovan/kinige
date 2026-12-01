@@ -173,4 +173,19 @@ mod tests {
         let berlin = Now::at(1_800_000_000_000, "Europe/Berlin");
         assert_eq!(journal_date_of(1_720_137_000_000, &berlin), "2024-07-04");
     }
+
+    #[test]
+    fn dst_fold_picks_the_earlier_instant_and_dst_gap_falls_back_to_import_moment() {
+        let now = Now::at(1_800_000_000_000, "Europe/Berlin");
+        // Fall-back fold: 2026-10-25 02:30:00 occurs twice in Europe/Berlin (00:30 UTC in CEST, 01:30 UTC in CET).
+        // The earlier moment (CEST, UTC+2) must be chosen.
+        let fold = messages(r#"{"id":1,"date":"2026-10-25T02:30:00"}"#);
+        assert_eq!(
+            Timeline::default().created_at(&fold[0], &now),
+            1_792_888_200_000
+        );
+        // Spring-forward gap: 2026-03-29 02:30:00 does not exist in Europe/Berlin -> falls back to the import moment.
+        let gap = messages(r#"{"id":2,"date":"2026-03-29T02:30:00"}"#);
+        assert_eq!(Timeline::default().created_at(&gap[0], &now), now.ms);
+    }
 }

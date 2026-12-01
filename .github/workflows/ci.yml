@@ -142,13 +142,12 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # Pin the Windows prebuilt libsodium archive by SHA-256 (KINIG-143): `libsodium-sys-stable` reads strictly from `SODIUM_DIST_DIR`.
+      # Pin the Windows prebuilt libsodium archive by SHA-256 (KINIG-143): `libsodium-sys-stable` links directly from `SODIUM_LIB_DIR`.
       - name: Pinned Windows libsodium archive
         shell: bash
         run: |
-          DIST="$RUNNER_TEMP/libsodium-dist"
-          scripts/fetch-libsodium-win.sh "$DIST"
-          echo "SODIUM_DIST_DIR=$(cygpath -w "$DIST")" >> "$GITHUB_ENV"
+          LIB_DIR="$(scripts/fetch-libsodium-win.sh "$RUNNER_TEMP/libsodium-dist")"
+          echo "SODIUM_LIB_DIR=$(cygpath -w "$LIB_DIR")" >> "$GITHUB_ENV"
 
       - run: cargo clippy -p kinige -p kinige-store -p kinige-domain -p kinige-mcp -p kinige-crypto --all-targets -- -D warnings
       # --no-fail-fast: one run lists every failing test binary, a Windows run is too slow to find them one by one.

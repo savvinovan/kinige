@@ -361,8 +361,6 @@ fn open_with_failed_clipboard<R: Runtime>(app: &AppHandle<R>, text: String, erro
     show_capture(app);
 }
 
-/// The window state on show: the language, the text size, today's context, the appending target, the draft and, if the window is opened because of a
-/// clipboard failure, the clipboard text with the error (once).
 #[cfg(test)]
 #[path = "capture_tests.rs"]
 mod tests;
