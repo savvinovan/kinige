@@ -218,7 +218,9 @@ fn pass(
             return true;
         }
         // Chat folders by their current names; the folders where the files lie now are reconciled with them before days are written.
-        let folders = crate::chats::folder_map(reader).unwrap_or_default();
+        let Ok(folders) = crate::chats::folder_map(reader) else {
+            return true;
+        };
         let in_batch: HashSet<&str> = batch.iter().map(|(chat, _, _)| chat.as_str()).collect();
         if !reconcile_folders(reader, writer, &dir, &folders, &in_batch) {
             return true;

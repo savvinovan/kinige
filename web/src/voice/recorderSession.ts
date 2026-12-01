@@ -106,24 +106,26 @@ export class RecorderSession {
         hooks.onDeviceLost();
       });
     }
-    this.startMeter();
   }
 
   /** Asks for the microphone and starts recording. Rejects with the `getUserMedia` error (see [`micErrorOf`]). */
   static async start(hooks: SessionHooks): Promise<RecorderSession> {
     if (typeof MediaRecorder === "undefined") throw new DOMException("no MediaRecorder", "NotFoundError");
     const stream = await openMicrophone();
+    let session: RecorderSession | null = null;
     try {
       const mimeType = RECORDER_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
         audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
       });
-      const session = new RecorderSession(stream, recorder, hooks);
+      session = new RecorderSession(stream, recorder, hooks);
       recorder.start(TIMESLICE_MS);
+      session.startMeter();
       return session;
     } catch (reason) {
-      for (const track of stream.getTracks()) track.stop();
+      if (session) session.abort();
+      else for (const track of stream.getTracks()) track.stop();
       throw reason;
     }
   }
@@ -220,6 +222,7 @@ export class RecorderSession {
       this.analyser.fftSize = 2048;
       this.context.createMediaStreamSource(this.stream).connect(this.analyser);
     } catch {
+      this.context?.close().catch(() => undefined);
       this.context = null;
       this.analyser = null;
       return;

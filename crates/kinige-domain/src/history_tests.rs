@@ -2,7 +2,9 @@
 //! unknown group, trash periods.
 
 use crate::groups::{GroupError, INBOX_ID, MessageRow, NewMessage, new_message, parse_groups_raw};
-use crate::history::{days_left, edit_revision, edit_snapshot, is_expired, purged_of};
+use crate::history::{
+    days_left, edit_revision, edit_snapshot, is_expired, purged_of, purged_of_best_effort,
+};
 use serde_json::{Value, json, value::RawValue};
 use std::collections::BTreeMap;
 
@@ -155,4 +157,19 @@ fn trash_timing() {
     assert!(!is_expired(0, 30 * DAY - 1));
     assert!(is_expired(0, 30 * DAY));
     assert!(!is_expired(10 * DAY, 39 * DAY));
+    assert!(days_left(i64::MAX, 0) > 0);
+}
+
+#[test]
+fn purged_of_best_effort_ignores_unparsable_hlc_stamps() {
+    let valid = hlc(NOW as u64);
+    let raw = format!(r#"{{"body":{{"h":"{valid}","sv":1}},"bad":{{"h":"not-an-hlc","sv":1}}}}"#);
+    assert_eq!(
+        purged_of_best_effort(&raw).unwrap(),
+        format!(r#"{{"body":"{valid}"}}"#)
+    );
+    assert!(matches!(
+        purged_of_best_effort(r#"{"bad":{"h":"not-an-hlc","sv":1}}"#),
+        Err(GroupError::Corrupt(_))
+    ));
 }

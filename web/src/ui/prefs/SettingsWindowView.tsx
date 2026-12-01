@@ -34,6 +34,7 @@ export interface SettingsWindowViewProps {
   warning: boolean;
   choosing?: boolean;
   /** The already translated error texts. */
+  appearanceError?: string;
   pickError?: string;
   shortcutErrors?: Partial<Record<ShortcutKind, string>>;
   accessError?: string;
@@ -78,7 +79,9 @@ export function SettingsWindowView(props: SettingsWindowViewProps) {
       <SettingsTree route={route} onNavigate={onNavigate} defaultExpanded={props.treeExpanded} without={without} />
       <main className="prefs__page" ref={page}>
         <div className="prefs__column">
-          {route === "appearance" ? <AppearancePage textSize={props.settings.textSize} onTextSizeChange={props.onTextSizeChange} /> : null}
+          {route === "appearance" ? (
+            <AppearancePage textSize={props.settings.textSize} error={props.appearanceError} onTextSizeChange={props.onTextSizeChange} />
+          ) : null}
           {route === "shortcuts" ? (
             <ShortcutsPage
               shortcuts={props.settings.shortcuts}

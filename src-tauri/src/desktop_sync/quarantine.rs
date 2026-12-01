@@ -2,7 +2,7 @@ use super::{ApiResult, DesktopSync, local};
 use kinige_domain::sync_ui::{ConflictPage, QuarantineCursor, QuarantineEntry};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::{Now, Store};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 #[tauri::command]
 pub(crate) async fn sync_list_quarantine<R: Runtime>(
@@ -21,10 +21,11 @@ pub(crate) async fn sync_restore_quarantine<R: Runtime>(
     let store = open_journal(&app)?;
     local(move || store.restore_sync_quarantine(&id, &Now::system())).await?;
     app.state::<DesktopSync>().wake.notify_one();
-    let _ = app.emit_to(
+    crate::window_events::emit_window(
+        &app,
         crate::capture::MAIN_LABEL,
         crate::capture::ENTRIES_CHANGED,
-        (),
+        serde_json::Value::Null,
     );
     Ok(())
 }

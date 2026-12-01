@@ -83,9 +83,16 @@ impl Clock {
     /// A counter overflow (above 99999) moves `l` one millisecond forward and resets the counter.
     pub fn tick(self, pt: u64) -> Result<Clock, HlcError> {
         let l = self.l.max(pt);
-        let c = if l == self.l { self.c + 1 } else { 0 };
+        let c = if l == self.l {
+            self.c.saturating_add(1)
+        } else {
+            0
+        };
         let next = if c > MAX_COUNTER {
-            Clock { l: l + 1, c: 0 }
+            Clock {
+                l: l.checked_add(1).ok_or(HlcError::WallOverflow)?,
+                c: 0,
+            }
         } else {
             Clock { l, c }
         };

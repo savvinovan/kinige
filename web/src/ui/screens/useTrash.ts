@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type KinigeApi, errorCode } from "../../api/KinigeApi";
 import type { ErrorCode } from "../../api/generated/ErrorCode";
 import type { TrashItem } from "../../api/generated/TrashItem";
@@ -16,7 +16,8 @@ interface UseTrashOptions {
 /** Trash (slice 3): the list of entries kept for 30 days, "Restore" and "Delete forever" (confirmation is in `TrashView`). */
 export function useTrash({ api, open, refreshChats, onRestored }: UseTrashOptions) {
   const [items, setItems] = useState<TrashItem[]>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const busyRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState<ErrorCode | null>(null);
 
   useEffect(() => {
@@ -32,29 +33,31 @@ export function useTrash({ api, open, refreshChats, onRestored }: UseTrashOption
   }, [api, open]);
 
   const remove = useCallback(
-    (request: Promise<void>, id: string) => {
-      setBusyId(id);
-      request
+    (run: () => Promise<void>, id: string) => {
+      if (busyRef.current.has(id)) return;
+      busyRef.current.add(id);
+      setBusyIds(new Set(busyRef.current));
+      run()
         .then(() => {
           setItems((list) => list.filter((item) => item.message.id !== id));
           return refreshChats();
         })
         .catch((reason: unknown) => setError(errorCode(reason)))
-        .finally(() => setBusyId(null));
+        .finally(() => {
+          busyRef.current.delete(id);
+          setBusyIds(new Set(busyRef.current));
+        });
     },
     [refreshChats],
   );
 
   const restore = useCallback(
-    (id: string) =>
-      remove(
-        api.restoreMessage(id).then(() => onRestored?.()),
-        id,
-      ),
+    (id: string) => remove(() => api.restoreMessage(id).then(() => onRestored?.()), id),
     [api, remove, onRestored],
   );
-  const purge = useCallback((id: string) => remove(api.purgeMessage(id), id), [api, remove]);
+  const purge = useCallback((id: string) => remove(() => api.purgeMessage(id), id), [api, remove]);
   const clearError = useCallback(() => setError(null), []);
+  const busyId = busyIds.values().next().value ?? null;
 
-  return { items, busyId, error, restore, purge, clearError };
+  return { items, busyId, busyIds, error, restore, purge, clearError };
 }

@@ -792,7 +792,11 @@ async fn race(rig: &Rig, requests: Vec<kinige_server::dto::RegisterRequest>) -> 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn racing_registrations_meet_a_clean_answer_and_never_the_unique_index() {
-    let rig = rig().await;
+    let rig = rig_with(Config {
+        register_by_addr: Rule::new(100, 60_000),
+        ..Config::default()
+    })
+    .await;
     // The same login behind eight account ids: one wins, the others are told the login is taken (never a 500, and Postgres is never
     // asked to refuse a duplicate, so its own log has no `Key (login)=(...) already exists`).
     let login = Creds::random().login;

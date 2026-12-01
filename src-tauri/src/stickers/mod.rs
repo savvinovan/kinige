@@ -210,6 +210,8 @@ pub fn clear_telegram_bot_token(
     store: State<'_, Store>,
     shell: State<'_, StickerShell>,
 ) -> ApiResult<TelegramTokenState> {
+    // Stop any in-flight pack download holding the old token in memory.
+    shell.cancel();
     store.set_telegram_token_saved(false).map_err(api)?;
     match shell.secrets.delete() {
         Ok(()) => Ok(TelegramTokenState {

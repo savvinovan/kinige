@@ -22,6 +22,8 @@ interface TrashViewProps {
   today: string;
   /** The entry an action is currently running on (restore or delete): its buttons are unavailable meanwhile. */
   busyId?: string | null;
+  /** All entries with an in-flight restore/purge action so concurrent actions on different rows never unlock each other. */
+  busyIds?: ReadonlySet<string>;
   /** The already translated error of the last action: `role="alert"` above the list. */
   error?: string;
   onRestore: (id: string) => void;
@@ -37,7 +39,7 @@ interface TrashViewProps {
  * asks for confirmation (the only confirmation in the app: the action is irreversible; the default focus is on "Cancel").
  * There is no "Empty trash" button. There is no heading above the list, as above the feed; an empty trash is a quiet line.
  */
-export function TrashView({ items, language, today, busyId = null, error, onRestore, onPurge, onOpenAttachment }: TrashViewProps) {
+export function TrashView({ items, language, today, busyId = null, busyIds, error, onRestore, onPurge, onOpenAttachment }: TrashViewProps) {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<TrashItem | null>(null);
   const labels = { today: t("feed.today"), yesterday: t("feed.yesterday") };
@@ -59,7 +61,7 @@ export function TrashView({ items, language, today, busyId = null, error, onRest
             {items.map((item) => {
               const { message } = item;
               const chat = item.chatIsInbox && item.chatTitle === "" ? t("chat.inbox") : item.chatTitle;
-              const busy = busyId === message.id;
+              const busy = busyId === message.id || (busyIds?.has(message.id) ?? false);
               const sticker = stickerOf(message.bodyMd, message.attachments);
               const left = item.daysLeft <= 0 ? t("trash.deletesToday") : t("trash.daysLeft", { count: item.daysLeft });
               return (

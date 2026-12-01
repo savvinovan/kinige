@@ -5,6 +5,12 @@
 {
 	# No telemetry, no admin API reachable from outside the container.
 	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			idle 60s
+		}
+	}
 }
 
 {$KINIGE_DOMAIN:localhost} {

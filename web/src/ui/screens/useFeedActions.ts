@@ -62,10 +62,18 @@ export function useFeedActions({
           .editMessage(id, text)
           .then((view) => {
             replace(view);
-            setEditingId(null);
-            setEditError(undefined);
+            setEditingId((editing) => {
+              if (editing !== id) return editing;
+              setEditError(undefined);
+              return null;
+            });
           })
-          .catch((reason: unknown) => setEditError(t(`error.${errorCode(reason)}`)));
+          .catch((reason: unknown) => {
+            setEditingId((editing) => {
+              if (editing === id) setEditError(t(`error.${errorCode(reason)}`));
+              return editing;
+            });
+          });
       },
       onCancelEdit: () => {
         setEditingId(null);

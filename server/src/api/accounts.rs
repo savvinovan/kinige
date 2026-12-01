@@ -29,7 +29,18 @@ use kinige_domain::hlc::is_uuid;
 /// A login is an e-mail address at most; longer is refused before it reaches the database.
 const MAX_LOGIN: usize = 254;
 
-pub async fn register(State(app): State<AppState>, body: Bytes) -> Result<Response, ApiError> {
+pub async fn register(
+    State(app): State<AppState>,
+    Extension(address): Extension<ClientAddr>,
+    body: Bytes,
+) -> Result<Response, ApiError> {
+    app.limiter
+        .hit(
+            &format!("register:addr:{}", address.0),
+            app.config.register_by_addr,
+            app.clock.now_ms(),
+        )
+        .map_err(ApiError::RateLimited)?;
     let request: RegisterRequest = parse(&body)?;
     if !is_uuid(&request.account_id) {
         return Err(ApiError::BadRequest("account_id"));
@@ -78,7 +89,7 @@ pub async fn login(
     body: Bytes,
 ) -> Result<Response, ApiError> {
     let request: LoginRequest = parse(&body)?;
-    let login = normalize_login(&request.login).unwrap_or_default();
+    let login = bounded_login(&request.login);
     let auth_key = AuthKey::from_bytes(key(&request.auth_key, "auth_key")?);
     let replaces = match &request.replaces {
         Some(text) => Some(Token::parse(text).ok_or(ApiError::BadRequest("replaces"))?),
@@ -163,7 +174,7 @@ pub async fn recovery_fetch(
     body: Bytes,
 ) -> Result<Response, ApiError> {
     let request: RecoveryFetchRequest = parse(&body)?;
-    let login = normalize_login(&request.login).unwrap_or_default();
+    let login = bounded_login(&request.login);
     let rc = RcAuthKey::from_bytes(key(&request.rc_auth_key, "rc_auth_key")?);
     let config = &app.config;
     limit(
@@ -192,7 +203,7 @@ pub async fn recover(
     body: Bytes,
 ) -> Result<Response, ApiError> {
     let request: RecoveryRequest = parse(&body)?;
-    let login = normalize_login(&request.login).unwrap_or_default();
+    let login = bounded_login(&request.login);
     let old = RcAuthKey::from_bytes(key(&request.old_rc_auth_key, "old_rc_auth_key")?);
     let new = NewRecovery {
         password: new_password(&request.new)?,
@@ -233,7 +244,7 @@ pub async fn reissue_words(
     Ok(json(StatusCode::OK, &serde_json::json!({})))
 }
 
-/// Counts the attempt against the login's budget and the address's, and refuses it past either (§8.4).
+/// Counts the attempt against the address's budget first and then the login's, refusing past either (§8.4).
 fn limit(
     app: &AppState,
     kind: &str,
@@ -244,12 +255,21 @@ fn limit(
 ) -> Result<(), ApiError> {
     let now = app.clock.now_ms();
     app.limiter
-        .hit(&format!("{kind}:login:{login}"), by_login, now)
-        .and_then(|()| {
-            app.limiter
-                .hit(&format!("{kind}:addr:{}", address.0), by_addr, now)
-        })
+        .hit_addr_and_login(
+            &format!("{kind}:addr:{}", address.0),
+            by_addr,
+            &format!("{kind}:login:{login}"),
+            by_login,
+            now,
+        )
         .map_err(ApiError::RateLimited)
+}
+
+/// Normalized login bounded by `MAX_LOGIN` (oversize logins can never exist in `accounts` and must not bloat limiter keys).
+fn bounded_login(text: &str) -> String {
+    normalize_login(text)
+        .filter(|login| login.len() <= MAX_LOGIN)
+        .unwrap_or_default()
 }
 
 fn login_of(text: &str) -> Result<String, ApiError> {

@@ -14,12 +14,15 @@ use std::fs;
 use std::io::{BufReader, Cursor, Read, Seek, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 
 /// How many threads build thumbnails and read files for the protocol.
 const WORKERS: usize = 2;
 const MAX_THUMB_BYTES: u64 = 4 * 1024 * 1024;
+/// Unique suffix for thumbnail temp writes so concurrent workers never collide.
+static THUMB_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Which file of an attachment is wanted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -227,13 +230,14 @@ fn read_media(path: &Path, format: ImageFormat, cap: u64, expected: Option<u64>)
     })
 }
 
-/// Writes the thumbnail through a temporary name; a failure only means it is built again next time.
+/// Writes the thumbnail through a per-attempt temporary name; a failure only means it is built again next time.
 fn cache(dirs: &Dirs, id: &str, ext: &str, bytes: &[u8]) {
     let dir = dirs.thumbs();
     if make_dir(&dir).is_err() {
         return;
     }
-    let temp = dir.join(format!(".{id}.tmp"));
+    let seq = THUMB_TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let temp = dir.join(format!(".{id}.{}.{seq}.tmp", dirs.process()));
     let written = (|| {
         let mut file = super::create_private(&temp)?;
         file.write_all(bytes)?;

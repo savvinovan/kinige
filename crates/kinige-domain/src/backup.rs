@@ -133,6 +133,15 @@ fn is_utc_stamp(stamp: &str) -> bool {
         && all_digits(bytes.get(9..15))
 }
 
+/// Parses `(version, utc_stamp)` from a pre-migration backup file name.
+fn pre_migration_key(name: &str) -> Option<(u64, &str)> {
+    let rest = name.strip_suffix(SUFFIX)?.strip_prefix(PRE_PREFIX)?;
+    let (version, stamp) = rest.split_once('-')?;
+    let valid =
+        !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit()) && is_utc_stamp(stamp);
+    valid.then(|| version.parse::<u64>().ok().map(|v| (v, stamp)))?
+}
+
 /// The kind of backup by file name; foreign names (including temporary `.tmp` and `corrupt-…`) give `None`.
 pub fn classify(name: &str) -> Option<BackupKind> {
     let stem = name.strip_suffix(SUFFIX)?;
@@ -142,16 +151,12 @@ pub fn classify(name: &str) -> Option<BackupKind> {
     if let Some(stamp) = stem.strip_prefix(IMPORT_PREFIX) {
         return is_utc_stamp(stamp).then_some(BackupKind::PreImport);
     }
-    let rest = stem.strip_prefix(PRE_PREFIX)?;
-    let (version, stamp) = rest.split_once('-')?;
-    let valid =
-        !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit()) && is_utc_stamp(stamp);
-    valid.then_some(BackupKind::PreMigration)
+    pre_migration_key(name).map(|_| BackupKind::PreMigration)
 }
 
 /// What to delete after taking a new backup: the daily backups beyond the newest [`KEEP_DAILY`], the pre-migration ones
-/// beyond [`KEEP_PRE_MIGRATION`] and the pre-import ones beyond [`KEEP_PRE_IMPORT`]. The order is by name (the date and
-/// the timestamp in the name sort as strings); foreign files are not touched.
+/// beyond [`KEEP_PRE_MIGRATION`] and the pre-import ones beyond [`KEEP_PRE_IMPORT`]. Pre-migration copies are ordered by
+/// numeric schema version then timestamp so `v10+` never sorts before `v2..v9`; foreign files are not touched.
 pub fn expired(names: &[String]) -> Vec<String> {
     let mut stale = Vec::new();
     for (kind, keep) in [
@@ -163,7 +168,15 @@ pub fn expired(names: &[String]) -> Vec<String> {
             .iter()
             .filter(|name| classify(name) == Some(kind))
             .collect();
-        of_kind.sort();
+        if kind == BackupKind::PreMigration {
+            of_kind.sort_by(|a, b| {
+                pre_migration_key(a)
+                    .cmp(&pre_migration_key(b))
+                    .then(a.cmp(b))
+            });
+        } else {
+            of_kind.sort();
+        }
         let cut = of_kind.len().saturating_sub(keep);
         stale.extend(of_kind.into_iter().take(cut).cloned());
     }
@@ -256,5 +269,19 @@ mod tests {
             .collect();
         assert!(expired(&names).is_empty());
         assert!(expired(&[]).is_empty());
+    }
+
+    #[test]
+    fn pre_migration_rotation_orders_versions_numerically_past_v9() {
+        let names = vec![
+            pre_migration_name(7, "20261101T000000Z"),
+            pre_migration_name(8, "20261102T000000Z"),
+            pre_migration_name(9, "20261103T000000Z"),
+            pre_migration_name(10, "20261104T000000Z"),
+        ];
+        assert_eq!(
+            expired(&names),
+            vec![pre_migration_name(7, "20261101T000000Z")]
+        );
     }
 }

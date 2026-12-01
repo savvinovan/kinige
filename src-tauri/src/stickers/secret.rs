@@ -61,8 +61,11 @@ impl SecretStore for OsSecrets {
     }
 
     fn set(&self, token: &str) -> Result<(), SecretError> {
-        set_generic_password_options(token.as_bytes(), options())
-            .or_else(|error| classify(error.code()))
+        set_generic_password_options(token.as_bytes(), options()).map_err(|error| {
+            classify(error.code())
+                .err()
+                .unwrap_or(SecretError::Unavailable)
+        })
     }
 
     fn delete(&self) -> Result<(), SecretError> {

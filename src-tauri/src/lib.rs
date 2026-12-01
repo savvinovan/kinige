@@ -290,6 +290,11 @@ pub fn run() {
         .setup(move |app| fail_fast(setup(app)))
         .on_page_load(|webview, payload| {
             voice::on_page_load_event(webview, payload.event());
+            if webview.label() == settings_window::SETTINGS_LABEL
+                && payload.event() == PageLoadEvent::Started
+            {
+                settings_window::on_destroyed(webview.app_handle());
+            }
             // Cold start measurement (`scripts/measure-cold-start.sh`): a mark for when the main window page has loaded.
             // Without `KINIGE_TIMING=1` the level of the `kinige-timing` target is off, and nothing is written.
             if webview.label() == MAIN_LABEL && payload.event() == PageLoadEvent::Finished {
@@ -309,9 +314,9 @@ pub fn run() {
         }
     };
 
-    // Launch by the bridge: no Dock icon while there is no window (the policy changes to regular in `capture::show_main`).
+    // Launch by the bridge: no Dock icon while there is no window (only when the store opened; recovery shows `main` and keeps Regular).
     #[cfg(target_os = "macos")]
-    if is_background_launch(launch_args()) {
+    if is_background_launch(launch_args()) && app.try_state::<Store>().is_some() {
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
     #[cfg(not(target_os = "macos"))]

@@ -38,10 +38,28 @@ pub async fn run(ctx: &JobContext, link: &str) -> Result<StickerPackAdded, ApiEr
     if ctx.cancel.load(Ordering::SeqCst) {
         return Err(ErrorCode::StickerPackCancelled.into());
     }
-    match tokio::time::timeout(JOB_TIMEOUT, download_and_write(ctx, &token, &name)).await {
-        Ok(result) => result,
-        Err(_) => Err(ErrorCode::StickerPackUnreachable.into()),
+    let (stage, pack, skipped) =
+        match tokio::time::timeout(JOB_TIMEOUT, download_pack(ctx, &token, &name)).await {
+            Ok(result) => result?,
+            Err(_) => return Err(ErrorCode::StickerPackUnreachable.into()),
+        };
+    if ctx.cancel.load(Ordering::SeqCst) {
+        return Err(ErrorCode::StickerPackCancelled.into());
     }
+    // Commit outside `JOB_TIMEOUT` so a timeout can never return an error while `spawn_blocking` still commits the pack.
+    let store = ctx.store.clone();
+    let added = tauri::async_runtime::spawn_blocking(move || store.add_sticker_pack(stage, pack))
+        .await
+        .map_err(|_| ErrorCode::Internal)?
+        .map_err(|error| match error {
+            // Not one file of the pack passed the probe: what came is not what the set said.
+            kinige_store::StoreError::StickerUnreadable => ErrorCode::StickerPackBadResponse,
+            other => other.code(),
+        })?;
+    Ok(StickerPackAdded {
+        skipped: added.skipped.saturating_add(skipped),
+        ..added
+    })
 }
 
 /// The one read of the token, off the main thread (it may wait for a system prompt). **The flag of Settings comes first**: with it off (never saved, or
@@ -74,11 +92,11 @@ async fn read_token(ctx: &JobContext) -> Result<String, ApiError> {
     }
 }
 
-async fn download_and_write(
+async fn download_pack(
     ctx: &JobContext,
     token: &str,
     name: &str,
-) -> Result<StickerPackAdded, ApiError> {
+) -> Result<(kinige_store::PackStage, NewPack, u32), ApiError> {
     let body = ctx
         .client
         .get_sticker_set(token, name)
@@ -126,25 +144,13 @@ async fn download_and_write(
     if ctx.cancel.load(Ordering::SeqCst) {
         return Err(ErrorCode::StickerPackCancelled.into());
     }
-    let store = ctx.store.clone();
     let pack = NewPack {
         source: PackSource::TelegramLink,
         link_name: Some(name.to_string()),
         title: set.title,
         items,
     };
-    let added = tauri::async_runtime::spawn_blocking(move || store.add_sticker_pack(stage, pack))
-        .await
-        .map_err(|_| ErrorCode::Internal)?
-        .map_err(|error| match error {
-            // Not one file of the pack passed the probe: what came is not what the set said.
-            kinige_store::StoreError::StickerUnreadable => ErrorCode::StickerPackBadResponse,
-            other => other.code(),
-        })?;
-    Ok(StickerPackAdded {
-        skipped: added.skipped.saturating_add(skipped),
-        ..added
-    })
+    Ok((stage, pack, skipped))
 }
 
 /// `getFile`, then the download of its path.

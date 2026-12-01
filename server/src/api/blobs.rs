@@ -41,7 +41,7 @@ pub async fn put(
         .staging
         .try_busy(&account, &blob)
         .ok_or(ApiError::Conflict("busy"))?;
-    let (known, _) = blobs::state(&app.pool, &account, &blob).await?;
+    let (known, stored_size) = blobs::state(&app.pool, &account, &blob).await?;
     let held = app.blobs.staging.find(&account, &blob).await;
     let plan = plan_put(
         known,
@@ -53,7 +53,10 @@ pub async fn put(
     .map_err(refusal)?;
     let remaining = size.saturating_sub(offset);
     if plan == Put::Exists {
-        return Ok(put_answer(BlobPutOutcome::Exists, size));
+        return Ok(put_answer(
+            BlobPutOutcome::Exists,
+            stored_size.unwrap_or(size),
+        ));
     }
     // Declared lengths are judged before a byte is read (the request cap and what the blob still needs).
     let declared = number(&headers, header::CONTENT_LENGTH.as_str())?;

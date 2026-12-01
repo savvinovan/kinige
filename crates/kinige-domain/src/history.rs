@@ -106,7 +106,11 @@ pub fn purged_of_best_effort(hlc_json: &str) -> Result<String, GroupError> {
     let hlcs: BTreeMap<String, Value> = serde_json::from_str(hlc_json).map_err(corrupt)?;
     let mut snapshot = serde_json::Map::new();
     for (name, entry) in &hlcs {
-        if let Some(h) = entry.get("h").and_then(Value::as_str) {
+        if let Some(h) = entry
+            .get("h")
+            .and_then(Value::as_str)
+            .filter(|h| crate::hlc::parse(h).is_ok())
+        {
             snapshot.insert(name.clone(), json!(h));
         }
     }
@@ -131,7 +135,7 @@ pub fn days_left(deleted_at_ms: i64, now_ms: i64) -> i64 {
     let expires = deleted_at_ms.saturating_add(TRASH_DAYS * DAY_MS);
     let left = expires.saturating_sub(now_ms);
     // A partial day counts as a day: "1 day left" until the very end of the period.
-    ((left + DAY_MS - 1).div_euclid(DAY_MS)).max(0)
+    (left.saturating_add(DAY_MS - 1).div_euclid(DAY_MS)).max(0)
 }
 
 /// Whether it is time to delete an entry from the trash forever: 30 days have passed (`deleted_at <= now - 30 days`).

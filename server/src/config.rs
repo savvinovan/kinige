@@ -57,6 +57,8 @@ pub struct Config {
     /// The word checks: the recovery fetch and the recovery itself share one budget.
     pub recovery_by_login: Rule,
     pub recovery_by_addr: Rule,
+    /// Registrations per client address, in a fixed window.
+    pub register_by_addr: Rule,
 }
 
 impl Default for Config {
@@ -81,6 +83,7 @@ impl Default for Config {
             login_by_addr: Rule::new(60, MINUTE_MS),
             recovery_by_login: Rule::new(5, MINUTE_MS),
             recovery_by_addr: Rule::new(30, MINUTE_MS),
+            register_by_addr: Rule::new(20, MINUTE_MS),
         }
     }
 }

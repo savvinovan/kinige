@@ -16,7 +16,7 @@ use kinige_sync::{
 };
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 use tokio::task::JoinHandle;
 
@@ -62,7 +62,12 @@ impl DesktopSync {
 
     fn replace_view<R: Runtime>(&self, app: &AppHandle<R>, next: SyncView) {
         *self.view.lock().unwrap_or_else(PoisonError::into_inner) = next;
-        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+        crate::window_events::emit_window(
+            app,
+            crate::capture::MAIN_LABEL,
+            STATUS_CHANGED,
+            serde_json::Value::Null,
+        );
     }
 
     fn start_worker<R: Runtime>(
@@ -314,10 +319,11 @@ async fn supervise<R: Runtime>(
 
 fn refresh_if_changed<R: Runtime>(app: &AppHandle<R>, runner: &SyncRunner) {
     if runner.take_journal_changed() {
-        let _ = app.emit_to(
+        crate::window_events::emit_window(
+            app,
             crate::capture::MAIN_LABEL,
             crate::capture::ENTRIES_CHANGED,
-            (),
+            serde_json::Value::Null,
         );
     }
 }
@@ -327,7 +333,12 @@ fn set_status<R: Runtime>(app: &AppHandle<R>, view: &Mutex<SyncView>, status: Sy
     if view.status != status {
         view.status = status;
         drop(view);
-        let _ = app.emit_to(crate::capture::MAIN_LABEL, STATUS_CHANGED, ());
+        crate::window_events::emit_window(
+            app,
+            crate::capture::MAIN_LABEL,
+            STATUS_CHANGED,
+            serde_json::Value::Null,
+        );
     }
 }
 

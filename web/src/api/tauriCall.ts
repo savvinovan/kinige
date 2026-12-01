@@ -1,7 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
+import { type Event, listen } from "@tauri-apps/api/event";
 import { KinigeApiError } from "./KinigeApi";
 import type { ApiError } from "./generated/ApiError";
 import type { ErrorCode } from "./generated/ErrorCode";
+
+/** Subscribes strictly to events targeted at the current Tauri webview window (never `Any`, preventing cross-window leaks and duplicate delivery). */
+export function listenWindow<T>(event: string, handler: (event: Event<T>) => void): Promise<() => void> {
+  const label = (
+    globalThis as unknown as {
+      __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } };
+    }
+  ).__TAURI_INTERNALS__?.metadata?.currentWindow?.label;
+  return label ? listen<T>(event, handler, { target: { kind: "WebviewWindow", label } }) : listen<T>(event, handler);
+}
 
 /** Rust -> main window events (the names match `capture::ENTRIES_CHANGED`, `capture::OPEN_CHAT`, `recovery::DATABASE_CORRUPT`). */
 export const ENTRIES_CHANGED = "entries-changed";

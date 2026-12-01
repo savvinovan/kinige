@@ -443,7 +443,8 @@ fn a_server_that_never_answers_the_repeated_initialize_gives_the_call_an_error_a
         second.next(SHORT).is_none(),
         "a call to a server that has not passed the handshake does not go out"
     );
-    second.send("");
+    // The bridge shut down the timed-out socket instead of leaking its reader thread and FD.
+    assert!(second.writer.write_all(b"\n").is_err());
 }
 
 #[test]

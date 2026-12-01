@@ -2,7 +2,9 @@
 //! there is no process: to a running app it would arrive as Reopen and show the main window.
 
 use std::env;
+#[cfg(debug_assertions)]
 use std::fs::OpenOptions;
+#[cfg(debug_assertions)]
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -10,9 +12,11 @@ use std::process::{Command, Stdio};
 /// The name of the main executable in `Kinige.app/Contents/MacOS/`.
 const MAIN_BINARY: &str = "kinige";
 
-/// Override of the process check in the bridge tests: `present` or `absent`.
+/// Override of the process check in the bridge tests (debug builds only): `present` or `absent`.
+#[cfg(debug_assertions)]
 const TEST_PROCESS: &str = "KINIGE_MCP_TEST_PROCESS";
-/// Instead of `open`, in tests the bridge appends a line to this file.
+/// Instead of `open`, in tests (debug builds only) the bridge appends a line to this file.
+#[cfg(debug_assertions)]
 const TEST_OPEN_LOG: &str = "KINIGE_MCP_TEST_OPEN_LOG";
 
 /// Where the app is, from whose bundle the bridge was started.
@@ -31,6 +35,7 @@ impl Host {
     /// The app process from its own bundle exists. Without a bundle (dev) and without an override in tests, there is considered to be no process, but
     /// there is nothing to start: `launch` does nothing.
     pub fn process_running(&self) -> bool {
+        #[cfg(debug_assertions)]
         if let Ok(forced) = env::var(TEST_PROCESS) {
             return forced == "present";
         }
@@ -38,13 +43,13 @@ impl Host {
             return false;
         };
         // Paths are compared after `canonicalize`: `current_exe` on macOS returns the path as launched (with `..`, symlinks, `/tmp`
-        // instead of `/private/tmp`), while `ps` returns the path as the system started it. A mistake here would run `open` on top of a running
-        // app, which is a Reopen and a window on the screen.
+        // instead of `/private/tmp`), while `ps` returns the path as the system started it. `-xo` (without `-a`) lists only the
+        // current user's processes so another user's Kinige on the same machine does not block launching ours.
         let Ok(main) = std::fs::canonicalize(bundle.join("Contents/MacOS").join(MAIN_BINARY))
         else {
             return false;
         };
-        let Ok(output) = Command::new("ps").args(["-axo", "comm="]).output() else {
+        let Ok(output) = Command::new("/bin/ps").args(["-xo", "comm="]).output() else {
             return false;
         };
         String::from_utf8_lossy(&output.stdout)
@@ -56,6 +61,7 @@ impl Host {
 
     /// Starts the app in the background: without bringing a window to the front and without a window at all (`--background`).
     pub fn launch(&self) {
+        #[cfg(debug_assertions)]
         if let Ok(path) = env::var(TEST_OPEN_LOG) {
             if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
                 let _ = writeln!(file, "open");
@@ -65,7 +71,7 @@ impl Host {
         let Some(bundle) = &self.bundle else {
             return;
         };
-        let _ = Command::new("open")
+        let _ = Command::new("/usr/bin/open")
             .arg("-g")
             .arg("-a")
             .arg(bundle)

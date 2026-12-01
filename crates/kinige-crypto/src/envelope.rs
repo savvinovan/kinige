@@ -126,9 +126,13 @@ pub struct Authenticated<'a> {
 
 impl Authenticated<'_> {
     pub fn unpad(&self) -> Result<SecretBytes, CryptoError> {
-        utils::unpad(self.padded.as_slice(), PAD_BLOCK)
+        let payload = utils::unpad(self.padded.as_slice(), PAD_BLOCK)
             .map(SecretBytes::new)
-            .map_err(|_| CryptoError::Padding)
+            .map_err(|_| CryptoError::Padding)?;
+        if payload.len() > MAX_PAYLOAD {
+            return Err(CryptoError::TooLarge);
+        }
+        Ok(payload)
     }
 }
 

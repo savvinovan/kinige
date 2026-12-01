@@ -4,10 +4,11 @@
 
 use crate::capture::{MAIN_LABEL, show_main};
 use crate::hotkeys::Hotkeys;
+use crate::window_events::emit_window;
 use kinige_domain::ApiError;
 use kinige_store::Store;
 use std::sync::{Mutex, PoisonError};
-use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Runtime, State, WebviewUrl, WebviewWindowBuilder};
 
 pub const SETTINGS_LABEL: &str = "settings";
 /// An event for the `main` and `settings` windows: the settings changed (by a window, another window or an agent's `set_setting`).
@@ -98,8 +99,13 @@ pub fn on_destroyed<R: Runtime>(app: &AppHandle<R>) {
 /// Tells both windows that the settings changed. Shows no window and moves no focus (rule 11); does not block, so it is also
 /// called from the MCP server's task.
 pub fn notify_changed<R: Runtime>(app: &AppHandle<R>) {
-    let _ = app.emit_to(MAIN_LABEL, SETTINGS_CHANGED, ());
-    let _ = app.emit_to(SETTINGS_LABEL, SETTINGS_CHANGED, ());
+    emit_window(app, MAIN_LABEL, SETTINGS_CHANGED, serde_json::Value::Null);
+    emit_window(
+        app,
+        SETTINGS_LABEL,
+        SETTINGS_CHANGED,
+        serde_json::Value::Null,
+    );
 }
 
 /// "Settings..." is available when the journal is open (not in recovery mode and not with "database is newer").
@@ -145,7 +151,8 @@ pub fn settings_open_entry<R: Runtime>(
         ApiError::from(error.code())
     })?;
     show_main(&app);
-    let _ = app.emit_to(
+    emit_window(
+        &app,
         MAIN_LABEL,
         OPEN_MESSAGE,
         serde_json::json!({"chatId": chat_id, "messageId": id}),

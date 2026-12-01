@@ -146,3 +146,41 @@ fn the_opened_value_prints_no_payload() {
 fn envelope_with_payload(payload: &[u8]) -> Vec<u8> {
     envelope::seal(&account(), &dek(1), &[b' '; 20], payload).expect("seal")
 }
+
+#[test]
+fn build_payload_rejects_invalid_group_name() {
+    let mut op = upsert();
+    let bad = "bad\"name".to_string();
+    let stamp = op.header.groups.values().next().expect("stamp").clone();
+    op.header.groups.clear();
+    op.header.groups.insert(bad.clone(), stamp);
+    let groups = std::collections::BTreeMap::from([(bad, r#"{"a":1}"#.to_string())]);
+    assert_eq!(
+        crate::header::build_payload(&op.header, &groups).unwrap_err(),
+        CryptoError::Input("invalid group name")
+    );
+}
+
+#[test]
+fn open_rejects_unpadded_payload_larger_than_max_payload() {
+    let header = b"{}";
+    let nonce = [7u8; crate::aead::NONCE_LEN];
+    let mut raw = Vec::new();
+    raw.push(envelope::FORMAT_VERSION);
+    raw.extend_from_slice(&dek(1).key_id().to_be_bytes());
+    raw.extend_from_slice(&(header.len() as u32).to_be_bytes());
+    raw.extend_from_slice(header);
+    let ad = envelope::ad_env(&account(), &raw);
+    raw.extend_from_slice(&nonce);
+    // Construct a padded block of length MAX_PADDED whose unpadded payload is MAX_PAYLOAD + 1.
+    let mut padded = vec![b'x'; MAX_PAYLOAD + 1];
+    padded.push(0x80);
+    padded.resize(envelope::MAX_PADDED, 0);
+    let sealed =
+        crate::aead::encrypt(dek(1).env_key().as_bytes(), &nonce, &ad, &padded).expect("encrypt");
+    raw.extend_from_slice(&sealed);
+    assert_eq!(
+        envelope::open(&raw, &account(), &dek(1)).unwrap_err(),
+        CryptoError::TooLarge
+    );
+}

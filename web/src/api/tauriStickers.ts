@@ -1,11 +1,10 @@
-import { listen } from "@tauri-apps/api/event";
 import type { JournalGif } from "./generated/JournalGif";
 import type { MessageView } from "./generated/MessageView";
 import type { StickerLibrary } from "./generated/StickerLibrary";
 import type { StickerPackAdded } from "./generated/StickerPackAdded";
 import type { StickerPackProgress } from "./generated/StickerPackProgress";
 import type { TelegramTokenState } from "./generated/TelegramTokenState";
-import { STICKER_PACK_PROGRESS, call } from "./tauriCall";
+import { STICKER_PACK_PROGRESS, call, listenWindow } from "./tauriCall";
 
 // The sticker, GIF and bot token commands (slice 5c), apart from `TauriApi` to keep that file short. Argument names are camelCase.
 
@@ -39,7 +38,7 @@ export function sendGifAgain(chatId: string, attachmentId: string, replyToId?: s
 
 /** The progress event (`stickers::STICKER_PACK_PROGRESS`, the main window only). A payload that is not two sane counts is ignored. */
 export function onStickerPackProgress(handler: (progress: StickerPackProgress) => void): Promise<() => void> {
-  return listen<unknown>(STICKER_PACK_PROGRESS, (event) => {
+  return listenWindow<unknown>(STICKER_PACK_PROGRESS, (event) => {
     const progress = parseProgress(event.payload);
     if (progress) handler(progress);
   });

@@ -187,9 +187,10 @@ fn gif_source(conn: &Connection, attachment_id: &str) -> Result<(String, String)
     conn.query_row(
         "SELECT a.filename, l.file_name FROM attachment a \
          JOIN message m ON m.id = a.message_id \
+         JOIN chat c ON c.id = m.chat_id \
          JOIN attachment_local l ON l.attachment_id = a.id AND l.state = 'local' \
          WHERE a.id = ?1 AND a.kind = 'image' AND a.mime = 'image/gif' AND a.spoiler = 0 \
-           AND a.deleted_at IS NULL AND m.deleted_at IS NULL",
+           AND a.deleted_at IS NULL AND m.deleted_at IS NULL AND c.deleted_at IS NULL",
         [attachment_id],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )

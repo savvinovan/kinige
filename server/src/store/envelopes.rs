@@ -323,11 +323,13 @@ async fn write(
             )
             .await?;
             // A purge of an attachment names its blob in the open header (§5.2: the id is in the encrypted `core`, so the purging
-            // device copies it there). The accepted purge marks the blob deleted, in the same transaction; the object leaves the
-            // store after the backup retention (ADR-0020). Only the pusher's own account's blob can be named.
+            // device copies it there). Upsert a deleted tombstone row so even an in-flight or late upload sees `Known::Deleted`
+            // instead of publishing an orphaned blob for a purged attachment. Only the pusher's own account's blob can be named.
             if let Some(blob) = &header.blob {
                 tx.execute(
-                    "UPDATE blobs SET deleted_ms = $3 WHERE account_id = $1 AND blob_id = $2 AND deleted_ms IS NULL",
+                    "INSERT INTO blobs (account_id, blob_id, size, published_ms, deleted_ms) \
+                     VALUES ($1, $2, 0, 0, $3) \
+                     ON CONFLICT (account_id, blob_id) DO UPDATE SET deleted_ms = COALESCE(blobs.deleted_ms, EXCLUDED.deleted_ms)",
                     &[&account, blob, &at],
                 )
                 .await?;

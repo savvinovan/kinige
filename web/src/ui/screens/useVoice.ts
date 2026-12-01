@@ -8,6 +8,8 @@ interface UseVoiceOptions {
   api: KinigeApi;
   /** The open chat; `null` means the trash. */
   selected: string | null;
+  /** True when the composer (and recording bar) is unmounted (Search or Trash view): park any active recording. */
+  composerHidden?: boolean;
   /** The entry the draft replies to; only a live one is carried (Rust refuses a reply to anything else). */
   reply: ReplyTo | null;
   appendSent: (sent: MessageView) => void;
@@ -24,7 +26,7 @@ interface UseVoiceOptions {
  * the recording is stopped and kept ("Recording stopped", Send and Discard) with the microphone let go, as the capture window does when it hides.
  * Minimizing and ⌘H send no such event: they keep recording.
  */
-export function useVoice({ api, selected, reply, appendSent, refreshChats, changeReply }: UseVoiceOptions) {
+export function useVoice({ api, selected, composerHidden = false, reply, appendSent, refreshChats, changeReply }: UseVoiceOptions) {
   const voice = useVoiceController({
     api,
     chatId: selected,
@@ -41,6 +43,9 @@ export function useVoice({ api, selected, reply, appendSent, refreshChats, chang
   useEffect(() => {
     park.current = voice.park;
   });
+  useEffect(() => {
+    if (composerHidden) void park.current();
+  }, [composerHidden]);
   useEffect(() => {
     let closed = false;
     let off: (() => void) | undefined;

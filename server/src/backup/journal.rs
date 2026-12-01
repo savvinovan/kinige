@@ -90,6 +90,11 @@ impl Journals {
         let Some(parent) = dir.parent() else {
             return Journals::default();
         };
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
         let Ok(mut entries) = fs::read_dir(parent).await else {
             return Journals::default();
         };
@@ -156,31 +161,33 @@ pub async fn apply(
             earliest
         });
     let mut newest: HashMap<&str, &CredentialRow> = HashMap::new();
-    for entry in journals
-        .credentials
-        .iter()
-        .filter(|c| c.changed_ms >= cut_ms)
-    {
+    for entry in &journals.credentials {
         let slot = newest.entry(entry.account_hash.as_str()).or_insert(entry);
         if (entry.cred_version, entry.changed_ms) > (slot.cred_version, slot.changed_ms) {
             *slot = entry;
         }
     }
     let mut applied = Applied::default();
-    for row in tx.query("SELECT id FROM accounts", &[]).await? {
+    for row in tx
+        .query("SELECT id, cred_version FROM accounts", &[])
+        .await?
+    {
         let id: String = row.try_get("id")?;
+        let cred_version = to_u64(row.try_get("cred_version")?);
         let Some(hash) = account_hash(&id).map(|h| hex(&h)) else {
             continue;
         };
-        if deleted_at
-            .get(hash.as_str())
-            .is_some_and(|ms| *ms >= cut_ms)
-        {
+        // Deleted account IDs are never re-registered, so any restored account present in `deletions` must be deleted again even
+        // if an NTP step back stamped `deleted_ms` below `cut_ms`.
+        if deleted_at.contains_key(hash.as_str()) {
             blobs::mark_account_deleted(tx, &id, now_ms).await?;
             tx.execute("DELETE FROM accounts WHERE id = $1", &[&id])
                 .await?;
             applied.deletions += 1;
-        } else if let Some(entry) = newest.get(hash.as_str()) {
+        } else if let Some(entry) = newest
+            .get(hash.as_str())
+            .filter(|e| e.cred_version > cred_version || e.changed_ms >= cut_ms)
+        {
             put_back(tx, &id, entry).await?;
             applied.credentials += 1;
         }
