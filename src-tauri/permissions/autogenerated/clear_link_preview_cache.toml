@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-link-preview-cache"
+description = "Enables the clear_link_preview_cache command without any pre-configured scope."
+commands.allow = ["clear_link_preview_cache"]
+
+[[permission]]
+identifier = "deny-clear-link-preview-cache"
+description = "Denies the clear_link_preview_cache command without any pre-configured scope."
+commands.deny = ["clear_link_preview_cache"]

@@ -1,6 +1,5 @@
-//! Kinige store (PRD §3.2): SQLite via `rusqlite`, one writer thread, reads on a separate connection (WAL),
-//! migrations, the Markdown copy, the database file backup. Business rules live in `kinige-domain`; here only
-//! transactions and files.
+//! Kinige store (PRD §3.2): SQLite via `rusqlite`, WAL reads, migrations, Markdown mirror, backups.
+//! Business rules live in `kinige-domain`; here only transactions and files.
 
 mod agent;
 mod agent_entry;
@@ -18,6 +17,7 @@ mod conn;
 mod data_dir;
 mod draft;
 mod error;
+mod export;
 mod ext;
 mod feed;
 mod feed_page;

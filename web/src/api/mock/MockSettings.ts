@@ -61,6 +61,17 @@ export class MockSettings {
     });
   }
 
+  setLinkPreviews(enabled: boolean): Promise<void> {
+    return this.s.run("setLinkPreviews", String(enabled), () => {
+      this.s.settings = { ...this.s.settings, linkPreviews: enabled };
+      this.s.emitSettingsChanged();
+    });
+  }
+
+  clearLinkPreviewCache(): Promise<void> {
+    return this.s.run("clearLinkPreviewCache", "", () => undefined);
+  }
+
   chooseMirrorFolder(): Promise<Settings> {
     if (this.failNextPick) {
       const code = this.failNextPick;

@@ -81,6 +81,36 @@ pub fn edit_revision(
     })
 }
 
+/// A `conflict` revision with a snapshot of the losing entry version (ADR-0001 §3.4, PRD §16 merge).
+pub fn conflict_revision(
+    id: &str,
+    message_id: &str,
+    groups_raw: &str,
+    hlc_json: &str,
+    saved_at: i64,
+    hlc: &str,
+) -> Result<RevisionRow, GroupError> {
+    let snapshot_json = edit_snapshot(groups_raw, hlc_json)?;
+    let snapshot: Value = serde_json::from_str(&snapshot_json).map_err(corrupt)?;
+    let core = json!({
+        "message_id": message_id,
+        "reason": "conflict",
+        "saved_at": saved_at,
+        "snapshot_json": snapshot,
+    });
+    let (groups_raw, hlc_json) = assemble(&[("core", core)], hlc)?;
+    Ok(RevisionRow {
+        id: id.to_string(),
+        message_id: message_id.to_string(),
+        snapshot_json,
+        saved_at,
+        reason: "conflict".to_string(),
+        hlc_json,
+        schema_version: SCHEMA_VERSION,
+        groups_raw,
+    })
+}
+
 /// `purged_of` for a tombstone: a snapshot of the HLC of **all** groups of the entity as the device sees them, including
 /// unknown ones (`{"<group>":"HLC"}`, ADR-0001 §3.5). A group that is not in the snapshot counts as newer than it.
 pub fn purged_of(hlc_json: &str) -> Result<String, GroupError> {

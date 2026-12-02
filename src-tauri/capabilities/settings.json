@@ -41,6 +41,8 @@
     "allow-sync-cancel-reissue",
     "allow-sync-credentials-status",
     "allow-sync-credentials-action",
+    "allow-set-link-previews",
+    "allow-clear-link-preview-cache",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

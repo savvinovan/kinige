@@ -23,6 +23,7 @@ kinige-domain = { path = "../kinige-domain" }
 log = "0.4.34"
 # backup: a copy of the database file through the SQLite backup API (`rusqlite::backup`), not `fs::copy` (with WAL a file without `-wal` is inconsistent).
 rusqlite = { version = "0.41", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # v7: `remote_blob_id` of an attachment (ADR-0001 §7, appendix §C.6).
 uuid = { version = "1.28", features = ["v4", "v7"] }

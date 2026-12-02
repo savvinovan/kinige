@@ -114,6 +114,12 @@ const CODES = [
   "sticker_pack_cancelled",
   "update_check_failed",
   "update_install_failed",
+  "export_write_failed",
+  "export_format_unsupported",
+  "export_corrupted",
+  "export_restore_not_empty",
+  "tag_invalid",
+  "link_preview_disabled",
   "internal",
 ] as const satisfies readonly ErrorCode[];
 

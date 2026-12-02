@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-journal-export"
+description = "Enables the import_journal_export command without any pre-configured scope."
+commands.allow = ["import_journal_export"]
+
+[[permission]]
+identifier = "deny-import-journal-export"
+description = "Denies the import_journal_export command without any pre-configured scope."
+commands.deny = ["import_journal_export"]

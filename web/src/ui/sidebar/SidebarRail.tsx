@@ -72,6 +72,7 @@ interface SidebarRailProps {
   profile?: { name?: string; statusDot?: boolean };
   onOpenSettings?: () => void;
   onOpenImport?: () => void;
+  onOpenExport?: () => void;
   onOpenAbout?: () => void;
   onRandomEntry?: () => void;
   forestMenu?: { hidden: boolean; onToggle: () => void };
@@ -99,6 +100,7 @@ export function SidebarRail({
   profile,
   onOpenSettings,
   onOpenImport,
+  onOpenExport,
   onOpenAbout,
   onRandomEntry,
   forestMenu,
@@ -180,6 +182,20 @@ export function SidebarRail({
               </NavSlot>
               {smartNav.favoritesCount > 0 ? <span className="rail-button__dot" aria-hidden="true" /> : null}
             </RailButton>
+            {smartNav.onOpenTags ? (
+              <RailButton
+                label={t("tagExplorer.nav")}
+                tip={t("tagExplorer.nav")}
+                selected={smartNav.active === "tags"}
+                onClick={smartNav.onOpenTags}
+                onShowTip={showTip}
+                onHideTip={hideTip}
+              >
+                <NavSlot>
+                  <Icon name="hash" />
+                </NavSlot>
+              </RailButton>
+            ) : null}
           </>
         ) : null}
         {onOpenTrash ? (
@@ -197,7 +213,7 @@ export function SidebarRail({
             {trashCount > 0 ? <span className="rail-button__dot" aria-hidden="true" /> : null}
           </RailButton>
         ) : null}
-        <ProfileMenu compact name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} onRandomEntry={onRandomEntry} forestMenu={forestMenu} />
+        <ProfileMenu compact name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenExport={onOpenExport} onOpenAbout={onOpenAbout} onRandomEntry={onRandomEntry} forestMenu={forestMenu} />
       </div>
       {tip
         ? createPortal(

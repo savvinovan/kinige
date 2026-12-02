@@ -98,6 +98,8 @@ export class TauriApi implements KinigeApi {
   readonly captureLogFrontendEvent = diagnostics.captureLogFrontendEvent;
   readonly setTheme = diagnostics.setTheme;
   readonly setFont = diagnostics.setFont;
+  readonly setLinkPreviews = diagnostics.setLinkPreviews;
+  readonly clearLinkPreviewCache = diagnostics.clearLinkPreviewCache;
   readonly feedExtras = tauriFeedExtras;
 
   // Stickers, GIFs and the bot token (slice 5c): the commands are in `tauriStickers.ts`.

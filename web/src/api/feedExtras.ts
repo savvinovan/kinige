@@ -1,8 +1,17 @@
+import type { ExportImportMode } from "./generated/ExportImportMode";
+import type { ExportImportReport } from "./generated/ExportImportReport";
+import type { ExportInspectReport } from "./generated/ExportInspectReport";
+import type { ExportReport } from "./generated/ExportReport";
 import type { ForestTarget } from "./generated/ForestTarget";
+import type { LinkPreview } from "./generated/LinkPreview";
 import type { MessageRevisionView } from "./generated/MessageRevisionView";
 import type { MessageView } from "./generated/MessageView";
+import type { SharedMediaKind } from "./generated/SharedMediaKind";
+import type { SharedMediaPage } from "./generated/SharedMediaPage";
 import type { SmartViewKind } from "./generated/SmartViewKind";
 import type { SmartViewPage } from "./generated/SmartViewPage";
+import type { TagRenameReport } from "./generated/TagRenameReport";
+import type { TagSummary } from "./generated/TagSummary";
 import type { UpdateInfo } from "./generated/UpdateInfo";
 import { call, listenWindow } from "./tauriCall";
 
@@ -12,8 +21,9 @@ export interface UpdateDownloadProgress {
 }
 
 /**
- * Slice 14 & 15 main-window commands: batch ops, version history, date jump, random entry,
- * smart views (favorites/tasks), pinned entries, forest reread recording, and signed auto-updates.
+ * Slice 14–16 main-window commands: batch ops, version history, date jump, random entry,
+ * smart views, pinned entries, forest reread, signed auto-updates, full export/import,
+ * shared media drawer, tag explorer & bulk rename, and opt-in link previews.
  */
 export interface FeedExtrasApi {
   deleteMessages(ids: readonly string[]): Promise<number>;
@@ -28,6 +38,13 @@ export interface FeedExtrasApi {
   checkForUpdate(): Promise<UpdateInfo | null>;
   installUpdate(): Promise<void>;
   onUpdateDownloadProgress(handler: (progress: UpdateDownloadProgress) => void): Promise<() => void>;
+  exportJournal(): Promise<ExportReport | null>;
+  inspectJournalExport(): Promise<ExportInspectReport | null>;
+  importJournalExport(mode: ExportImportMode): Promise<ExportImportReport>;
+  listSharedMedia(chatId: string | null, kind: SharedMediaKind, limit?: number): Promise<SharedMediaPage>;
+  listTags(chatId?: string | null): Promise<TagSummary[]>;
+  renameTag(fromTag: string, toTag: string): Promise<TagRenameReport>;
+  fetchLinkPreview(url: string): Promise<LinkPreview | null>;
 }
 
 export const tauriFeedExtras: FeedExtrasApi = {
@@ -44,4 +61,11 @@ export const tauriFeedExtras: FeedExtrasApi = {
   installUpdate: () => call<void>("install_update").then(() => undefined),
   onUpdateDownloadProgress: (handler) =>
     listenWindow<UpdateDownloadProgress>("update-download-progress", (event) => handler(event.payload)),
+  exportJournal: () => call("export_journal"),
+  inspectJournalExport: () => call("inspect_journal_export"),
+  importJournalExport: (mode) => call("import_journal_export", { mode }),
+  listSharedMedia: (chatId, kind, limit = 100) => call("list_shared_media", { chatId, kind, limit }),
+  listTags: (chatId = null) => call("list_tags", { chatId }),
+  renameTag: (fromTag, toTag) => call("rename_tag", { fromTag, toTag }),
+  fetchLinkPreview: (url) => call("fetch_link_preview", { url }),
 };
