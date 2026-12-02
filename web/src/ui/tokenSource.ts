@@ -70,6 +70,7 @@ function collectLeaves(node: unknown, path: string[], into: Map<string, Leaf>): 
 
 export interface Palette {
   description: string;
+  scheme: "dark" | "light";
   /** Role ("surface.paper") -> color "#rrggbb". */
   colors: Record<string, string>;
   /** Role -> where the color comes from (an official name or "подгонка: ..."); present for palettes based on existing schemes. */
@@ -80,10 +81,13 @@ export const palettes: Record<string, Palette> = Object.fromEntries(
   Object.entries(load(paletteFiles, "palette") as Record<string, Record<string, unknown>>).map(([name, node]) => {
     const leaves = new Map<string, Leaf>();
     collectLeaves(node, [], leaves);
+    const ext = node.$extensions as { kinige?: { scheme?: string } } | undefined;
+    const scheme = ext?.kinige?.scheme === "light" ? "light" : "dark";
     return [
       name,
       {
         description: String(node.$description ?? ""),
+        scheme,
         colors: Object.fromEntries([...leaves].map(([role, leaf]) => [role, String(leaf.$value)])),
         origins: Object.fromEntries(
           [...leaves].flatMap(([role, leaf]) => {

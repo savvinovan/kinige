@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "solarized-dark": {
+      "$type": "color",
+      "$description": "Solarized Dark (dark, MIT, https://ethanschoonover.com/solarized (github.com/altercation/solarized)). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://ethanschoonover.com/solarized (github.com/altercation/solarized)",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#001a21",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#00222b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "message": {
+          "$value": "#003341",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "code": {
+          "$value": "#001e25",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "day": {
+          "$value": "#003341",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#003a48",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#002b35",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "card": {
+          "$value": "#003341",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "field": {
+          "$value": "#003341",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#003e4d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#62aaa4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#7abfba",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#94a0a3",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#f6f2e8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#d0d9d4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#d0d9d4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#001a21",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#43c6bc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#003a48",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#00485b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "row": {
+          "$value": "#005266",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#006078",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#43c6bc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#f39794",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#f06361",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#4c6167",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#004557",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Solarized Dark (https://ethanschoonover.com/solarized (github.com/altercation/solarized))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

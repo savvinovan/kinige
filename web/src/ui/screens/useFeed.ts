@@ -71,7 +71,8 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     paging.current = { ...paging.current, [edge]: cursor };
     (edge === "older" ? setOlder : setNewer)(cursor);
   }, []);
-  const loadingEdge = useRef<number | null>(null);
+  // Independent per-edge loading slots keyed by generation so `loadOlder` and `loadNewer` never block each other (KINIG-48).
+  const loadingEdge = useRef<{ older: number | null; newer: number | null }>({ older: null, newer: null });
   // Grows when the feed is reread from scratch (`restart`): a page that was requested before it and arrives after must not be
   // merged into the new list or move its cursors back into the middle of the history.
   const restarts = useRef(0);
@@ -134,16 +135,17 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     const atEdge = paging.current.newer === null;
     const middle = shown.at(Math.floor(shown.length / 2));
     if (!atEdge && !middle) return;
+    const started = restarts.current;
     try {
       const page = await api.listMessages(id, {
         limit: PAGE_SIZE,
         tag: filter ?? undefined,
         around: atEdge ? undefined : middle?.id,
       });
-      if (current.current.chatId !== id || current.current.tag !== filter) return;
+      if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
       setMessages((loaded) => mergeOlder(loaded, page.messages));
     } catch {
-      // The quotes will refresh on the next feed read.
+      void api.logFrontendEvent("background_refresh_failed");
     }
   }, [api]);
 
@@ -153,12 +155,13 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const focusNonce = focus?.nonce ?? 0;
   useEffect(() => {
     if (chatId === null) return;
-    restarts.current += 1;
+    const started = (restarts.current += 1);
     let live = true;
+    const stale = () => !live || restarts.current !== started;
     const target = focus && focus.chatId === chatId && focus.nonce > usedFocus.current ? focus : null;
     if (target) usedFocus.current = target.nonce;
     const show = (page: MessagePage, to: FocusTarget | null) => {
-      if (!live) return;
+      if (stale()) return;
       setMessages((shown) => withDeleted(shown, page.messages, deleted.current, tag));
       setCursor("older", page.older);
       setCursor("newer", page.newer);
@@ -170,13 +173,13 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
         setScrollTo({ id: to.messageId, nonce: to.nonce });
       }
     };
-    const failed = (reason: unknown) => live && setLoadError(errorCode(reason));
+    const failed = (reason: unknown) => !stale() && setLoadError(errorCode(reason));
     const options = { limit: PAGE_SIZE, tag: tag ?? undefined };
     api
       .listMessages(chatId, { ...options, around: target?.messageId })
       .then((page) => show(page, target))
       .catch((reason: unknown) => {
-        if (!live) return;
+        if (stale()) return;
         if (!target) return failed(reason);
         current.current.onError(errorCode(reason));
         if (current.current.loaded) {
@@ -197,8 +200,8 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     const { older: cursor } = paging.current;
     const { chatId: id, tag: filter } = current.current;
     const started = restarts.current;
-    if (cursor === null || id === null || loadingEdge.current === started) return;
-    loadingEdge.current = started;
+    if (cursor === null || id === null || loadingEdge.current.older === started) return;
+    loadingEdge.current.older = started;
     try {
       const page = await api.listMessages(id, { before: cursor, limit: PAGE_SIZE, tag: filter ?? undefined });
       if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
@@ -207,7 +210,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     } catch (reason) {
       if (current.current.chatId === id && current.current.tag === filter && restarts.current === started) onError(errorCode(reason));
     } finally {
-      if (loadingEdge.current === started) loadingEdge.current = null;
+      if (loadingEdge.current.older === started) loadingEdge.current.older = null;
     }
   }, [api, onError, setCursor]);
 
@@ -216,8 +219,8 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     const { newer: cursor } = paging.current;
     const { chatId: id, tag: filter } = current.current;
     const started = restarts.current;
-    if (cursor === null || id === null || loadingEdge.current === started) return;
-    loadingEdge.current = started;
+    if (cursor === null || id === null || loadingEdge.current.newer === started) return;
+    loadingEdge.current.newer = started;
     try {
       const page = await api.listMessages(id, { after: cursor, limit: PAGE_SIZE, tag: filter ?? undefined });
       if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
@@ -226,7 +229,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     } catch (reason) {
       if (current.current.chatId === id && current.current.tag === filter && restarts.current === started) onError(errorCode(reason));
     } finally {
-      if (loadingEdge.current === started) loadingEdge.current = null;
+      if (loadingEdge.current.newer === started) loadingEdge.current.newer = null;
     }
   }, [api, onError, setCursor]);
 
@@ -249,7 +252,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
       if (page.older === null) setCursor("older", null);
       setToday(page.today);
     } catch {
-      // The feed stays as it was: the next event will reread it.
+      void api.logFrontendEvent("background_refresh_failed");
     }
   }, [api, setCursor]);
 
@@ -261,36 +264,34 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const checkDay = useCallback(async () => {
     const { chatId: id, tag: filter } = current.current;
     if (id === null) return;
+    const started = restarts.current;
     try {
       const page = await api.listMessages(id, { limit: 1, tag: filter ?? undefined });
+      if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
       if (shownToday.current !== "" && page.today !== shownToday.current) {
         if (paging.current.newer !== null) setToday(page.today);
         else await reload();
       }
     } catch {
-      // The next focus will check again.
+      void api.logFrontendEvent("background_refresh_failed");
     }
   }, [api, reload]);
 
-  /**
-   * The feed from scratch: the last page replaces everything loaded, both cursors are recomputed. Needed when entries
-   * landed in the middle of the already loaded history (import): the "older" cursor of the previous feed would point past
-   * the new entries, and the pages between them would stay unloaded. Deleted plates that have not left the chat stay in place.
-   */
+  // The feed from scratch: the last page replaces everything loaded and recomputes both cursors (import / jump-to-latest).
   const restart = useCallback(async () => {
     const { chatId: id, tag: filter } = current.current;
     if (id === null) return;
+    const started = (restarts.current += 1);
     try {
       const page = await api.listMessages(id, { limit: PAGE_SIZE, tag: filter ?? undefined });
-      if (current.current.chatId !== id || current.current.tag !== filter) return;
-      restarts.current += 1;
+      if (current.current.chatId !== id || current.current.tag !== filter || restarts.current !== started) return;
       setMessages((shown) => withDeleted(shown, page.messages, deleted.current, filter));
       setCursor("older", page.older);
       setCursor("newer", page.newer);
       setToday(page.today);
       setMark(null);
     } catch {
-      // The feed stays as it was: the next event or "Done" will reread it.
+      void api.logFrontendEvent("background_refresh_failed");
     }
   }, [api, setCursor]);
 

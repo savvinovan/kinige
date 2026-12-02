@@ -81,6 +81,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         .invoke_handler(guarded::<R>(tauri::generate_handler![
             commands::app_info,
             commands::get_language,
+            commands::log_frontend_event,
             commands::list_chats,
             commands::list_messages,
             commands::send_message,
@@ -109,6 +110,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             stickers::clear_telegram_bot_token,
             commands::get_settings,
             commands::set_text_size,
+            commands::set_theme,
+            commands::set_font,
             commands::choose_mirror_folder,
             commands::open_external_url,
             commands::get_draft,
@@ -177,6 +180,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             capture::capture_append,
             capture::capture_save_draft,
             capture::capture_hide,
+            capture::capture_log_frontend_event,
             capture::capture_resize,
             capture::capture_add_recent_emoji,
             voice::capture_send_voice,
@@ -322,9 +326,13 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let _ = &mut app;
     app.run(|app, event| {
-        // The MCP socket file must not outlive the app.
+        // Orderly shutdown on app exit (KINIG-48): stop sync worker, remove MCP socket, join store background threads.
         if let tauri::RunEvent::Exit = event {
+            desktop_sync::shutdown(app);
             mcp::shutdown(app);
+            if let Some(store) = app.try_state::<Store>() {
+                store.shutdown();
+            }
         }
         // A click on the Dock icon when there are no windows on the screen shows the main window (the event exists only on macOS).
         #[cfg(target_os = "macos")]

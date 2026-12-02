@@ -88,6 +88,9 @@
   --layout-settings-row-label: 11rem; /** Minimum width of the title in a settings row (143 px). In a narrow window the title shrinks and wraps; the keys with the button move under the title only if they do not fit next to a title of this width. */
   --layout-settings-shortcut-slot: 9rem; /** Minimum width of the slot for key 'capsules' or the recording field in a shortcut row (117 px). The recording field may be wider and expands to the left (the group is pressed to the right), while the row height and the button positions do not change during recording. */
   --layout-settings-page-width: 42rem; /** Largest width of a section page's content (546 px; D2: was 520): text lines do not stretch in a wide window. */
+  --layout-settings-theme-card-min: 8.5rem; /** Minimum column width of a color theme card on the Appearance page (4 cards per row at normal text size). */
+  --layout-settings-theme-preview-height: 3.2rem; /** Height of the live mini-preview inside a color theme card. */
+  --layout-settings-font-card-min: 11.5rem; /** Minimum column width of a font family card on the Appearance page. */
   --layout-menu-min-width: 14rem; /** Minimum width of the context menu (182 px at a 13 px root). */
   --layout-menu-max-width: 24rem; /** Largest width of the context menu (312 px): a long chat title is cut off with an ellipsis. */
   --layout-capture-panel-width: 520px; /** Width of the visible quick capture panel (a rounded 'pill') in logical pixels. The size is in px and does not grow with the text size: the window is created by Rust, the values must match it. */

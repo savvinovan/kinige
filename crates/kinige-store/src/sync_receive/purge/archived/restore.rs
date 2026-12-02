@@ -45,7 +45,6 @@ impl Store {
             files.committed = true;
             Ok(restored)
         })?;
-        self.wake_mirror();
         self.inner.maintenance.wake_now();
         Ok(restored)
     }

@@ -5,9 +5,9 @@ use crate::hotkeys::Hotkeys;
 use crate::settings_window::notify_changed;
 use kinige_domain::link::{LinkError, validate_external_url};
 use kinige_domain::{
-    ApiError, AppInfo, ChatDraft, ChatList, ErrorCode, FeedCursor, FirstWeekday, ForestMode,
-    ForestTarget, ForestView, ForestYear, Language, MessagePage, MessageView, OnThisDay, Settings,
-    ShortcutKind, TextSize, WeekdaySource,
+    ApiError, AppInfo, ChatDraft, ChatList, ColorTheme, ErrorCode, FeedCursor, FirstWeekday,
+    FontFamily, ForestMode, ForestTarget, ForestView, ForestYear, FrontendEventCategory, Language,
+    MessagePage, MessageView, OnThisDay, Settings, ShortcutKind, TextSize, WeekdaySource,
 };
 use kinige_store::{DEFAULT_PAGE, Now, PageAt, Store, StoreError};
 use tauri::{AppHandle, Runtime, State};
@@ -26,6 +26,16 @@ pub(crate) fn api(error: StoreError) -> ApiError {
 #[tauri::command]
 pub fn app_info() -> AppInfo {
     kinige_domain::app_info(env!("CARGO_PKG_VERSION"))
+}
+
+/// Logs a closed-category frontend failure without accepting any free-form text (KINIG-48, rule 11).
+#[tauri::command]
+pub fn log_frontend_event<R: Runtime>(window: tauri::Window<R>, category: FrontendEventCategory) {
+    log::warn!(
+        "frontend event: window={} category={}",
+        window.label(),
+        category.as_str()
+    );
 }
 
 /// The interface language from the system's preferred languages (ADR-0005).
@@ -232,6 +242,30 @@ pub fn set_text_size<R: Runtime>(
     size: TextSize,
 ) -> ApiResult<()> {
     store.set_text_size(size).map_err(api)?;
+    notify_changed(&app);
+    Ok(())
+}
+
+/// The color theme, from the settings window (KINIG-187).
+#[tauri::command(async)]
+pub fn set_theme<R: Runtime>(
+    app: AppHandle<R>,
+    store: State<'_, Store>,
+    theme: ColorTheme,
+) -> ApiResult<()> {
+    store.set_theme(theme).map_err(api)?;
+    notify_changed(&app);
+    Ok(())
+}
+
+/// The embedded font family, from the settings window (KINIG-187).
+#[tauri::command(async)]
+pub fn set_font<R: Runtime>(
+    app: AppHandle<R>,
+    store: State<'_, Store>,
+    font: FontFamily,
+) -> ApiResult<()> {
+    store.set_font(font).map_err(api)?;
     notify_changed(&app);
     Ok(())
 }

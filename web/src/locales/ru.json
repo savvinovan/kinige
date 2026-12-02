@@ -851,7 +851,39 @@
       "accessLog": "Журнал обращений"
     },
     "appearance": {
-      "description": "Насколько крупный текст во всём Kinige."
+      "description": "Насколько крупный текст во всём Kinige.",
+      "themeTitle": "Цветовая тема",
+      "themeDescription": "Применяется сразу во всех окнах на этом устройстве.",
+      "darkThemes": "Тёмные",
+      "lightThemes": "Светлые",
+      "themes": {
+        "graphite": "Графит",
+        "nord": "Nord",
+        "catppuccin-mocha": "Catppuccin Mocha",
+        "catppuccin-macchiato": "Catppuccin Macchiato",
+        "dracula": "Dracula",
+        "darcula": "Darcula",
+        "solarized-dark": "Solarized Dark",
+        "monokai": "Monokai",
+        "gruvbox-dark": "Gruvbox Dark",
+        "tokyo-night": "Tokyo Night",
+        "rose-pine": "Rosé Pine",
+        "one-dark": "One Dark",
+        "catppuccin-latte": "Catppuccin Latte",
+        "solarized-light": "Solarized Light",
+        "gruvbox-light": "Gruvbox Light",
+        "rose-pine-dawn": "Rosé Pine Dawn"
+      },
+      "fontTitle": "Шрифт",
+      "fontDescription": "Встроенные шрифты для заметок и интерфейса.",
+      "fontSample": "Аа Бб 0123",
+      "fonts": {
+        "inter": { "name": "Inter", "hint": "Гротеск" },
+        "ibm-plex": { "name": "IBM Plex Sans", "hint": "Технический гротеск" },
+        "literata": { "name": "Literata", "hint": "Книжная антиква" },
+        "source-serif": { "name": "Source Serif 4", "hint": "Редакционная антиква" },
+        "jetbrains-mono": { "name": "JetBrains Mono", "hint": "Моноширинный" }
+      }
     },
     "access": {
       "chatsRow": "Видимые чаты",
@@ -938,5 +970,10 @@
         "purge_failed": "Автоудаление корзины не смогло убрать повреждённую запись; она осталась в корзине. Копии и проверка работают."
       }
     }
+  },
+  "errorBoundary": {
+    "title": "Что-то пошло не так",
+    "body": "В окне произошла непредвиденная ошибка. Ваши записи сохранены.",
+    "reload": "Перезагрузить"
   }
 }

@@ -6,13 +6,15 @@ use crate::agent::{AgentReply, Call, VISIBLE, load_settings};
 use crate::agent_read::ReadOutput;
 use crate::error::read_err;
 use crate::settings::{
-    KEY_MIRROR_DIR, KEY_TEXT_SIZE, get_setting, put_text_size, stored_accelerator,
+    KEY_FONT, KEY_MIRROR_DIR, KEY_TEXT_SIZE, KEY_THEME, get_setting, put_font, put_text_size,
+    put_theme, stored_accelerator,
 };
 use crate::{Store, StoreError};
 use kinige_domain::agent_prefs::{
-    AgentAccessReply, MarkdownCopy, SettingsReply, ShortcutValue, ShortcutsReply, writable_names,
+    AgentAccessReply, MarkdownCopy, SettingValue, SettingsReply, ShortcutValue, ShortcutsReply,
+    writable_names,
 };
-use kinige_domain::{ShortcutKind, TextSize};
+use kinige_domain::{ColorTheme, FontFamily, ShortcutKind, TextSize};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -28,14 +30,17 @@ impl Store {
     }
 }
 
-/// `set_setting` inside the writer transaction that also writes the log row. Only the text size gets here: the caller
-/// refused every other name before the transaction, and a name that is not writable has no `value`.
-pub(crate) fn set_text_size_in_tx(
+/// `set_setting` inside the writer transaction that also writes the log row. Only writable appearance keys get here.
+pub(crate) fn set_setting_in_tx(
     conn: &Connection,
     call: &Call,
-    size: TextSize,
+    value: SettingValue,
 ) -> Result<AgentReply, StoreError> {
-    put_text_size(conn, size)?;
+    match value {
+        SettingValue::TextSize(size) => put_text_size(conn, size)?,
+        SettingValue::Theme(theme) => put_theme(conn, theme)?,
+        SettingValue::Font(font) => put_font(conn, font)?,
+    }
     let reply = settings_reply(conn, call.default_mirror.as_deref())?;
     Ok(AgentReply {
         text: to_text(&reply)?,
@@ -56,6 +61,12 @@ pub(crate) fn settings_reply(
     let text_size = get_setting(conn, KEY_TEXT_SIZE)
         .map_err(read_err)?
         .map_or(TextSize::Normal, |text| TextSize::from_setting(&text));
+    let theme = get_setting(conn, KEY_THEME)
+        .map_err(read_err)?
+        .map_or(ColorTheme::Graphite, |text| ColorTheme::from_setting(&text));
+    let font = get_setting(conn, KEY_FONT)
+        .map_err(read_err)?
+        .map_or(FontFamily::Inter, |text| FontFamily::from_setting(&text));
     let shortcut = |kind: ShortcutKind| -> Result<ShortcutValue, StoreError> {
         Ok(ShortcutValue {
             value: stored_accelerator(conn, kind).map_err(read_err)?,
@@ -72,6 +83,8 @@ pub(crate) fn settings_reply(
     };
     Ok(SettingsReply {
         text_size,
+        theme,
+        font,
         shortcuts: ShortcutsReply {
             capture: shortcut(ShortcutKind::Capture)?,
             clipboard: shortcut(ShortcutKind::Clipboard)?,

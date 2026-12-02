@@ -1,6 +1,8 @@
 import { KinigeApiError } from "../KinigeApi";
 import { DEFAULT_SHORTCUTS } from "../mockData";
+import type { ColorTheme } from "../generated/ColorTheme";
 import type { ErrorCode } from "../generated/ErrorCode";
+import type { FontFamily } from "../generated/FontFamily";
 import type { Settings } from "../generated/Settings";
 import type { ShortcutKind } from "../generated/ShortcutKind";
 import type { TextSize } from "../generated/TextSize";
@@ -41,6 +43,20 @@ export class MockSettings {
   setTextSize(size: TextSize): Promise<void> {
     return this.s.run("setTextSize", size, () => {
       this.s.settings = { ...this.s.settings, textSize: size };
+      this.s.emitSettingsChanged();
+    });
+  }
+
+  setTheme(theme: ColorTheme): Promise<void> {
+    return this.s.run("setTheme", theme, () => {
+      this.s.settings = { ...this.s.settings, theme };
+      this.s.emitSettingsChanged();
+    });
+  }
+
+  setFont(font: FontFamily): Promise<void> {
+    return this.s.run("setFont", font, () => {
+      this.s.settings = { ...this.s.settings, font };
       this.s.emitSettingsChanged();
     });
   }

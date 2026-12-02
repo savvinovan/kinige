@@ -5,7 +5,7 @@ use crate::agent::{AgentError, AgentReply, Call, VISIBLE, load_settings};
 use crate::agent_entry::to_entry;
 use crate::agent_log::insert_log;
 use crate::agent_read::chat_visible;
-use crate::agent_setting_tools::set_text_size_in_tx;
+use crate::agent_setting_tools::set_setting_in_tx;
 use crate::error::write_err;
 use crate::hlc_state::next_hlc;
 use crate::message_body::edit_body;
@@ -132,10 +132,10 @@ fn execute(
         } => set_task_done(tx, keys, call, id, *done, *item, item_text.as_deref()),
         ToolArgs::SetSetting {
             key,
-            value: Some(size),
+            value: Some(value),
         } if key.writable() => Ok(Done {
             ids: Vec::new(),
-            reply: set_text_size_in_tx(tx, call, *size)?,
+            reply: set_setting_in_tx(tx, call, *value)?,
         }),
         ToolArgs::SetSetting { .. } => Err(Fail::Refused(AgentError::NotWritable)),
         _ => Err(StoreError::Internal("read tool in a write".into()).into()),

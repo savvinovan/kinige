@@ -801,7 +801,39 @@
       "accessLog": "Access log"
     },
     "appearance": {
-      "description": "How large the text is throughout Kinige."
+      "description": "How large the text is throughout Kinige.",
+      "themeTitle": "Color theme",
+      "themeDescription": "Applies across all windows on this device.",
+      "darkThemes": "Dark",
+      "lightThemes": "Light",
+      "themes": {
+        "graphite": "Graphite",
+        "nord": "Nord",
+        "catppuccin-mocha": "Catppuccin Mocha",
+        "catppuccin-macchiato": "Catppuccin Macchiato",
+        "dracula": "Dracula",
+        "darcula": "Darcula",
+        "solarized-dark": "Solarized Dark",
+        "monokai": "Monokai",
+        "gruvbox-dark": "Gruvbox Dark",
+        "tokyo-night": "Tokyo Night",
+        "rose-pine": "Rosé Pine",
+        "one-dark": "One Dark",
+        "catppuccin-latte": "Catppuccin Latte",
+        "solarized-light": "Solarized Light",
+        "gruvbox-light": "Gruvbox Light",
+        "rose-pine-dawn": "Rosé Pine Dawn"
+      },
+      "fontTitle": "Font",
+      "fontDescription": "Bundled fonts for notes and the interface.",
+      "fontSample": "Aa Bb 0123",
+      "fonts": {
+        "inter": { "name": "Inter", "hint": "Sans-serif" },
+        "ibm-plex": { "name": "IBM Plex Sans", "hint": "Technical sans" },
+        "literata": { "name": "Literata", "hint": "Book serif" },
+        "source-serif": { "name": "Source Serif 4", "hint": "Editorial serif" },
+        "jetbrains-mono": { "name": "JetBrains Mono", "hint": "Monospace" }
+      }
     },
     "access": {
       "chatsRow": "Visible chats",
@@ -884,5 +916,10 @@
         "purge_failed": "Automatic trash cleanup could not remove a damaged entry; it stays in the trash. Backups and checks keep working."
       }
     }
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "body": "The window ran into an unexpected error. Your entries are saved.",
+    "reload": "Reload"
   }
 }

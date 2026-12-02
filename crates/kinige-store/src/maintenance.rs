@@ -15,7 +15,7 @@ use kinige_domain::journal::journal_date;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 /// How often the thread wakes up to check whether a new day has started.
@@ -46,6 +46,7 @@ pub(crate) struct MaintenanceShared {
     panic_next: AtomicBool,
     /// The first pass is still waiting for the signal that the window has loaded.
     gated: AtomicBool,
+    handle: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl MaintenanceShared {
@@ -58,7 +59,12 @@ impl MaintenanceShared {
             reported: AtomicBool::new(false),
             panic_next: AtomicBool::new(false),
             gated: AtomicBool::new(deferred),
+            handle: Mutex::new(None),
         })
+    }
+
+    pub(crate) fn set_handle(&self, handle: JoinHandle<()>) {
+        *self.handle.lock().unwrap_or_else(PoisonError::into_inner) = Some(handle);
     }
 
     /// The window has loaded: let a deferred first pass start. Only the first call does anything.
@@ -97,10 +103,20 @@ impl MaintenanceShared {
         self.signal.notify_all();
     }
 
-    pub(crate) fn stop(&self) {
+    pub(crate) fn stop_and_join(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.signal.notify_all();
+        let handle = self
+            .handle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = handle
+            && handle.thread().id() != thread::current().id()
+        {
+            let _ = handle.join();
+        }
     }
 
     fn wait(&self) {
@@ -117,12 +133,13 @@ impl MaintenanceShared {
 }
 
 pub(crate) fn spawn(shared: Arc<MaintenanceShared>, store: Weak<Inner>) -> Result<(), StoreError> {
-    thread::Builder::new()
+    let worker = Arc::clone(&shared);
+    let handle = thread::Builder::new()
         .name("kinige-maintenance".into())
         .spawn(move || {
-            shared.wait_at_gate();
+            worker.wait_at_gate();
             loop {
-                if shared.stopped.load(Ordering::SeqCst) {
+                if worker.stopped.load(Ordering::SeqCst) {
                     return;
                 }
                 // The store is held only for the duration of a pass: the thread must not keep it alive.
@@ -136,7 +153,7 @@ pub(crate) fn spawn(shared: Arc<MaintenanceShared>, store: Weak<Inner>) -> Resul
                     // Hook for the safety-net tests; absent in a release build (`debug_assertions` off).
                     assert!(
                         !(cfg!(debug_assertions)
-                            && shared.panic_next.swap(false, Ordering::SeqCst)),
+                            && worker.panic_next.swap(false, Ordering::SeqCst)),
                         "check: panic in the maintenance pass"
                     );
                     store.run_maintenance(&Now::system())
@@ -150,14 +167,15 @@ pub(crate) fn spawn(shared: Arc<MaintenanceShared>, store: Weak<Inner>) -> Resul
                     }
                 }
                 drop(store);
-                if shared.stopped.load(Ordering::SeqCst) {
+                if worker.stopped.load(Ordering::SeqCst) {
                     return;
                 }
-                shared.wait();
+                worker.wait();
             }
         })
-        .map(drop)
-        .map_err(|_| StoreError::Internal("could not start the maintenance thread".into()))
+        .map_err(|_| StoreError::Internal("could not start the maintenance thread".into()))?;
+    shared.set_handle(handle);
+    Ok(())
 }
 
 impl Store {

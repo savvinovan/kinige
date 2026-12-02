@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "tokyo-night": {
+      "$type": "color",
+      "$description": "Tokyo Night (dark, MIT, https://github.com/enkia/tokyo-night-vscode-theme). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/enkia/tokyo-night-vscode-theme",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#161620",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#1c1e2a",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "message": {
+          "$value": "#2c2d40",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "code": {
+          "$value": "#191a24",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "day": {
+          "$value": "#2c2d40",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#313247",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#242535",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "card": {
+          "$value": "#2c2d40",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "field": {
+          "$value": "#2c2d40",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#34364d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#839ed4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#9cb3e4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9d9da0",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#f1f3fd",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#cbd3f7",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#c0caf5",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#161620",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#92b3f8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#313247",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#3d405a",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "row": {
+          "$value": "#464966",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#525678",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#92b3f8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#f793a6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#f7768e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5d5d62",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#3b3d56",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

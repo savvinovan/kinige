@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import type { KinigeApi } from "../../api/KinigeApi";
 import type { Settings } from "../../api/generated/Settings";
-import { applyTextSize } from "./textSize";
+import { applyAppearance } from "./textSize";
 
 /**
- * Settings of the main window: text size, collapsed sidebar, recent emoji. The settings themselves are changed in the
+ * Settings of the main window: text size, theme, font, collapsed sidebar, recent emoji. The settings themselves are changed in the
  * separate "Settings" window (slice 4b); the main window learns about it from the `settings-changed` event (an edit in
- * the window or in the file) and rereads the settings, so the text size changes at once, without a restart.
+ * the window or in the file) and rereads the settings, so appearance changes apply at once, without a restart.
  */
 export function useSettingsState(api: KinigeApi, initialSettings: Settings) {
   const [settings, setSettings] = useState(initialSettings);
 
-  useEffect(() => applyTextSize(settings.textSize), [settings.textSize]);
+  useEffect(
+    () => applyAppearance({ textSize: settings.textSize, theme: settings.theme, font: settings.font }),
+    [settings.textSize, settings.theme, settings.font],
+  );
 
   useEffect(() => {
     let closed = false;
@@ -22,13 +25,13 @@ export function useSettingsState(api: KinigeApi, initialSettings: Settings) {
           .getSettings()
           // The collapsed sidebar and recent emoji belong to this window: no other window changes them, so we keep ours.
           .then((fresh) => setSettings((old) => ({ ...fresh, sidebarCollapsed: old.sidebarCollapsed, recentEmoji: old.recentEmoji })))
-          .catch(() => undefined);
+          .catch(() => void api.logFrontendEvent("settings_sync_failed"));
       })
       .then((unlisten) => {
         if (closed) unlisten();
         else off = unlisten;
       })
-      .catch(() => undefined);
+      .catch(() => void api.logFrontendEvent("event_listener_failed"));
     return () => {
       closed = true;
       off?.();

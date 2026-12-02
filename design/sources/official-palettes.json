@@ -1,10 +1,204 @@
 {
   "$comment": "Официальные значения цветов Nord, из которых взяты акцент и ошибка палитры graphite (тест palettes.provenance.test.ts). Скопированы из первоисточника программно, без правок вручную. Это не токены: Style Dictionary сюда не заглядывает. Остальные цвета Nord и все прочие кандидаты удалены (ADR-0004).",
   "nord": {
-    "source": "https://github.com/nordtheme/nord, коммит 1cef71605416a222e57225b544540ce0fcec18d4 (ветка develop, пакет 0.2.1), src/nord.css; те же значения на https://www.nordtheme.com/docs/colors-and-palettes (сверено 20.10.2026)",
+    "source": "https://github.com/nordtheme/nord (v0.2.1)",
+    "license": "MIT",
+    "scheme": "dark",
     "colors": {
+      "nord0": "#2e3440",
+      "nord1": "#3b4252",
+      "nord4": "#d8dee9",
+      "nord6": "#eceff4",
       "nord8": "#88c0d0",
       "nord11": "#bf616a"
+    }
+  },
+  "catppuccin-mocha": {
+    "source": "https://github.com/catppuccin/palette (v1.7.1)",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "crust": "#11111b",
+      "mantle": "#181825",
+      "base": "#1e1e2e",
+      "text": "#cdd6f4",
+      "subtext1": "#bac2de",
+      "blue": "#89b4fa",
+      "red": "#f38ba8"
+    }
+  },
+  "catppuccin-macchiato": {
+    "source": "https://github.com/catppuccin/palette (v1.7.1)",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "crust": "#181926",
+      "mantle": "#1e2030",
+      "base": "#24273a",
+      "text": "#cad3f5",
+      "subtext1": "#b8c0e0",
+      "blue": "#8aadf4",
+      "red": "#ed8796"
+    }
+  },
+  "dracula": {
+    "source": "https://github.com/dracula/dracula-theme (SPECIFICATION.md)",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "background": "#282a36",
+      "currentLine": "#44475a",
+      "foreground": "#f8f8f2",
+      "purple": "#bd93f9",
+      "cyan": "#8be9fd",
+      "red": "#ff5555"
+    }
+  },
+  "darcula": {
+    "source": "https://github.com/JetBrains/intellij-community (Darcula LaF)",
+    "license": "Apache-2.0",
+    "scheme": "dark",
+    "colors": {
+      "background": "#2b2b2b",
+      "panel": "#3c3f41",
+      "foreground": "#a9b7c6",
+      "accent": "#6897bb",
+      "error": "#ff6b68"
+    }
+  },
+  "solarized-dark": {
+    "source": "https://ethanschoonover.com/solarized (github.com/altercation/solarized)",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "base03": "#002b36",
+      "base02": "#073642",
+      "base0": "#839496",
+      "base2": "#eee8d5",
+      "cyan": "#2aa198",
+      "blue": "#268bd2",
+      "red": "#dc322f"
+    }
+  },
+  "monokai": {
+    "source": "https://github.com/monokai/monokai (Monokai Classic palette)",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "background": "#272822",
+      "foreground": "#f8f8f2",
+      "green": "#a6e22e",
+      "pink": "#f92672",
+      "cyan": "#66d9ef",
+      "yellow": "#e6db74"
+    }
+  },
+  "gruvbox-dark": {
+    "source": "https://github.com/morhetz/gruvbox",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "bg0_h": "#1d2021",
+      "bg0": "#282828",
+      "bg1": "#3c3836",
+      "fg0": "#fbf1c7",
+      "fg1": "#ebdbb2",
+      "yellow": "#fabd2f",
+      "red": "#fb4934"
+    }
+  },
+  "tokyo-night": {
+    "source": "https://github.com/enkia/tokyo-night-vscode-theme",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "bg_dark": "#16161e",
+      "bg": "#1a1b26",
+      "fg": "#c0caf5",
+      "blue": "#7aa2f7",
+      "red": "#f7768e",
+      "cyan": "#7dcfff"
+    }
+  },
+  "rose-pine": {
+    "source": "https://github.com/rose-pine/rose-pine-theme",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "base": "#191724",
+      "surface": "#1f1d2e",
+      "overlay": "#26233a",
+      "text": "#e0def4",
+      "rose": "#ebbcba",
+      "love": "#eb6f92",
+      "foam": "#9ccfd8"
+    }
+  },
+  "one-dark": {
+    "source": "https://github.com/atom/one-dark-syntax",
+    "license": "MIT",
+    "scheme": "dark",
+    "colors": {
+      "bg": "#282c34",
+      "fg": "#abb2bf",
+      "blue": "#61afef",
+      "red": "#e06c75",
+      "green": "#98c379",
+      "purple": "#c678dd"
+    }
+  },
+  "catppuccin-latte": {
+    "source": "https://github.com/catppuccin/palette (v1.7.1)",
+    "license": "MIT",
+    "scheme": "light",
+    "colors": {
+      "crust": "#dce0e8",
+      "mantle": "#e6e9ef",
+      "base": "#eff1f5",
+      "text": "#4c4f69",
+      "blue": "#1e66f5",
+      "red": "#d20f39"
+    }
+  },
+  "solarized-light": {
+    "source": "https://ethanschoonover.com/solarized (github.com/altercation/solarized)",
+    "license": "MIT",
+    "scheme": "light",
+    "colors": {
+      "base3": "#fdf6e3",
+      "base2": "#eee8d5",
+      "base03": "#002b36",
+      "cyan": "#2aa198",
+      "blue": "#268bd2",
+      "red": "#dc322f"
+    }
+  },
+  "gruvbox-light": {
+    "source": "https://github.com/morhetz/gruvbox",
+    "license": "MIT",
+    "scheme": "light",
+    "colors": {
+      "bg0": "#fbf1c7",
+      "bg1": "#ebdbb2",
+      "bg2": "#d5c4a1",
+      "fg0": "#282828",
+      "fg1": "#3c3836",
+      "blue": "#076678",
+      "red": "#9d0006"
+    }
+  },
+  "rose-pine-dawn": {
+    "source": "https://github.com/rose-pine/rose-pine-theme",
+    "license": "MIT",
+    "scheme": "light",
+    "colors": {
+      "base": "#faf4ed",
+      "surface": "#fffaf3",
+      "overlay": "#f2e9e1",
+      "text": "#575279",
+      "pine": "#286983",
+      "love": "#b4637a",
+      "rose": "#d7827e"
     }
   }
 }

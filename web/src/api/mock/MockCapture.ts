@@ -28,6 +28,8 @@ export class MockCapture {
     return Promise.resolve({
       language: this.s.language,
       textSize: this.s.settings.textSize,
+      theme: this.s.settings.theme,
+      font: this.s.settings.font,
       today,
       context,
       appendTarget: last && canAppendTo(last, now.getTime()) ? last.id : null,

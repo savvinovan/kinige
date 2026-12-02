@@ -73,6 +73,8 @@ fn get_settings_has_exactly_the_pinned_keys_and_no_marker_of_anything_private() 
         keys_of(&reply),
         BTreeSet::from([
             "text_size",
+            "theme",
+            "font",
             "shortcuts",
             "markdown_copy",
             "agent_access",
@@ -92,11 +94,13 @@ fn get_settings_has_exactly_the_pinned_keys_and_no_marker_of_anything_private() 
         BTreeSet::from(["mode", "visible_chat_ids"])
     );
     assert_eq!(reply["text_size"], "normal");
+    assert_eq!(reply["theme"], "graphite");
+    assert_eq!(reply["font"], "inter");
     assert_eq!(reply["shortcuts"]["capture"]["value"], "Ctrl+Alt+KeyN");
     assert_eq!(reply["shortcuts"]["clipboard"]["default"], "Alt+Shift+KeyV");
     assert_eq!(reply["markdown_copy"], "chosen_folder");
     assert_eq!(reply["agent_access"]["mode"], "read");
-    assert_eq!(reply["writable"], json!(["text_size"]));
+    assert_eq!(reply["writable"], json!(["text_size", "theme", "font"]));
     let text = reply.to_string();
     for private in [
         MARKER,
@@ -209,7 +213,7 @@ fn set_setting_changes_the_text_size_and_nothing_else_and_tells_the_windows() {
     assert!(reply.settings_changed && !reply.changed, "{reply:?}");
     let body: Value = serde_json::from_str(&reply.text).unwrap();
     assert_eq!(body["text_size"], "large");
-    assert_eq!(body["writable"], json!(["text_size"]));
+    assert_eq!(body["writable"], json!(["text_size", "theme", "font"]));
     let mut after = app_settings(a.dir.path());
     assert!(after.contains(&("text_size".into(), "large".into())));
     after.retain(|(key, _)| key != "text_size");
@@ -287,4 +291,34 @@ fn switching_the_mode_to_read_before_the_save_is_refused_too() {
         a.store.get_settings().unwrap().text_size,
         kinige_domain::TextSize::Normal
     );
+}
+
+#[test]
+fn set_setting_changes_theme_and_font_and_rejects_unknown_values() {
+    let a = agent(AgentMode::ReadWrite, false);
+    let reply = set(&a.store, json!("theme"), json!("nord")).unwrap();
+    assert_eq!(reply["theme"], "nord");
+    assert_eq!(
+        a.store.get_settings().unwrap().theme,
+        kinige_domain::ColorTheme::Nord
+    );
+
+    let reply = set(&a.store, json!("font"), json!("literata")).unwrap();
+    assert_eq!(reply["font"], "literata");
+    assert_eq!(
+        a.store.get_settings().unwrap().font,
+        kinige_domain::FontFamily::Literata
+    );
+
+    assert!(matches!(
+        set(&a.store, json!("theme"), json!("not-a-theme")),
+        Err(AgentError::Invalid(_))
+    ));
+    assert!(matches!(
+        set(&a.store, json!("font"), json!("comic-sans")),
+        Err(AgentError::Invalid(_))
+    ));
+    let current = a.store.get_settings().unwrap();
+    assert_eq!(current.theme, kinige_domain::ColorTheme::Nord);
+    assert_eq!(current.font, kinige_domain::FontFamily::Literata);
 }

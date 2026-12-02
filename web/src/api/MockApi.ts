@@ -151,6 +151,8 @@ export class MockApi implements KinigeApi {
   // ---- settings and the settings window ----
   getSettings: KinigeApi["getSettings"] = () => this.settings.getSettings();
   setTextSize: KinigeApi["setTextSize"] = (size) => this.settings.setTextSize(size);
+  setTheme: KinigeApi["setTheme"] = (theme) => this.settings.setTheme(theme);
+  setFont: KinigeApi["setFont"] = (font) => this.settings.setFont(font);
   chooseMirrorFolder: KinigeApi["chooseMirrorFolder"] = () => this.settings.chooseMirrorFolder();
   setShortcut: KinigeApi["setShortcut"] = (kind, accelerator) => this.settings.setShortcut(kind, accelerator);
   resetShortcut: KinigeApi["resetShortcut"] = (kind) => this.settings.resetShortcut(kind);
@@ -346,6 +348,14 @@ export class MockApi implements KinigeApi {
   set failNextPick(code: ErrorCode | null) { this.settings.failNextPick = code; }
   get failNextShortcut() { return this.settings.failNextShortcut; }
   set failNextShortcut(code: ErrorCode | null) { this.settings.failNextShortcut = code; }
+  readonly frontendEvents: string[] = [];
+  async logFrontendEvent(category: string): Promise<void> {
+    this.frontendEvents.push(category);
+  }
+  async captureLogFrontendEvent(category: string): Promise<void> {
+    this.frontendEvents.push(`capture:${category}`);
+  }
+
   get failNextCapture() { return this.capture.failNext; }
   set failNextCapture(code: ErrorCode | null) { this.capture.failNext = code; }
   get pickedFolder() { return this.settings.pickedFolder; }

@@ -77,7 +77,7 @@ impl Store {
         }
         let (id, changes, now) = (attachment_id.to_string(), changes.clone(), now.clone());
         let faults = Arc::clone(&self.inner.faults);
-        let (view, listed) = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -100,7 +100,7 @@ impl Store {
             let listed = plan.name.is_some() || plan.description.is_some();
             if plan.is_empty() {
                 let view = view_of(&tx, &target.message_id, &id)?;
-                return Ok((view, false));
+                return Ok(view);
             }
             let (groups_raw, hlc_json, schema_version) = write_groups(&tx, &target, &plan, &now)?;
             let after = read_details(target.kind, &target.filename, &groups_raw, &hlc_json);
@@ -127,12 +127,8 @@ impl Store {
             faults.run_before_details_commit();
             let view = view_of(&tx, &target.message_id, &id)?;
             tx.commit().map_err(write_err)?;
-            Ok((view, listed))
-        })?;
-        if listed {
-            self.wake_mirror();
-        }
-        Ok(view)
+            Ok(view)
+        })
     }
 }
 

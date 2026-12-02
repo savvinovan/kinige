@@ -2,23 +2,26 @@
 
 pub(crate) mod credentials;
 mod download;
+mod errors;
 pub(crate) mod quarantine;
 pub(crate) mod session_end;
 pub(crate) mod words;
 
+use errors::account_error;
 use kinige_crypto::secret::Password;
 use kinige_domain::sync_ui::{SyncStatus, SyncView};
 use kinige_domain::{ApiError, ErrorCode};
 use kinige_store::{Store, StoreError};
 use kinige_sync::{
     AccountError, Accounts, HttpError, NativeVault, Rejection, SavedAccount, SecretVault, Session,
-    SyncCycle, SyncError, SyncHttp, SyncRunner, VaultError, claim_device_identity,
+    SyncCycle, SyncError, SyncHttp, SyncRunner, claim_device_identity,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, State};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
-use tokio::task::JoinHandle;
+use tokio::task::{AbortHandle, JoinHandle};
 
 type ApiResult<T> = Result<T, ApiError>;
 const STATUS_CHANGED: &str = "sync-status-changed";
@@ -26,6 +29,9 @@ const STATUS_CHANGED: &str = "sync-status-changed";
 #[derive(Default)]
 pub(crate) struct DesktopSync {
     runtime: AsyncMutex<SyncRuntime>,
+    /// Abort handle mirrored behind a sync mutex so `RunEvent::Exit` can stop the sync worker without awaiting.
+    worker_abort: Mutex<Option<AbortHandle>>,
+    stopped: AtomicBool,
     view: Arc<Mutex<SyncView>>,
     wake: Arc<Notify>,
 }
@@ -72,18 +78,51 @@ impl DesktopSync {
         runner: SyncRunner,
         next: SyncView,
     ) {
+        if self.stopped.load(Ordering::Acquire) {
+            return;
+        }
         if let Some(previous) = worker.take() {
             previous.abort();
         }
         self.replace_view(&app, next);
         let view = Arc::clone(&self.view);
         let wake = Arc::clone(&self.wake);
-        *worker = Some(tokio::spawn(async move {
+        let handle = tokio::spawn(async move {
             tokio::select! {
                 () = supervise(&app, &runner, &view, &wake) => {}
                 () = download::fetch(&app, &runner, &view) => {}
             }
-        }));
+        });
+        let mut slot = self
+            .worker_abort
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.stopped.load(Ordering::Acquire) {
+            handle.abort();
+            return;
+        }
+        *slot = Some(handle.abort_handle());
+        drop(slot);
+        *worker = Some(handle);
+    }
+
+    fn abort_worker(&self) {
+        self.stopped.store(true, Ordering::Release);
+        if let Some(handle) = self
+            .worker_abort
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            handle.abort();
+        }
+    }
+}
+
+/// Stops the background sync worker cleanly on app exit (`RunEvent::Exit`, KINIG-48).
+pub(crate) fn shutdown<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(device) = app.try_state::<DesktopSync>() {
+        device.abort_worker();
     }
 }
 
@@ -349,43 +388,4 @@ fn emit_status_changed<R: Runtime>(app: &AppHandle<R>) {
         STATUS_CHANGED,
         serde_json::Value::Null,
     );
-}
-
-fn account_error(error: AccountError) -> ApiError {
-    match error {
-        AccountError::InvalidLogin | AccountError::Http(HttpError::Auth) => {
-            ErrorCode::SyncLoginRefused
-        }
-        AccountError::Http(HttpError::InvalidBase) => ErrorCode::SyncServerAddress,
-        AccountError::Http(HttpError::Offline | HttpError::Server) => ErrorCode::SyncOffline,
-        AccountError::Http(HttpError::RateLimited(_)) => ErrorCode::SyncRateLimited,
-        AccountError::Http(HttpError::Rejected(Rejection::LoginTaken)) => {
-            ErrorCode::SyncRegistrationLoginTaken
-        }
-        AccountError::Http(HttpError::Rejected(Rejection::AccountIdTaken)) => {
-            ErrorCode::SyncRegistrationIdTaken
-        }
-        AccountError::WrongAccount | AccountError::WrongEndpoint => ErrorCode::SyncWrongAccount,
-        AccountError::Deleted => ErrorCode::SyncWrongAccount,
-        AccountError::Crypto(kinige_crypto::CryptoError::Profile(_)) => ErrorCode::SyncKdfProfile,
-        AccountError::Http(HttpError::Rejected(Rejection::ProfileDowngrade)) => {
-            ErrorCode::SyncKdfProfile
-        }
-        AccountError::Crypto(kinige_crypto::CryptoError::Words(_)) => {
-            ErrorCode::SyncRecoveryWordsInvalid
-        }
-        AccountError::Pending | AccountError::NoPending => ErrorCode::SyncCredentialPending,
-        AccountError::SaveRequired => ErrorCode::SyncRecoverySaveRequired,
-        AccountError::RecoverySave => ErrorCode::SyncRecoverySaveFailed,
-        AccountError::ReenterRecoveryWords => ErrorCode::SyncRecoveryWordsRequired,
-        AccountError::CredentialsChanged => ErrorCode::SyncCredentialsChanged,
-        AccountError::Http(HttpError::Rejected(
-            Rejection::VersionConflict | Rejection::PackageMismatch,
-        )) => ErrorCode::SyncCredentialsChanged,
-        AccountError::Vault(VaultError::Denied) => ErrorCode::SecretStoreDenied,
-        AccountError::Vault(VaultError::Unsupported) => ErrorCode::SecretStoreUnsupported,
-        AccountError::Vault(_) => ErrorCode::SecretStoreUnavailable,
-        _ => ErrorCode::Internal,
-    }
-    .into()
 }

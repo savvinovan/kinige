@@ -2,6 +2,7 @@
 //! (`cargo test`, ADR-0002). Error texts live in the frontend: Rust returns only codes.
 
 use crate::api_error::ErrorCode;
+use crate::appearance::{ColorTheme, FontFamily};
 use crate::attachment::AttachmentView;
 use crate::backup::BackupStatus;
 use crate::chat_color::ChatColor;
@@ -283,6 +284,8 @@ pub struct MirrorStatus {
 #[ts(export, export_to = "Settings.ts")]
 pub struct Settings {
     pub text_size: TextSize,
+    pub theme: ColorTheme,
+    pub font: FontFamily,
     pub mirror: MirrorStatus,
     /// Global keyboard shortcuts (slice 2): one for each action.
     pub shortcuts: Vec<ShortcutStatus>,
@@ -332,6 +335,8 @@ pub struct CaptureOutcome {
 pub struct CaptureState {
     pub language: Language,
     pub text_size: TextSize,
+    pub theme: ColorTheme,
+    pub font: FontFamily,
     /// Today's `journal_date` (with the 04:00 day boundary).
     pub today: String,
     /// Up to three last non-deleted Inbox entries of today, ascending: the newest last.

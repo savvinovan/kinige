@@ -27,6 +27,8 @@ pub fn capture_state(
     Ok(CaptureState {
         language: crate::commands::get_language(),
         text_size: settings.text_size,
+        theme: settings.theme,
+        font: settings.font,
         today: view.today,
         context: view.context,
         append_target: view.append_target,
@@ -76,6 +78,16 @@ pub fn capture_save_draft(store: State<'_, Store>, body: String) -> ApiResult<()
 #[tauri::command]
 pub fn capture_hide<R: Runtime>(app: AppHandle<R>) {
     hide_capture(&app);
+}
+
+/// Logs a closed-category frontend failure from the capture window (KINIG-48, rule 11).
+#[tauri::command]
+pub fn capture_log_frontend_event(category: kinige_domain::FrontendEventCategory) {
+    log::warn!(
+        "frontend event: window={} category={}",
+        CAPTURE_LABEL,
+        category.as_str()
+    );
 }
 
 /// Fit the window height to the page content (logical px, together with the shadow margin). The width is fixed, and the **bottom

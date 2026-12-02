@@ -8,6 +8,7 @@ pub mod agent_prefs;
 pub mod agent_reply;
 pub mod api;
 pub mod api_error;
+pub mod appearance;
 pub mod append;
 pub mod attachment;
 pub mod backup;
@@ -18,6 +19,7 @@ pub mod emoji;
 pub mod folders;
 pub mod forest;
 pub mod forest_year;
+pub mod frontend_event;
 pub mod groups;
 pub mod history;
 pub mod hlc;
@@ -67,11 +69,13 @@ pub use api::{
     SearchHit, SearchPage, Settings, TextSize, TrashItem,
 };
 pub use api_error::{ApiError, ErrorCode};
+pub use appearance::{ColorTheme, FontFamily};
 pub use attachment::{AttachmentKind, AttachmentState, AttachmentSummary, AttachmentView};
 pub use backup::{BackupError, BackupInfo, BackupKind, BackupStatus, RestoreOutcome, StartupState};
 pub use chat_color::ChatColor;
 pub use forest::{FirstWeekday, Season, WeekdaySource};
 pub use forest_year::{ForestDay, ForestMode, ForestTarget, ForestView, ForestYear};
+pub use frontend_event::FrontendEventCategory;
 pub use import::{
     ImportChatKind, ImportChatPreview, ImportOpened, ImportPreview, ImportProgress, ImportReport,
 };

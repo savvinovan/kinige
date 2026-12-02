@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "monokai": {
+      "$type": "color",
+      "$description": "Monokai (dark, MIT, https://github.com/monokai/monokai (Monokai Classic palette)). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/monokai/monokai (Monokai Classic palette)",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#171814",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#1f1f1b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "message": {
+          "$value": "#2e3028",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "code": {
+          "$value": "#1a1a17",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "day": {
+          "$value": "#2e3028",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#34352d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#262621",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "card": {
+          "$value": "#2e3028",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "field": {
+          "$value": "#2e3028",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#373830",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#87a845",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#98c048",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9d9d9c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#f8f8f2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#deded4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#deded4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#171814",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#a6e22e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#33352d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#414239",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "row": {
+          "$value": "#4a4c41",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#57594c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#a6e22e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#ff8bb5",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#fa518e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5e5e5c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#3e4036",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Monokai (https://github.com/monokai/monokai (Monokai Classic palette))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -7,8 +7,11 @@
   ],
   "permissions": [
     "allow-get-language",
+    "allow-log-frontend-event",
     "allow-get-settings",
     "allow-set-text-size",
+    "allow-set-theme",
+    "allow-set-font",
     "allow-choose-mirror-folder",
     "allow-set-shortcut",
     "allow-reset-shortcut",

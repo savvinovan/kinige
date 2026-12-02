@@ -105,6 +105,8 @@ fn the_main_window_lost_the_moved_commands_and_keeps_get_settings_and_the_new_op
     let main = window(&fixture, "main");
     for command in [
         "set_text_size",
+        "set_theme",
+        "set_font",
         "choose_mirror_folder",
         "set_shortcut",
         "reset_shortcut",
@@ -207,6 +209,17 @@ fn an_edit_from_the_settings_window_notifies_both_windows_but_not_the_capture_wi
         call(&main, "get_settings", json!({})).unwrap()["textSize"],
         "large"
     );
+    call(&settings, "set_theme", json!({"theme": "nord"})).unwrap();
+    call(&settings, "set_font", json!({"font": "literata"})).unwrap();
+    let after = call(&main, "get_settings", json!({})).unwrap();
+    assert_eq!(after["theme"], "nord");
+    assert_eq!(after["font"], "literata");
+    let cap = call(&capture, "capture_state", json!({})).unwrap();
+    assert_eq!(cap["theme"], "nord");
+    assert_eq!(cap["font"], "literata");
+    assert_eq!(counters[0].load(Ordering::SeqCst), 3);
+    assert_eq!(counters[1].load(Ordering::SeqCst), 3);
+    assert_eq!(counters[2].load(Ordering::SeqCst), 0);
     // Nothing is written next to the database: the settings live only in SQLite (ADR-0022).
     assert!(!fixture.data.path().join("settings.json").exists());
 }
@@ -224,8 +237,8 @@ fn the_settings_file_command_is_gone_from_every_window_and_every_list() {
     }
     assert_eq!(
         CAPTURE_COMMANDS.len(),
-        10,
-        "the capture window keeps its ten"
+        11,
+        "the capture window keeps its eleven"
     );
     assert_eq!(CAPTURE_COMMANDS, CAPTURE_SET);
 }
@@ -309,4 +322,52 @@ fn no_settings_window_is_created_while_the_journal_is_not_open() {
     let main = window(&fixture, "main");
     let _ = call(&main, "open_settings", json!({}));
     assert!(fixture.app.get_webview_window("settings").is_none());
+}
+
+#[test]
+fn appearance_and_frontend_event_commands_accept_valid_inputs_and_reject_garbage() {
+    let fixture = fixture();
+    let main = window(&fixture, "main");
+    let settings = window(&fixture, "settings");
+    let capture = window(&fixture, "capture");
+
+    // Valid calls succeed on each window's allowed command.
+    call(
+        &main,
+        "log_frontend_event",
+        json!({"category": "render_crash"}),
+    )
+    .unwrap();
+    call(
+        &settings,
+        "log_frontend_event",
+        json!({"category": "settings_sync_failed"}),
+    )
+    .unwrap();
+    call(
+        &capture,
+        "capture_log_frontend_event",
+        json!({"category": "render_crash"}),
+    )
+    .unwrap();
+    call(&settings, "set_theme", json!({"theme": "catppuccin-latte"})).unwrap();
+    call(&settings, "set_font", json!({"font": "jetbrains-mono"})).unwrap();
+
+    // Garbage arguments are rejected cleanly without mutating saved appearance.
+    for bad in [json!("unknown"), json!(""), json!(123), Value::Null] {
+        assert!(call(&main, "log_frontend_event", json!({"category": bad})).is_err());
+        assert!(
+            call(
+                &capture,
+                "capture_log_frontend_event",
+                json!({"category": bad})
+            )
+            .is_err()
+        );
+        assert!(call(&settings, "set_theme", json!({"theme": bad})).is_err());
+        assert!(call(&settings, "set_font", json!({"font": bad})).is_err());
+    }
+    let current = call(&main, "get_settings", json!({})).unwrap();
+    assert_eq!(current["theme"], "catppuccin-latte");
+    assert_eq!(current["font"], "jetbrains-mono");
 }

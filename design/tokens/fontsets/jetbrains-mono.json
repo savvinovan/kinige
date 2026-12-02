@@ -1,0 +1,67 @@
+{
+  "fontset": {
+    "jetbrains-mono": {
+      "$description": "JetBrains Mono throughout the journal and code blocks. SIL OFL 1.1 with full Cyrillic coverage.",
+      "family": {
+        "$type": "fontFamily",
+        "sans": {
+          "$value": [
+            "JetBrains Mono",
+            "ui-monospace",
+            "SF Mono",
+            "Menlo",
+            "Consolas",
+            "monospace"
+          ]
+        },
+        "mono": {
+          "$value": [
+            "JetBrains Mono",
+            "ui-monospace",
+            "SF Mono",
+            "Menlo",
+            "Consolas",
+            "monospace"
+          ]
+        },
+        "emoji": {
+          "$value": [
+            "Apple Color Emoji",
+            "Segoe UI Emoji",
+            "Noto Color Emoji",
+            "sans-serif"
+          ]
+        }
+      },
+      "face": {
+        "sans-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "JetBrains Mono",
+            "style": "normal",
+            "weight": "100 800",
+            "file": "fonts/jetbrains-mono/JetBrainsMono-Variable.woff2"
+          }
+        },
+        "sans-italic-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "JetBrains Mono",
+            "style": "italic",
+            "weight": "100 800",
+            "file": "fonts/jetbrains-mono/JetBrainsMono-Italic-Variable.woff2"
+          }
+        },
+        "mono-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "JetBrains Mono",
+            "style": "normal",
+            "weight": "100 800",
+            "file": "fonts/jetbrains-mono/JetBrainsMono-Variable.woff2"
+          }
+        }
+      }
+    }
+  }
+}

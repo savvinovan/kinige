@@ -5,6 +5,8 @@ import type { StartupState } from "../../api/generated/StartupState";
 /** Settings while the journal is not open (the database is damaged): there is nothing to read them from, the "Database is damaged" window does not depend on them. */
 export const RECOVERY_SETTINGS: Settings = {
   textSize: "normal",
+  theme: "graphite",
+  font: "inter",
   mirror: { folder: null, isDefault: true, error: null, pendingDays: 0 },
   shortcuts: [],
   sidebarCollapsed: false,

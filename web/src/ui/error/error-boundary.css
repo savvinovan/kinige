@@ -1,0 +1,51 @@
+.error-boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 100%;
+  padding: var(--space-6);
+  background: var(--color-surface-background);
+  color: var(--color-text-primary);
+}
+
+.error-boundary__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--layout-settings-page-width);
+  padding: var(--space-6);
+  border-radius: var(--radius-message);
+  background: var(--color-surface-message);
+}
+
+.error-boundary__title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line-height);
+  font-weight: var(--type-title-weight);
+}
+
+.error-boundary__body {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+}
+
+.error-boundary__button {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-selected);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.error-boundary__button:hover {
+  background: var(--color-surface-field-active);
+}

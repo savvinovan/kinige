@@ -1,0 +1,84 @@
+{
+  "fontset": {
+    "ibm-plex": {
+      "$description": "IBM Plex Sans for entry text and interface, IBM Plex Mono for code. SIL OFL 1.1 with full Cyrillic coverage.",
+      "family": {
+        "$type": "fontFamily",
+        "sans": {
+          "$value": [
+            "IBM Plex Sans",
+            "-apple-system",
+            "BlinkMacSystemFont",
+            "Segoe UI",
+            "sans-serif"
+          ]
+        },
+        "mono": {
+          "$value": [
+            "IBM Plex Mono",
+            "ui-monospace",
+            "SF Mono",
+            "Menlo",
+            "Consolas",
+            "monospace"
+          ]
+        },
+        "emoji": {
+          "$value": [
+            "Apple Color Emoji",
+            "Segoe UI Emoji",
+            "Noto Color Emoji",
+            "sans-serif"
+          ]
+        }
+      },
+      "face": {
+        "sans-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "IBM Plex Sans",
+            "style": "normal",
+            "weight": "100 700",
+            "file": "fonts/ibm-plex-sans/IBMPlexSans-Variable.woff2"
+          }
+        },
+        "sans-italic": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "IBM Plex Sans",
+            "style": "italic",
+            "weight": "400",
+            "file": "fonts/ibm-plex-sans/IBMPlexSans-Italic.woff2"
+          }
+        },
+        "sans-bold-italic": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "IBM Plex Sans",
+            "style": "italic",
+            "weight": "700",
+            "file": "fonts/ibm-plex-sans/IBMPlexSans-BoldItalic.woff2"
+          }
+        },
+        "mono-regular": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "IBM Plex Mono",
+            "style": "normal",
+            "weight": "400",
+            "file": "fonts/ibm-plex-mono/IBMPlexMono-Regular.woff2"
+          }
+        },
+        "mono-bold": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "IBM Plex Mono",
+            "style": "normal",
+            "weight": "700",
+            "file": "fonts/ibm-plex-mono/IBMPlexMono-Bold.woff2"
+          }
+        }
+      }
+    }
+  }
+}

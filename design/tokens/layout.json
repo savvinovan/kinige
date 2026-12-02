@@ -76,7 +76,10 @@
       "tree-width": { "$value": "17rem", "$description": "Width of the section tree on the left (221 px at a 13 px root; D2: was 195); it grows with the text size so the titles are not cut off." },
       "row-label": { "$value": "11rem", "$description": "Minimum width of the title in a settings row (143 px). In a narrow window the title shrinks and wraps; the keys with the button move under the title only if they do not fit next to a title of this width." },
       "shortcut-slot": { "$value": "9rem", "$description": "Minimum width of the slot for key 'capsules' or the recording field in a shortcut row (117 px). The recording field may be wider and expands to the left (the group is pressed to the right), while the row height and the button positions do not change during recording." },
-      "page-width": { "$value": "42rem", "$description": "Largest width of a section page's content (546 px; D2: was 520): text lines do not stretch in a wide window." }
+      "page-width": { "$value": "42rem", "$description": "Largest width of a section page's content (546 px; D2: was 520): text lines do not stretch in a wide window." },
+      "theme-card-min": { "$value": "8.5rem", "$description": "Minimum column width of a color theme card on the Appearance page (4 cards per row at normal text size)." },
+      "theme-preview-height": { "$value": "3.2rem", "$description": "Height of the live mini-preview inside a color theme card." },
+      "font-card-min": { "$value": "11.5rem", "$description": "Minimum column width of a font family card on the Appearance page." }
     },
     "menu": {
       "min-width": { "$value": "14rem", "$description": "Minimum width of the context menu (182 px at a 13 px root)." },

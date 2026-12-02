@@ -61,7 +61,7 @@ export function AppRoot({ api, initialSettings, startup }: AppRootProps) {
       .then((state) => {
         if (!closed && state.corruptionFound) found();
       })
-      .catch(() => undefined);
+      .catch(() => void api.logFrontendEvent("event_listener_failed"));
     return () => {
       closed = true;
       off?.();

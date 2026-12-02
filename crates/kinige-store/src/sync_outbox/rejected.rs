@@ -35,7 +35,6 @@ impl Store {
             Ok(true)
         })?;
         if applied {
-            self.wake_mirror();
             self.inner.maintenance.wake_now();
         }
         Ok(())

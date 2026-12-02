@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "darcula": {
+      "$type": "color",
+      "$description": "Darcula (dark, Apache-2.0, https://github.com/JetBrains/intellij-community (Darcula LaF)). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/JetBrains/intellij-community (Darcula LaF)",
+          "license": "Apache-2.0"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#171718",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#1d1f20",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "message": {
+          "$value": "#2d2e30",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "code": {
+          "$value": "#191a1c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "day": {
+          "$value": "#2d2e30",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#323537",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#252628",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "card": {
+          "$value": "#2d2e30",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "field": {
+          "$value": "#2d2e30",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#36383a",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#80a2bc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#97b7cf",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9d9d9e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#f1f2f3",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#d0d4d7",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#c8ccd0",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#171718",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#88b9de",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#313436",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#404245",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "row": {
+          "$value": "#494b4e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#55595c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#88b9de",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#f29895",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#ff6b68",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5d5e5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#3d3f42",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Darcula (https://github.com/JetBrains/intellij-community (Darcula LaF))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

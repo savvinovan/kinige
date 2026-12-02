@@ -5,7 +5,9 @@ import type { AgentAccess } from "../api/generated/AgentAccess";
 import type { AgentLogEntry } from "../api/generated/AgentLogEntry";
 import type { AgentLogRow } from "../api/generated/AgentLogRow";
 import type { AgentMode } from "../api/generated/AgentMode";
+import type { ColorTheme } from "../api/generated/ColorTheme";
 import type { ErrorCode } from "../api/generated/ErrorCode";
+import type { FontFamily } from "../api/generated/FontFamily";
 import type { Settings } from "../api/generated/Settings";
 import type { ShortcutKind } from "../api/generated/ShortcutKind";
 import type { SyncView } from "../api/generated/SyncView";
@@ -13,7 +15,7 @@ import type { TextSize } from "../api/generated/TextSize";
 import { useLanguage } from "../i18n/I18n";
 import type { SettingsWindowViewProps } from "../ui/prefs/SettingsWindowView";
 import { type Route, parseSection } from "../ui/prefs/routes";
-import { applyTextSize } from "../ui/screens/textSize";
+import { applyAppearance } from "../ui/screens/textSize";
 import { useTelegramToken } from "./useTelegramToken";
 
 const LOCAL_SYNC: SyncView = { status: "local", server: null, login: null, fileCredentials: false };
@@ -67,7 +69,10 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial, init
   const loadingMore = useRef(false);
   const pendingChats = useRef<string[] | null>(null);
 
-  useEffect(() => applyTextSize(settings.textSize), [settings.textSize]);
+  useEffect(
+    () => applyAppearance({ textSize: settings.textSize, theme: settings.theme, font: settings.font }),
+    [settings.textSize, settings.theme, settings.font],
+  );
   const token = useTelegramToken(api, route === "stickers");
 
   const refresh = useCallback(async () => {
@@ -210,6 +215,22 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial, init
       setSettings((old) => ({ ...old, textSize: size }));
       api
         .setTextSize(size)
+        .then(() => setAppearanceError(null))
+        .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
+        .finally(() => void refresh());
+    },
+    onThemeChange: (theme: ColorTheme) => {
+      setSettings((old) => ({ ...old, theme }));
+      api
+        .setTheme(theme)
+        .then(() => setAppearanceError(null))
+        .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
+        .finally(() => void refresh());
+    },
+    onFontChange: (font: FontFamily) => {
+      setSettings((old) => ({ ...old, font }));
+      api
+        .setFont(font)
         .then(() => setAppearanceError(null))
         .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
         .finally(() => void refresh());

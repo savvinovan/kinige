@@ -13,6 +13,7 @@
     "allow-capture-add-recent-emoji",
     "allow-capture-send-voice",
     "allow-capture-hold-microphone",
-    "allow-capture-open-microphone-settings"
+    "allow-capture-open-microphone-settings",
+    "allow-capture-log-frontend-event"
   ]
 }

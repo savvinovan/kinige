@@ -102,6 +102,8 @@ const BASE: SettingsWindowViewProps = {
   treeExpanded: [],
   warning: false,
   onTextSizeChange: noop,
+  onThemeChange: noop,
+  onFontChange: noop,
   onChooseFolder: noop,
   onShortcutChange: noop,
   onShortcutReset: noop,
@@ -123,24 +125,34 @@ interface DemoProps extends Partial<SettingsWindowViewProps> {
   record?: boolean;
 }
 
-/** A window with real navigation through the tree; the rest makes no calls. */
+/** A window with real navigation through the tree; appearance choices preview live inside the story frame. */
 function Demo({ min = false, record = false, route: initial = "appearance", warning: initialWarning = false, ...rest }: DemoProps) {
   const [route, setRoute] = useState<Route>(initial);
   const [warning, setWarning] = useState(initialWarning);
+  const [settings, setSettings] = useState(rest.settings ?? SETTINGS);
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (record) frame.current?.querySelector<HTMLButtonElement>(".shortcut-row__actions button")?.click();
   }, [record]);
   return (
-    <div className={`story-prefs-frame${min ? " story-prefs-frame--min" : ""}`} ref={frame}>
+    <div
+      className={`story-prefs-frame${min ? " story-prefs-frame--min" : ""}`}
+      data-theme={settings.theme}
+      data-font={settings.font}
+      ref={frame}
+    >
       <SettingsWindowView
         {...BASE}
         {...rest}
+        settings={settings}
         route={route}
         onNavigate={(next) => {
           setRoute(next);
           setWarning(false);
         }}
+        onTextSizeChange={(textSize) => setSettings((old) => ({ ...old, textSize }))}
+        onThemeChange={(theme) => setSettings((old) => ({ ...old, theme }))}
+        onFontChange={(font) => setSettings((old) => ({ ...old, font }))}
         warning={warning}
         onEnabledChange={(on) => setWarning(on)}
         onConfirmEnable={() => setWarning(false)}
@@ -159,8 +171,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Appearance: the text size. */
+/** Appearance: text size, 16 themes (12 dark + 4 light), and 5 bundled fonts. */
 export const Оформление: Story = {};
+
+/** Appearance in a light theme (Catppuccin Latte) with a serif font (Literata). */
+export const ОформлениеСветлая: Story = {
+  args: { settings: { ...SETTINGS, theme: "catppuccin-latte", font: "literata" } },
+};
 
 /** Keyboard shortcuts: both are assigned. */
 export const Сочетания: Story = { args: { route: "shortcuts" } };

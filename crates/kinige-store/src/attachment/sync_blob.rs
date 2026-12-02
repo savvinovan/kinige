@@ -221,7 +221,6 @@ impl Store {
             }
             outcome
         })?;
-        self.wake_mirror();
         Ok(())
     }
 }
