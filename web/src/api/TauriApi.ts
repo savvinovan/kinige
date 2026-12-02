@@ -1,5 +1,6 @@
 import type { KinigeApi, ListMessagesOptions } from "./KinigeApi";
 import * as diagnostics from "./diagnostics";
+import { tauriFeedExtras } from "./feedExtras";
 import { attachPaste, setAttachmentDetails, setDraftAttachmentDetails, setDropTarget } from "./tauriAttachments";
 import * as startup from "./tauriStartup";
 import * as stickers from "./tauriStickers";
@@ -92,11 +93,12 @@ export class TauriApi implements KinigeApi {
     return setAttachmentDetails(attachmentId, changes);
   }
 
-  // Closed-category frontend diagnostic logging (KINIG-48) & Appearance theme/font setters (KINIG-187): `diagnostics.ts`.
+  // Closed-category frontend diagnostic logging (KINIG-48), Appearance setters (KINIG-187) & slice 14 feed extras.
   readonly logFrontendEvent = diagnostics.logFrontendEvent;
   readonly captureLogFrontendEvent = diagnostics.captureLogFrontendEvent;
   readonly setTheme = diagnostics.setTheme;
   readonly setFont = diagnostics.setFont;
+  readonly feedExtras = tauriFeedExtras;
 
   // Stickers, GIFs and the bot token (slice 5c): the commands are in `tauriStickers.ts`.
   readonly getStickerLibrary = stickers.getStickerLibrary;
@@ -143,21 +145,10 @@ export class TauriApi implements KinigeApi {
     return listenWindow<string>(ATTACHMENTS_DROPPED, (event) => handler(event.payload));
   }
 
-  getSettings(): Promise<Settings> {
-    return call("get_settings");
-  }
-
-  async setTextSize(size: TextSize): Promise<void> {
-    await call("set_text_size", { size });
-  }
-
-  chooseMirrorFolder(): Promise<Settings> {
-    return call("choose_mirror_folder");
-  }
-
-  async openExternalUrl(url: string): Promise<void> {
-    await call("open_external_url", { url });
-  }
+  getSettings(): Promise<Settings> { return call("get_settings"); }
+  async setTextSize(size: TextSize): Promise<void> { await call("set_text_size", { size }); }
+  chooseMirrorFolder(): Promise<Settings> { return call("choose_mirror_folder"); }
+  async openExternalUrl(url: string): Promise<void> { await call("open_external_url", { url }); }
 
   getDraft(chatId: string): Promise<ChatDraft> {
     return call("get_draft", { chatId });

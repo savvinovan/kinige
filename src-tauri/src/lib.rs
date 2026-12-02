@@ -14,6 +14,7 @@ mod drag_pasteboard;
 pub mod drag_source;
 pub mod drag_tiff;
 mod drops;
+mod feed_commands;
 pub mod guard;
 pub mod hotkeys;
 pub mod import;
@@ -134,6 +135,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             actions::set_chat_archived,
             actions::delete_message,
             actions::restore_message,
+            feed_commands::delete_messages,
+            feed_commands::restore_messages,
+            feed_commands::move_messages,
+            feed_commands::list_message_revisions,
+            feed_commands::get_date_jump_target,
+            feed_commands::get_random_entry,
             actions::edit_message,
             actions::toggle_task_item,
             actions::set_message_flag,

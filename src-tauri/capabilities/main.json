@@ -71,6 +71,12 @@
     "allow-send-sticker",
     "allow-list-journal-gifs",
     "allow-send-gif-again",
+    "allow-delete-messages",
+    "allow-restore-messages",
+    "allow-move-messages",
+    "allow-list-message-revisions",
+    "allow-get-date-jump-target",
+    "allow-get-random-entry",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

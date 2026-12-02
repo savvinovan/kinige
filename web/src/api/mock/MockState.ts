@@ -172,7 +172,7 @@ export class MockState {
   setBody(row: Row, text: string): MessageView {
     if (text === row.view.bodyMd) return row.view;
     row.revisions.push(row.view.bodyMd);
-    row.view = { ...row.view, bodyMd: text, tags: mockTags(text) };
+    row.view = { ...row.view, bodyMd: text, tags: mockTags(text), hasRevisions: true };
     return row.view;
   }
 

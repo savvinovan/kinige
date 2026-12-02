@@ -271,6 +271,7 @@ fn insert_built_message(
         favorite_at: None,
         read_only: false,
         has_conflict: None,
+        has_revisions: None,
         origin: row.origin,
         attachments: Vec::new(),
         reactions: Vec::new(),

@@ -2,6 +2,9 @@
 //! item. Each is one transaction: a rewrite of one group (`kinige_domain::rewrite`), HLC, columns from the new group bytes,
 //! tags, the revision and the Markdown copy mark. No optimistic display: on error nothing is written.
 
+mod batch;
+mod revisions;
+
 use crate::attachment::live_count;
 use crate::error::{read_err, write_err};
 use crate::hlc_state::next_hlc;
@@ -120,7 +123,7 @@ pub(crate) fn apply(
     Ok(columns)
 }
 
-fn begin(conn: &mut Connection) -> Result<Transaction<'_>, StoreError> {
+pub(crate) fn begin(conn: &mut Connection) -> Result<Transaction<'_>, StoreError> {
     conn.transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(write_err)
 }

@@ -142,3 +142,34 @@ pub fn days_left(deleted_at_ms: i64, now_ms: i64) -> i64 {
 pub fn is_expired(deleted_at_ms: i64, now_ms: i64) -> bool {
     deleted_at_ms <= now_ms.saturating_sub(TRASH_DAYS * DAY_MS)
 }
+
+/// Extracts `body_md` from a `message_revision.snapshot_json` (supports both `edit` full snapshots with `groups[]`
+/// and `conflict` single-group snapshots with `{"g":"body","sv":...,"raw":...}`). Rejects unsupported schema versions
+/// and oversized payloads without panicking.
+pub fn snapshot_body_md(snapshot_json: &str) -> Option<String> {
+    let parsed: Value = serde_json::from_str(snapshot_json).ok()?;
+    let raw = if let Some(groups) = parsed.get("groups").and_then(Value::as_array) {
+        groups.iter().find_map(|entry| {
+            let is_body = entry.get("g").and_then(Value::as_str) == Some("body");
+            let sv_ok = entry
+                .get("sv")
+                .and_then(Value::as_u64)
+                .is_some_and(|sv| sv <= u64::from(SCHEMA_VERSION));
+            (is_body && sv_ok)
+                .then(|| entry.get("raw").and_then(Value::as_str))
+                .flatten()
+        })?
+    } else if parsed.get("g").and_then(Value::as_str) == Some("body")
+        && parsed
+            .get("sv")
+            .and_then(Value::as_u64)
+            .is_some_and(|sv| sv <= u64::from(SCHEMA_VERSION))
+    {
+        parsed.get("raw").and_then(Value::as_str)?
+    } else {
+        return None;
+    };
+    let body_group: Value = serde_json::from_str(raw).ok()?;
+    let body_md = body_group.get("body_md").and_then(Value::as_str)?;
+    (body_md.len() <= crate::groups::MAX_BODY_GROUP_BYTES).then(|| body_md.to_string())
+}

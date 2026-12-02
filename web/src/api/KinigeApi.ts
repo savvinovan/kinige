@@ -47,6 +47,7 @@ import type { TextSize } from "./generated/TextSize";
 import type { TrashItem } from "./generated/TrashItem";
 import type { WeekdaySource } from "./generated/WeekdaySource";
 import type { KinigeDiagnosticsApi } from "./diagnostics";
+import type { FeedExtrasApi } from "./feedExtras";
 import type { SyncCredentialsApi } from "./syncCredentials";
 
 /** The position and size of a feed page (`KinigeApi.listMessages`). */
@@ -77,6 +78,7 @@ export function errorCode(error: unknown): ErrorCode {
 
 /** The only point through which the frontend talks to the backend (PRD §3.2). */
 export interface KinigeApi extends KinigeDiagnosticsApi {
+  readonly feedExtras: FeedExtrasApi;
   appInfo(): Promise<AppInfo>;
   /** The interface language from the system's preferred languages (Rust decides). */
   getLanguage(): Promise<Language>;

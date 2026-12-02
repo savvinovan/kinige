@@ -46,10 +46,11 @@ pub(crate) const VIEW_COLUMNS: &str = concat!(
     attachments_column!(),
     ", ",
     reactions_columns!(),
-    ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id AND v.reason = 'conflict')"
+    ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id AND v.reason = 'conflict')",
+    ", EXISTS(SELECT 1 FROM message_revision v WHERE v.message_id = m.id)"
 );
 /// How many columns [`VIEW_COLUMNS`] has: the query's extra columns start from this index.
-pub(crate) const VIEW_LEN: usize = 17;
+pub(crate) const VIEW_LEN: usize = 18;
 
 /// An entry from a row with the [`VIEW_COLUMNS`] columns, starting at `first`. Tags are parsed from the text, not read
 /// from `message_tag`: the reply does not depend on the derived table. An entry is "read only" if any of its groups
@@ -79,6 +80,7 @@ pub(crate) fn view_from_row_at(row: &Row<'_>, first: usize) -> rusqlite::Result<
             .get::<_, Option<i64>>(first + 16)?
             .is_some_and(|version| version <= i64::from(SCHEMA_VERSION))
             .then_some(true),
+        has_revisions: (row.get::<_, i64>(first + 17)? != 0).then_some(true),
         origin: row.get(first + 10)?,
         tags: parse_tags(&body_md),
         body_md,
