@@ -78,6 +78,16 @@ pub fn capture_hide<R: Runtime>(app: AppHandle<R>) {
     hide_capture(&app);
 }
 
+/// Logs a closed-category frontend failure from the capture window (KINIG-48, rule 11).
+#[tauri::command]
+pub fn capture_log_frontend_event(category: kinige_domain::FrontendEventCategory) {
+    log::warn!(
+        "frontend event: window={} category={}",
+        CAPTURE_LABEL,
+        category.as_str()
+    );
+}
+
 /// Fit the window height to the page content (logical px, together with the shadow margin). The width is fixed, and the **bottom
 /// edge of the window stays in place** (the window grows upward, like a chat: the field at the bottom, entries above it), so the input field is always in the same
 /// place. The value is clamped to `MIN_HEIGHT ... MAX_HEIGHT`; redundant requests (the same height) are not executed by Rust.

@@ -1,0 +1,55 @@
+.error-boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 100%;
+  padding: var(--space-lg);
+  background: var(--color-surface-background);
+  color: var(--color-text-primary);
+}
+
+.error-boundary__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  max-width: var(--layout-settings-content-max-width);
+  padding: var(--space-lg);
+  border-radius: var(--radius-message);
+  background: var(--color-surface-message);
+}
+
+.error-boundary__title {
+  margin: 0;
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.error-boundary__body {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+}
+
+.error-boundary__button {
+  margin-top: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-selected);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.error-boundary__button:hover {
+  background: var(--color-surface-field-active);
+}
+
+.error-boundary__button:focus-visible {
+  outline: var(--border-focus) solid var(--color-focus-ring);
+  outline-offset: var(--space-xxs);
+}

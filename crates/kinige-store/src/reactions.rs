@@ -218,7 +218,7 @@ impl Store {
         }
         let (id, emoji, now) = (id.to_string(), emoji.to_string(), now.clone());
         let faults = std::sync::Arc::clone(&self.inner.faults);
-        let (view, written) = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -228,7 +228,6 @@ impl Store {
             }
             loaded.ensure_writable()?;
             let planned = plan(&loaded.groups(), &emoji, on)?;
-            let written = planned.is_some();
             if let Some(planned) = planned {
                 let hlc = next_hlc(&tx, now.ms)?;
                 let done = apply(&loaded.groups(), &planned, (now.ms, &now.tz), &hlc)?;
@@ -250,12 +249,8 @@ impl Store {
             faults.run_before_reaction_commit();
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
-            Ok((view, written))
-        })?;
-        if written {
-            self.wake_mirror();
-        }
-        Ok(view)
+            Ok(view)
+        })
     }
 }
 

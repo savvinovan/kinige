@@ -198,7 +198,6 @@ impl Store {
             Ok(files)
         })?;
         self.finish_purge(&files);
-        self.wake_mirror();
         Ok(())
     }
 
@@ -296,9 +295,6 @@ impl Store {
                 }
             };
             self.finish_purge(&files);
-            if done > 0 {
-                self.wake_mirror();
-            }
             purged += done;
             // Skipped entries (an unsupported group, damaged JSON) do not block the healthy ones behind them: the
             // selection in the next pass is longer by the number of skipped ones, the loop ends only when no new entries are left.

@@ -5,6 +5,7 @@
 pub const MAIN_COMMANDS: &[&str] = &[
     "app_info",
     "get_language",
+    "log_frontend_event",
     "list_chats",
     "list_messages",
     "send_message",
@@ -73,6 +74,7 @@ pub const MAIN_COMMANDS: &[&str] = &[
 /// "open an entry from the log". The window has no feed, search, entry, import or restore.
 pub const SETTINGS_COMMANDS: &[&str] = &[
     "get_language",
+    "log_frontend_event",
     "get_settings",
     "set_text_size",
     "choose_mirror_folder",
@@ -118,6 +120,7 @@ pub const CAPTURE_COMMANDS: &[&str] = &[
     "capture_send_voice",
     "capture_hold_microphone",
     "capture_open_microphone_settings",
+    "capture_log_frontend_event",
 ];
 
 /// All app commands. The list matches `AppManifest::commands` in `build.rs`: first the main window commands, then the
@@ -125,6 +128,7 @@ pub const CAPTURE_COMMANDS: &[&str] = &[
 pub const COMMANDS: &[&str] = &[
     "app_info",
     "get_language",
+    "log_frontend_event",
     "list_chats",
     "list_messages",
     "send_message",
@@ -226,6 +230,7 @@ pub const COMMANDS: &[&str] = &[
     "capture_send_voice",
     "capture_hold_microphone",
     "capture_open_microphone_settings",
+    "capture_log_frontend_event",
 ];
 
 /// The screens driver's one command (KINIG-92, ADR-0016): it exists, and its capability is read, only in a build with the cargo feature

@@ -22,13 +22,13 @@ export function useSettingsState(api: KinigeApi, initialSettings: Settings) {
           .getSettings()
           // The collapsed sidebar and recent emoji belong to this window: no other window changes them, so we keep ours.
           .then((fresh) => setSettings((old) => ({ ...fresh, sidebarCollapsed: old.sidebarCollapsed, recentEmoji: old.recentEmoji })))
-          .catch(() => undefined);
+          .catch(() => void api.logFrontendEvent("settings_sync_failed"));
       })
       .then((unlisten) => {
         if (closed) unlisten();
         else off = unlisten;
       })
-      .catch(() => undefined);
+      .catch(() => void api.logFrontendEvent("event_listener_failed"));
     return () => {
       closed = true;
       off?.();

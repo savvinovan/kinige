@@ -135,7 +135,7 @@ impl Store {
     pub fn capture_send(&self, body: &str, now: &Now) -> Result<CaptureOutcome, StoreError> {
         let body = groups::normalize_body(body)?;
         let now = now.clone();
-        let outcome = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -146,9 +146,7 @@ impl Store {
                 action: CaptureAction::Created,
                 message,
             })
-        })?;
-        self.wake_mirror();
-        Ok(outcome)
+        })
     }
 
     /// The clipboard hotkey: the clipboard text becomes a new Inbox entry. Drafts are not touched: saving the clipboard is
@@ -156,16 +154,14 @@ impl Store {
     pub fn save_clipboard(&self, text: &str, now: &Now) -> Result<MessageView, StoreError> {
         let body = groups::normalize_body(text)?;
         let now = now.clone();
-        let message = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
             let message = insert_new_message(&tx, keys, INBOX_ID, &body, &now)?;
             tx.commit().map_err(write_err)?;
             Ok(message)
-        })?;
-        self.wake_mirror();
-        Ok(message)
+        })
     }
 
     /// ⌘Enter in the capture window: Rust decides by the rule in the same transaction (`kinige_domain::append::can_append`).
@@ -174,7 +170,7 @@ impl Store {
     pub fn capture_append(&self, body: &str, now: &Now) -> Result<CaptureOutcome, StoreError> {
         let addition = groups::normalize_body(body)?;
         let now = now.clone();
-        let outcome = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -249,8 +245,6 @@ impl Store {
             delete_draft(&tx, CAPTURE_KEY).map_err(write_err)?;
             tx.commit().map_err(write_err)?;
             Ok(outcome)
-        })?;
-        self.wake_mirror();
-        Ok(outcome)
+        })
     }
 }

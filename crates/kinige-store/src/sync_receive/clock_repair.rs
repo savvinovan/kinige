@@ -21,7 +21,7 @@ impl Store {
     /// Proven rejections have fresh operation IDs. Original content and all verified stamps are preserved.
     pub fn repair_refused_clock(&self, generation: u64, now: &Now) -> Result<usize, StoreError> {
         let at = now.ms;
-        let count = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -65,11 +65,7 @@ impl Store {
             }
             tx.commit().map_err(write_err)?;
             Ok(operations.len())
-        })?;
-        if count > 0 {
-            self.wake_mirror();
-        }
-        Ok(count)
+        })
     }
 }
 

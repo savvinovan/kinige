@@ -188,8 +188,8 @@ pub(crate) struct Inner {
 
 impl Drop for Inner {
     fn drop(&mut self) {
-        self.mirror.stop();
-        self.maintenance.stop();
+        self.mirror.stop_and_join();
+        self.maintenance.stop_and_join();
     }
 }
 
@@ -230,7 +230,7 @@ impl Store {
         let reader = open_connection(&options.db_path, true)?;
         let agent_reader = open_connection(&options.db_path, true)?;
         let writer = Writer::spawn(conn)?;
-        let mirror = MirrorShared::new(options.mirror_retry);
+        let mirror = MirrorShared::new(options.mirror_retry, options.defer_maintenance);
         let maintenance = MaintenanceShared::new(options.defer_maintenance);
         let media_pool = attachment::MediaPool::spawn()?;
         let store = Store {
@@ -269,10 +269,7 @@ impl Store {
         Ok(store)
     }
 
-    /// Runs a write on the writer thread. If the write itself rebuilt the search index (corruption surfaced under
-    /// `guarded`), the heal count grows: a query with an old `seen` will not rebuild a healthy index again. If index
-    /// corruption surfaced where `guarded` is not set (for example, on `COMMIT`), the index is healed right away when
-    /// possible so that a retry of the write passes; the error itself is returned as is.
+    /// Runs a write on the writer thread, healing a corrupted search index and waking the mirror when `mirror_dirty` was written.
     fn write<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Connection) -> Result<T, StoreError> + Send + 'static,
@@ -288,16 +285,20 @@ impl Store {
     ) -> Result<T, StoreError> {
         let seen = self.search_generation();
         let heals = self.inner.search_heals.clone();
-        let result = self.inner.writer.run_with_sync(move |conn, keys| {
+        let (result, mirror_dirty) = self.inner.writer.run_with_sync(move |conn, keys| {
             let _ = search::take_rebuilt();
+            let _ = mirror::take_dirty_written();
             let result = job(conn, keys.as_ref());
+            let dirty = mirror::take_dirty_written();
             if search::take_rebuilt() && result.is_ok() {
                 heals.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             }
-            result
-        });
-        let result = result?;
+            (result, dirty)
+        })?;
         self.note_if_corrupt(&result);
+        if result.is_ok() && mirror_dirty {
+            self.inner.mirror.wake();
+        }
         if matches!(result, Err(StoreError::SearchIndex(_))) {
             let _ = self.heal_search_index(seen);
         }
@@ -332,10 +333,17 @@ impl Store {
         read_on(&self.inner.reader, job)
     }
 
-    /// The main window has loaded its page: a deferred first maintenance pass (`StoreOptions::defer_maintenance`) may start now.
+    /// The main window has loaded its page: a deferred first maintenance and mirror pass (`StoreOptions::defer_maintenance`) may start now.
     /// Only the first call does anything; without a deferred start it does nothing.
     pub fn begin_maintenance(&self) {
         self.inner.maintenance.begin();
+        self.inner.mirror.begin();
+    }
+
+    /// Stops and joins the background mirror and maintenance threads cleanly on app exit (`RunEvent::Exit`, KINIG-48).
+    pub fn shutdown(&self) {
+        self.inner.mirror.stop_and_join();
+        self.inner.maintenance.stop_and_join();
     }
 
     /// Any command that runs into corruption (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) takes the same path as the background

@@ -46,6 +46,7 @@ fn main() {
     let list: &[&'static str] = &[
         "app_info",
         "get_language",
+        "log_frontend_event",
         "list_chats",
         "list_messages",
         "send_message",
@@ -147,6 +148,7 @@ fn main() {
         "capture_send_voice",
         "capture_hold_microphone",
         "capture_open_microphone_settings",
+        "capture_log_frontend_event",
     ];
     // The screens driver's one command exists only with the feature (and its permission, `allow-screens-driver-reply`, with it).
     let mut commands = list.to_vec();

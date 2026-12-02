@@ -346,6 +346,14 @@ export class MockApi implements KinigeApi {
   set failNextPick(code: ErrorCode | null) { this.settings.failNextPick = code; }
   get failNextShortcut() { return this.settings.failNextShortcut; }
   set failNextShortcut(code: ErrorCode | null) { this.settings.failNextShortcut = code; }
+  readonly frontendEvents: string[] = [];
+  async logFrontendEvent(category: string): Promise<void> {
+    this.frontendEvents.push(category);
+  }
+  async captureLogFrontendEvent(category: string): Promise<void> {
+    this.frontendEvents.push(`capture:${category}`);
+  }
+
   get failNextCapture() { return this.capture.failNext; }
   set failNextCapture(code: ErrorCode | null) { this.capture.failNext = code; }
   get pickedFolder() { return this.settings.pickedFolder; }

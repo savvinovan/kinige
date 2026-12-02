@@ -287,7 +287,6 @@ impl Store {
         self.run_agent_gap_hook();
         let reply =
             self.write_with_sync(move |conn, keys| run_write_job(conn, keys, &call, &args))??;
-        self.wake_mirror();
         Ok(reply)
     }
 

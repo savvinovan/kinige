@@ -172,9 +172,7 @@ impl Store {
             mark_dirty(&tx, &loaded.columns.chat_id, &loaded.columns.journal_date)
                 .map_err(write_err)?;
             tx.commit().map_err(write_err)
-        })?;
-        self.wake_mirror();
-        Ok(())
+        })
     }
 
     /// Text edit: the old version is kept as an `edit` revision in the same transaction; the entry stays in place, with the same
@@ -183,7 +181,7 @@ impl Store {
         // Empty text is valid exactly when the entry has a live attachment (appendix §C.6); checked below, in the transaction.
         let body = normalize_body_or_empty(body)?;
         let (id, now) = (id.to_string(), now.clone());
-        let view = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -198,9 +196,7 @@ impl Store {
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
-        })?;
-        self.wake_mirror();
-        Ok(view)
+        })
     }
 
     /// A click on `- [ ]` in the feed: item `index` (zero-based) is set to the `checked` state. This is a text edit -- the `edit`
@@ -213,7 +209,7 @@ impl Store {
         now: &Now,
     ) -> Result<MessageView, StoreError> {
         let (id, now) = (id.to_string(), now.clone());
-        let view = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -229,9 +225,7 @@ impl Store {
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
-        })?;
-        self.wake_mirror();
-        Ok(view)
+        })
     }
 
     /// Entry flags: task, done, favorite. If the entry is already in the needed state, nothing is written.
@@ -285,7 +279,7 @@ impl Store {
             return Err(StoreError::InvalidDate);
         }
         let (id, journal_date, now) = (id.to_string(), journal_date.to_string(), now.clone());
-        let view = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -305,9 +299,7 @@ impl Store {
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
-        })?;
-        self.wake_mirror();
-        Ok(view)
+        })
     }
 
     /// "Move to chat": the entry moves to another chat (the `placement` group, `chat_id`; `journal_date` does not change;
@@ -322,7 +314,7 @@ impl Store {
         now: &Now,
     ) -> Result<MessageView, StoreError> {
         let (id, chat_id, now) = (id.to_string(), chat_id.to_string(), now.clone());
-        let view = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
@@ -355,8 +347,6 @@ impl Store {
             let view = load_view(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
-        })?;
-        self.wake_mirror();
-        Ok(view)
+        })
     }
 }

@@ -169,7 +169,6 @@ impl Store {
             while cursor < chat.messages.len() {
                 if stop.load(Ordering::SeqCst) {
                     run.report.stopped = true;
-                    self.wake_mirror();
                     return Ok(run.report);
                 }
                 let mut rows: Vec<Row> = Vec::new();
@@ -298,7 +297,6 @@ impl Store {
                         item.media.discard();
                     }
                     run.report.disk_full = true;
-                    self.wake_mirror();
                     return Ok(run.report);
                 }
                 if !rows.is_empty() || !late.is_empty() {
@@ -355,12 +353,10 @@ impl Store {
                 });
                 if stopping {
                     run.report.stopped = true;
-                    self.wake_mirror();
                     return Ok(run.report);
                 }
             }
         }
-        self.wake_mirror();
         Ok(run.report)
     }
 }

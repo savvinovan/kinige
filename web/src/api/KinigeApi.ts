@@ -46,6 +46,7 @@ import type { TelegramTokenState } from "./generated/TelegramTokenState";
 import type { TextSize } from "./generated/TextSize";
 import type { TrashItem } from "./generated/TrashItem";
 import type { WeekdaySource } from "./generated/WeekdaySource";
+import type { KinigeDiagnosticsApi } from "./diagnostics";
 import type { SyncCredentialsApi } from "./syncCredentials";
 
 /** The position and size of a feed page (`KinigeApi.listMessages`). */
@@ -74,12 +75,8 @@ export function errorCode(error: unknown): ErrorCode {
   return error instanceof KinigeApiError ? error.code : "internal";
 }
 
-/**
- * The only point through which the frontend talks to the backend (§3.2 of the PRD).
- * Implementations: `TauriApi` (invoke), `MockApi` (tests, Storybook).
- * Errors arrive as `KinigeApiError` with a code.
- */
-export interface KinigeApi {
+/** The only point through which the frontend talks to the backend (PRD §3.2). */
+export interface KinigeApi extends KinigeDiagnosticsApi {
   appInfo(): Promise<AppInfo>;
   /** The interface language from the system's preferred languages (Rust decides). */
   getLanguage(): Promise<Language>;

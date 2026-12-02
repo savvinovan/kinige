@@ -66,9 +66,6 @@ impl Store {
             tx.commit().map_err(write_err)?;
             Ok(report)
         })?;
-        if report.pull.applied != 0 {
-            self.wake_mirror();
-        }
         if report.pull.purged != 0 {
             self.inner.maintenance.wake_now();
         }

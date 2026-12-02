@@ -18,6 +18,7 @@ pub mod emoji;
 pub mod folders;
 pub mod forest;
 pub mod forest_year;
+pub mod frontend_event;
 pub mod groups;
 pub mod history;
 pub mod hlc;
@@ -72,6 +73,7 @@ pub use backup::{BackupError, BackupInfo, BackupKind, BackupStatus, RestoreOutco
 pub use chat_color::ChatColor;
 pub use forest::{FirstWeekday, Season, WeekdaySource};
 pub use forest_year::{ForestDay, ForestMode, ForestTarget, ForestView, ForestYear};
+pub use frontend_event::FrontendEventCategory;
 pub use import::{
     ImportChatKind, ImportChatPreview, ImportOpened, ImportPreview, ImportProgress, ImportReport,
 };

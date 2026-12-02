@@ -11,6 +11,7 @@ import { CaptureWindow } from "./capture/CaptureWindow";
 import { I18n } from "./i18n/I18n";
 import { SettingsWindow } from "./settings/SettingsWindow";
 import { loadPreferences } from "./settings/usePreferences";
+import { ErrorBoundary } from "./ui/error/ErrorBoundary";
 import { initialRouteFromHash } from "./ui/prefs/routes";
 import { AppRoot } from "./ui/screens/AppRoot";
 import { loadStartup } from "./ui/screens/startupSettings";
@@ -44,7 +45,9 @@ const start = isSettingsWindow
       createRoot(root).render(
         <StrictMode>
           <I18n language={language}>
-            <SettingsWindow api={api} initial={initial} initialRoute={settingsInitialRoute} />
+            <ErrorBoundary onCrash={() => void api.logFrontendEvent("render_crash")}>
+              <SettingsWindow api={api} initial={initial} initialRoute={settingsInitialRoute} />
+            </ErrorBoundary>
           </I18n>
         </StrictMode>,
       );
@@ -55,7 +58,9 @@ const start = isSettingsWindow
       createRoot(root).render(
         <StrictMode>
           <I18n language={state.language}>
-            <CaptureWindow api={api} initial={state} />
+            <ErrorBoundary onCrash={() => void api.captureLogFrontendEvent("render_crash")}>
+              <CaptureWindow api={api} initial={state} />
+            </ErrorBoundary>
           </I18n>
         </StrictMode>,
       );
@@ -67,7 +72,9 @@ const start = isSettingsWindow
       createRoot(root).render(
         <StrictMode>
           <I18n language={language}>
-            <AppRoot api={api} initialSettings={settings} startup={startup} />
+            <ErrorBoundary onCrash={() => void api.logFrontendEvent("render_crash")}>
+              <AppRoot api={api} initialSettings={settings} startup={startup} />
+            </ErrorBoundary>
           </I18n>
         </StrictMode>,
       );

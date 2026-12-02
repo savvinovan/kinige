@@ -6,8 +6,8 @@ use crate::settings_window::notify_changed;
 use kinige_domain::link::{LinkError, validate_external_url};
 use kinige_domain::{
     ApiError, AppInfo, ChatDraft, ChatList, ErrorCode, FeedCursor, FirstWeekday, ForestMode,
-    ForestTarget, ForestView, ForestYear, Language, MessagePage, MessageView, OnThisDay, Settings,
-    ShortcutKind, TextSize, WeekdaySource,
+    ForestTarget, ForestView, ForestYear, FrontendEventCategory, Language, MessagePage,
+    MessageView, OnThisDay, Settings, ShortcutKind, TextSize, WeekdaySource,
 };
 use kinige_store::{DEFAULT_PAGE, Now, PageAt, Store, StoreError};
 use tauri::{AppHandle, Runtime, State};
@@ -26,6 +26,19 @@ pub(crate) fn api(error: StoreError) -> ApiError {
 #[tauri::command]
 pub fn app_info() -> AppInfo {
     kinige_domain::app_info(env!("CARGO_PKG_VERSION"))
+}
+
+/// Logs a closed-category frontend failure without accepting any free-form text (KINIG-48, rule 11).
+#[tauri::command]
+pub fn log_frontend_event<R: Runtime>(
+    window: tauri::Window<R>,
+    category: FrontendEventCategory,
+) {
+    log::warn!(
+        "frontend event: window={} category={}",
+        window.label(),
+        category.as_str()
+    );
 }
 
 /// The interface language from the system's preferred languages (ADR-0005).

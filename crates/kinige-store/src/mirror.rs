@@ -9,25 +9,43 @@ use crate::settings::effective_mirror_dir;
 use crate::writer::Writer;
 use kinige_domain::MirrorError;
 use rusqlite::Connection;
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-/// The state shared between the store and the background thread.
+/// With a deferred start (`StoreOptions::defer_maintenance`), the first copy pass waits for `begin()` (after `page-loaded`),
+/// a write, or this upper bound, so mirror I/O does not compete with cold start (KINIG-169).
+const STARTUP_GATE: Duration = Duration::from_secs(20);
+
+thread_local! {
+    static DIRTY_WRITTEN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Recorded by `mark_dirty` / `mark_all_dirty` / `mark_chat_dirty` on the writer thread for automatic mirror wake (KINIG-48).
+pub(crate) fn note_dirty_written() {
+    DIRTY_WRITTEN.with(|flag| flag.set(true));
+}
+
+pub(crate) fn take_dirty_written() -> bool {
+    DIRTY_WRITTEN.with(|flag| flag.replace(false))
+}
+
+/// Shared state between the store and the background copy thread.
 pub(crate) struct MirrorShared {
     wake: Mutex<bool>,
     signal: Condvar,
     stopped: AtomicBool,
+    gated: AtomicBool,
     error: Mutex<Option<MirrorError>>,
     retry: Duration,
-    /// Tests only: the next pass panics.
+    handle: Mutex<Option<JoinHandle<()>>>,
     panic_next: AtomicBool,
-    /// Tests only: a step after reading a batch of marks and before the folder check (a test changes the folder in the middle of a batch here).
     batch_hook: Mutex<Option<BatchHook>>,
 }
 
@@ -35,16 +53,45 @@ pub(crate) struct MirrorShared {
 pub(crate) type BatchHook = Arc<dyn Fn() + Send + Sync>;
 
 impl MirrorShared {
-    pub(crate) fn new(retry: Duration) -> Arc<MirrorShared> {
+    pub(crate) fn new(retry: Duration, deferred: bool) -> Arc<MirrorShared> {
         Arc::new(MirrorShared {
-            wake: Mutex::new(true), // the first pass runs right at startup
+            wake: Mutex::new(!deferred),
             signal: Condvar::new(),
             stopped: AtomicBool::new(false),
+            gated: AtomicBool::new(deferred),
             error: Mutex::new(None),
             retry,
+            handle: Mutex::new(None),
             panic_next: AtomicBool::new(false),
             batch_hook: Mutex::new(None),
         })
+    }
+
+    pub(crate) fn set_handle(&self, handle: JoinHandle<()>) {
+        *self.handle.lock().unwrap_or_else(PoisonError::into_inner) = Some(handle);
+    }
+
+    pub(crate) fn begin(&self) {
+        if self.gated.swap(false, Ordering::SeqCst) {
+            self.wake();
+        }
+    }
+
+    fn wait_at_gate(&self) {
+        if !self.gated.load(Ordering::SeqCst) {
+            return;
+        }
+        let flag = self.wake.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut flag = self
+            .signal
+            .wait_timeout_while(flag, STARTUP_GATE, |woken| {
+                !*woken && !self.stopped.load(Ordering::SeqCst)
+            })
+            .unwrap_or_else(PoisonError::into_inner)
+            .0;
+        *flag = false;
+        drop(flag);
+        self.gated.store(false, Ordering::SeqCst);
     }
 
     #[cfg(feature = "test-hooks")]
@@ -72,13 +119,24 @@ impl MirrorShared {
     }
 
     pub(crate) fn wake(&self) {
+        self.gated.store(false, Ordering::SeqCst);
         *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.signal.notify_all();
     }
 
-    pub(crate) fn stop(&self) {
+    pub(crate) fn stop_and_join(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         self.wake();
+        let handle = self
+            .handle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = handle
+            && handle.thread().id() != thread::current().id()
+        {
+            let _ = handle.join();
+        }
     }
 
     pub(crate) fn error(&self) -> Option<MirrorError> {
@@ -119,11 +177,13 @@ pub(crate) fn spawn(
     default_dir: Option<PathBuf>,
     attachments_dir: PathBuf,
 ) -> Result<(), StoreError> {
-    thread::Builder::new()
+    let worker = Arc::clone(&shared);
+    let handle = thread::Builder::new()
         .name("kinige-mirror".into())
         .spawn(move || {
+            worker.wait_at_gate();
             loop {
-                if shared.stopped.load(Ordering::SeqCst) {
+                if worker.stopped.load(Ordering::SeqCst) {
                     return;
                 }
                 // A panic in a pass must not silently kill the copy thread: it is caught, the Settings status shows a write
@@ -132,11 +192,11 @@ pub(crate) fn spawn(
                     // Hook for the safety-net tests; absent in a release build (`debug_assertions` off).
                     assert!(
                         !(cfg!(debug_assertions)
-                            && shared.panic_next.swap(false, Ordering::SeqCst)),
+                            && worker.panic_next.swap(false, Ordering::SeqCst)),
                         "check: panic in the copy pass"
                     );
                     pass(
-                        &shared,
+                        &worker,
                         &reader,
                         &FileSource {
                             writer: &writer,
@@ -147,17 +207,18 @@ pub(crate) fn spawn(
                 }))
                 .unwrap_or_else(|_| {
                     log::error!("copy: panic in the pass, retry later");
-                    shared.set_error(Some(MirrorError::WriteFailed));
+                    worker.set_error(Some(MirrorError::WriteFailed));
                     true
                 });
-                if shared.stopped.load(Ordering::SeqCst) {
+                if worker.stopped.load(Ordering::SeqCst) {
                     return;
                 }
-                shared.wait(retry_soon);
+                worker.wait(retry_soon);
             }
         })
-        .map(drop)
-        .map_err(|_| StoreError::Internal("could not start the Markdown copy thread".into()))
+        .map_err(|_| StoreError::Internal("could not start the Markdown copy thread".into()))?;
+    shared.set_handle(handle);
+    Ok(())
 }
 
 /// One pass over the marks. Returns `true` if a retry is needed (an error or marks left over).
@@ -226,6 +287,9 @@ fn pass(
             return true;
         }
         for (chat_id, date, seq) in batch {
+            if shared.stopped.load(Ordering::SeqCst) {
+                return false;
+            }
             let folder = folders
                 .get(&chat_id)
                 .cloned()

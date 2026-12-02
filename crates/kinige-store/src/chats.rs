@@ -126,6 +126,7 @@ fn mark_chat_dirty(tx: &Transaction<'_>, chat_id: &str) -> rusqlite::Result<()> 
          ON CONFLICT(chat_id, journal_date) DO UPDATE SET seq = excluded.seq",
         [chat_id],
     )?;
+    crate::mirror::note_dirty_written();
     Ok(())
 }
 
@@ -201,23 +202,19 @@ impl Store {
         let title = normalize_title(title)?;
         let icon = normalize_icon(icon)?;
         let now = now.clone();
-        let summary = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let id = insert_new_chat(&tx, keys, &title, &icon, now.ms)?;
             let summary = summary(&tx, &id)?;
             tx.commit().map_err(write_err)?;
             Ok(summary)
-        })?;
-        self.wake_mirror();
-        Ok(summary)
+        })
     }
 
     /// "Rename". Inbox is not renamed. The chat folder in the Markdown copy moves, all its days are rewritten.
     pub fn rename_chat(&self, id: &str, title: &str, now: &Now) -> Result<ChatSummary, StoreError> {
         let title = normalize_title(title)?;
-        let result = self.change_meta(id, now, Some(title), None);
-        self.wake_mirror();
-        result
+        self.change_meta(id, now, Some(title), None)
     }
 
     /// "Change emoji". Inbox does not change its emoji.

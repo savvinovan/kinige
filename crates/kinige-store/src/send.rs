@@ -144,6 +144,7 @@ pub(crate) fn mark_dirty(
          ON CONFLICT(chat_id, journal_date) DO UPDATE SET seq = excluded.seq",
         (chat_id, journal_date),
     )?;
+    crate::mirror::note_dirty_written();
     Ok(())
 }
 
@@ -326,7 +327,7 @@ impl Store {
         let ids = attachment_ids.to_vec();
         let dirs = self.dirs();
         let now = now.clone();
-        let view = self.write_with_sync(move |conn, keys| {
+        self.write_with_sync(move |conn, keys| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(write_err)?;
@@ -342,9 +343,7 @@ impl Store {
             crate::draft::delete_draft(&tx, &key).map_err(write_err)?;
             tx.commit().map_err(write_err)?;
             Ok(view)
-        })?;
-        self.wake_mirror();
-        Ok(view)
+        })
     }
 }
 
@@ -357,5 +356,6 @@ pub(crate) fn mark_all_dirty(tx: &Transaction<'_>) -> rusqlite::Result<()> {
          ON CONFLICT(chat_id, journal_date) DO UPDATE SET seq = excluded.seq",
         [],
     )?;
+    crate::mirror::note_dirty_written();
     Ok(())
 }

@@ -884,5 +884,10 @@
         "purge_failed": "Automatic trash cleanup could not remove a damaged entry; it stays in the trash. Backups and checks keep working."
       }
     }
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "body": "The window ran into an unexpected error. Your entries are saved.",
+    "reload": "Reload"
   }
 }

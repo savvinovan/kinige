@@ -115,7 +115,6 @@ impl Store {
             Ok(purged)
         })?;
         if purged {
-            self.wake_mirror();
             self.inner.maintenance.wake_now();
         }
         Ok(())

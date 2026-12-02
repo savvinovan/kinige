@@ -8,6 +8,7 @@
   "permissions": [
     "allow-app-info",
     "allow-get-language",
+    "allow-log-frontend-event",
     "allow-list-chats",
     "allow-list-messages",
     "allow-send-message",

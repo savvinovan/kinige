@@ -112,9 +112,7 @@ impl Store {
         if result.is_err() {
             let _ = fs::remove_file(&part);
         }
-        let view = result?;
-        self.wake_mirror();
-        Ok(view)
+        result
     }
 }
 
