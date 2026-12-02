@@ -6,6 +6,7 @@ import { continuesSeries } from "./dates";
 /** A message for the feed: the fields of the real Rust response (`MessageView`) plus two view states from D1. */
 export interface FeedMessage {
   id: string;
+  chatId?: string;
   /** UTC, ms. */
   createdAt: number;
   /** The IANA zone in which the entry was created: the time is shown in it. */
@@ -28,6 +29,8 @@ export interface FeedMessage {
   /** The entry is newer than the supported version: read-only, actions unavailable. */
   readOnly?: boolean;
   hasConflict?: boolean;
+  /** Slice 14: true when saved past versions exist in `message_revision`. */
+  hasRevisions?: boolean;
   /** Who created the entry (`core.origin`): `agent` is a quiet "added by an agent" mark in the time line. */
   origin?: string;
   /** The entry this is a reply to (slice 5): a quote in the bubble. */

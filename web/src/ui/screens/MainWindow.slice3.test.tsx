@@ -359,12 +359,14 @@ describe("MainWindow слайс 3: английский", () => {
     fireEvent.contextMenu(article("Buy bread"));
     expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
       "Copy",
+      "Reply",
       "Add reaction…",
       "Edit",
       "Make a task",
       "Add to favorites",
       "Change date…",
       "Move to chat",
+      "Select",
       "Delete",
     ]);
   });

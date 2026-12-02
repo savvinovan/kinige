@@ -532,7 +532,45 @@
     "deleted": "Deleted",
     "restore": "Restore",
     "restoreLabel": "Restore the deleted entry",
-    "addReaction": "Add reaction…"
+    "addReaction": "Add reaction…",
+    "reply": "Reply",
+    "select": "Select",
+    "history": "Version history"
+  },
+  "selection": {
+    "bar": "Selected entries actions",
+    "count_one": "{{count, number}} selected",
+    "count_other": "{{count, number}} selected",
+    "toggle": "Select entry",
+    "move": "Move",
+    "copy": "Copy",
+    "copied": "Copied",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "deletedToast_one": "Deleted {{count, number}} entry",
+    "deletedToast_other": "Deleted {{count, number}} entries",
+    "movedToast_one": "Moved {{count, number}} entry",
+    "movedToast_other": "Moved {{count, number}} entries"
+  },
+  "history": {
+    "title": "Version history",
+    "current": "Current version",
+    "edit": "Edited",
+    "conflict": "Sync conflict",
+    "empty": "No earlier versions saved.",
+    "loading": "Loading versions…",
+    "restore": "Restore this version",
+    "restoring": "Restoring…",
+    "close": "Close"
+  },
+  "jumpDate": {
+    "title": "Jump to date",
+    "dayButton": "Jump to another date from {{label}}",
+    "empty": "No entries in this chat yet."
+  },
+  "randomEntry": {
+    "menu": "Random entry",
+    "empty": "No entries to jump to yet."
   },
   "reaction": {
     "row": "Reactions",

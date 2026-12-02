@@ -66,6 +66,8 @@ interface SidebarProps {
   onOpenAbout?: () => void;
   /** "Show forest" / "Hide forest" in the profile menu (slice 6); the switch in the top bar does the same (KINIG-134). */
   forestMenu?: { hidden: boolean; onToggle: () => void };
+  /** Slice 14: "Random entry" in the profile menu. */
+  onRandomEntry?: () => void;
   /** The chat an entry is dragged over right now (acceptance decision): target highlight; the rows themselves are always targets (`data-chat-drop`). */
   dropTargetId?: string | null;
 }
@@ -104,6 +106,7 @@ export function Sidebar({
   onOpenImport,
   onOpenAbout,
   forestMenu,
+  onRandomEntry,
   dropTargetId = null,
 }: SidebarProps) {
   const { t } = useTranslation();
@@ -155,6 +158,7 @@ export function Sidebar({
           onOpenImport={onOpenImport}
           onOpenAbout={onOpenAbout}
           forestMenu={forestMenu}
+          onRandomEntry={onRandomEntry}
           onSearch={search?.onRailClick}
           dropTargetId={dropTargetId}
         />
@@ -235,7 +239,7 @@ export function Sidebar({
                 ) : null}
               </button>
             ) : null}
-            <ProfileMenu name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} forestMenu={forestMenu} />
+            <ProfileMenu name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} forestMenu={forestMenu} onRandomEntry={onRandomEntry} />
           </div>
         </>
       )}

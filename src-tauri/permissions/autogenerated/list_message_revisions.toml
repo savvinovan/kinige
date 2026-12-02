@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-message-revisions"
+description = "Enables the list_message_revisions command without any pre-configured scope."
+commands.allow = ["list_message_revisions"]
+
+[[permission]]
+identifier = "deny-list-message-revisions"
+description = "Denies the list_message_revisions command without any pre-configured scope."
+commands.deny = ["list_message_revisions"]

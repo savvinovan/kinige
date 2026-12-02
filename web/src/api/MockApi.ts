@@ -15,6 +15,7 @@ import { MockCapture } from "./mock/MockCapture";
 import { MockChats } from "./mock/MockChats";
 import { MockCompose } from "./mock/MockCompose";
 import { MockEntries } from "./mock/MockEntries";
+import { MockFeedExtras } from "./mock/MockFeedExtras";
 import { MockForest } from "./mock/MockForest";
 import { MockImport, type MockImportFile } from "./mock/MockImport";
 import { MockOnThisDay } from "./mock/MockOnThisDay";
@@ -58,10 +59,12 @@ export class MockApi implements KinigeApi {
   private readonly attachments: MockAttachments;
   private readonly voice: MockVoice;
   private readonly stickers: MockStickers;
+  readonly feedExtras: KinigeApi["feedExtras"];
 
   constructor(options: MockApiOptions = {}) {
     const state = new MockState(options);
     this.state = state;
+    this.feedExtras = new MockFeedExtras(state);
     this.app = new MockApp(state);
     this.chats = new MockChats(state);
     this.entries = new MockEntries(state);

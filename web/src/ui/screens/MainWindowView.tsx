@@ -9,7 +9,7 @@ import { PendingTiles } from "../attachments/PendingTiles";
 import type { DraftText } from "../../draft/draftText";
 import type { ComposerButtons, ComposerEmoji } from "../composer/Composer";
 import { ComposerPane } from "../composer/ComposerPane";
-import { Feed, type FeedActions, type FeedPaging, type FeedUiState, type ScrollRequest } from "../feed/Feed";
+import { Feed, type FeedActions, type FeedPaging, type FeedSelection, type FeedUiState, type ScrollRequest } from "../feed/Feed";
 import type { FeedMessage } from "../feed/buildFeed";
 import { ChatTopBar } from "./ChatTopBar";
 import type { MoveTarget } from "../message/moveTargets";
@@ -122,6 +122,11 @@ interface MainWindowViewProps {
   attachments?: AttachmentControls;
   /** The microphone of the composer (slice 7a); without it the button is only drawn. */
   voice?: VoiceController;
+  /** Slice 14: multi-select state, bottom SelectionBar (replaces ComposerPane when active), clickable day pills, and random entry. */
+  feedSelection?: FeedSelection;
+  selectionBar?: ReactNode;
+  onFeedDayClick?: (journalDate: string) => void;
+  onRandomEntry?: () => void;
 }
 
 /** What the window gives the feed and the composer for attachments (slice 7). */
@@ -206,6 +211,10 @@ function MainWindowBody({
   overlay,
   attachments,
   voice,
+  feedSelection,
+  selectionBar,
+  onFeedDayClick,
+  onRandomEntry,
 }: MainWindowViewProps) {
   const language = useLanguage();
   const { t } = useTranslation();
@@ -220,6 +229,7 @@ function MainWindowBody({
         onOpenImport={onOpenImport}
         onOpenAbout={onOpenAbout}
         forestMenu={forestMenu}
+        onRandomEntry={onRandomEntry}
         showSearch={showSearch}
         search={search}
         collapsed={sidebar?.collapsed}
@@ -273,30 +283,34 @@ function MainWindowBody({
               onOpenFile={attachments?.onOpenFile}
               onAttachmentDetails={attachments?.onAttachmentDetails}
               onAttachmentSpoiler={attachments?.onAttachmentSpoiler}
+              selection={feedSelection}
+              onDayClick={onFeedDayClick}
             />
             {attachments ? <DropOverlay visible={attachments.dragOver} /> : null}
-            <ComposerPane
-              key={selectedChatId ?? "trash"}
-              text={draftText}
-              initialText={draft}
-              onChange={onDraftChange}
-              onSubmit={onSubmit}
-              buttons={composerButtons}
-              viewOnly={!interactive}
-              error={composerError}
-              autoFocus={interactive}
-              emoji={emoji}
-              replyStrip={replyStrip}
-              tiles={
-                attachments ? (
-                  <PendingTiles items={attachments.tiles} onRemove={attachments.onRemoveTile} onOpen={attachments.onOpenTile} onDetails={attachments.onDetailsTile} />
-                ) : undefined
-              }
-              hasTiles={(attachments?.tiles.length ?? 0) > 0}
-              onAttach={attachments?.onAttach}
-              onPasteFiles={attachments?.onPasteFiles}
-              voice={voice}
-            />
+            {selectionBar ?? (
+              <ComposerPane
+                key={selectedChatId ?? "trash"}
+                text={draftText}
+                initialText={draft}
+                onChange={onDraftChange}
+                onSubmit={onSubmit}
+                buttons={composerButtons}
+                viewOnly={!interactive}
+                error={composerError}
+                autoFocus={interactive}
+                emoji={emoji}
+                replyStrip={replyStrip}
+                tiles={
+                  attachments ? (
+                    <PendingTiles items={attachments.tiles} onRemove={attachments.onRemoveTile} onOpen={attachments.onOpenTile} onDetails={attachments.onDetailsTile} />
+                  ) : undefined
+                }
+                hasTiles={(attachments?.tiles.length ?? 0) > 0}
+                onAttach={attachments?.onAttach}
+                onPasteFiles={attachments?.onPasteFiles}
+                voice={voice}
+              />
+            )}
           </>
         )}
       </main>

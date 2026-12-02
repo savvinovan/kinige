@@ -19,6 +19,9 @@ interface MessageMenuProps {
   onToggleTask?: () => void;
   onToggleFavorite?: () => void;
   onChangeDate?: () => void;
+  onReply?: () => void;
+  onSelect?: () => void;
+  onHistory?: () => void;
   onDelete?: () => void;
   /** "Attachment details…" (KINIG-136): shown only for an entry with attachments that have details (not for a voice note alone). */
   onAttachmentDetails?: () => void;
@@ -52,6 +55,9 @@ export function MessageMenu({
   onToggleTask,
   onToggleFavorite,
   onChangeDate,
+  onReply,
+  onSelect,
+  onHistory,
   onDelete,
   onAttachmentDetails,
   onAddReaction,
@@ -68,6 +74,7 @@ export function MessageMenu({
 
   const main: MenuItem[] = [
     ...(noCopy ? [] : [{ id: "copy", label: t("message.copy"), icon: "copy" as const }]),
+    ...(onReply ? [{ id: "reply", label: t("message.reply"), icon: "reply" as const, disabled: readOnly }] : []),
     ...(onAddReaction
       ? [{ id: "react", label: t("message.addReaction"), icon: "reactionAdd" as const, disabled: readOnly || addReactionReason !== undefined, hint: addReactionReason }]
       : []),
@@ -81,8 +88,10 @@ export function MessageMenu({
     },
     { id: "date", label: t("message.changeDate"), icon: "calendar", disabled: off(onChangeDate) },
     { id: "move", label: t("message.moveTo"), icon: "moveTo", disabled: !canMove },
+    ...(onHistory ? [{ id: "history", label: t("message.history"), icon: "history" as const }] : []),
     ...(onAttachmentDetails ? [{ id: "attachments", label: t("attachments.detailsEntryMenu"), icon: "edit" as const, disabled: readOnly }] : []),
-    { id: "delete", label: t("message.delete"), icon: "trash", danger: true, separatorBefore: true, disabled: off(onDelete) },
+    ...(onSelect ? [{ id: "select", label: t("message.select"), icon: "select" as const, separatorBefore: true, disabled: readOnly }] : []),
+    { id: "delete", label: t("message.delete"), icon: "trash", danger: true, separatorBefore: !onSelect, disabled: off(onDelete) },
   ];
 
   const submenu: MenuItem[] = [
@@ -100,10 +109,13 @@ export function MessageMenu({
 
   const handlers: Record<string, (() => void) | undefined> = {
     copy: onCopy,
+    reply: onReply,
     edit: onEdit,
     task: onToggleTask,
     favorite: onToggleFavorite,
     date: onChangeDate,
+    history: onHistory,
+    select: onSelect,
     delete: onDelete,
     attachments: onAttachmentDetails,
     react: onAddReaction,

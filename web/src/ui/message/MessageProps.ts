@@ -82,6 +82,11 @@ export interface MessageProps {
   onToggleDone?: (done: boolean) => void;
   onToggleFavorite?: (on: boolean) => void;
   onChangeDate?: () => void;
+  onReply?: () => void;
+  onSelect?: () => void;
+  onHistory?: () => void;
+  /** Feed multi-select mode is active: suppress hover actions, drag, and context menu on individual bubbles. */
+  selectionMode?: boolean;
   onDelete?: () => void;
   onRestore?: () => void;
   /** Click on `- [ ]` inside the text: `index` is the box's ordinal number in the bubble (from zero), `checked` is the new state. */

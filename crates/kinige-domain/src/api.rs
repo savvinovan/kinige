@@ -97,6 +97,10 @@ pub struct MessageView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub has_conflict: Option<bool>,
+    /// True when at least one `message_revision` row exists for this entry (slice 14 version history).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub has_revisions: Option<bool>,
 }
 
 /// The draft of the chat input field (slice 5): the text and the entry being replied to.
@@ -370,6 +374,7 @@ mod tests {
             tags: vec!["идея".into()],
             read_only: false,
             has_conflict: None,
+            has_revisions: None,
             origin: "agent".into(),
             reply_to: None,
             attachments: Vec::new(),

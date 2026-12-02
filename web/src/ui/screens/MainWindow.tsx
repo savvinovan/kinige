@@ -24,6 +24,7 @@ import { useChatDialog } from "./useChatDialog";
 import { useDetails } from "./useDetails";
 import { useComposerDraft } from "./useComposerDraft";
 import { type FocusTarget, useFeed } from "./useFeed";
+import { useFeedPowerFeatures } from "./useFeedPowerFeatures";
 import { useImport } from "./useImport";
 import { useMainSearch } from "./useMainSearch";
 import { useOnThisDay } from "./useOnThisDay";
@@ -177,24 +178,23 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     };
   }, [api, refreshChats, reloadFeed, select, bumpMutations]);
 
-  const { isSending, submit, openEntry, startReply, hideCard } = useReplyActions({
-    api,
-    selected,
-    select,
-    focusOn,
-    draftText,
-    tileIds: tiles.map((tile) => tile.id),
-    reply,
-    saver: draftSaver,
-    changeReply,
-    refreshReply,
-    clearDraft,
-    planDraft,
-    appendSent: feed.appendSent,
-    refreshChats,
-    setComposerError,
-    dismissCard: onThisDay.dismiss,
-    onDismissed: () => setToBottom((count) => count + 1),
+  const { isSending, submit, openEntry, startReply, startReplyToMessage, hideCard } = useReplyActions({
+    api, selected, select, focusOn, draftText, tileIds: tiles.map((tile) => tile.id), reply, saver: draftSaver,
+    changeReply, refreshReply, clearDraft, planDraft, appendSent: feed.appendSent, refreshChats,
+    setComposerError, dismissCard: onThisDay.dismiss, onDismissed: () => setToBottom((count) => count + 1),
+  });
+  const openLink = useCallback(
+    (url: string) => {
+      api.openExternalUrl(url).catch((reason: unknown) => setComposerError(errorCode(reason)));
+    },
+    [api],
+  );
+  const power = useFeedPowerFeatures({
+    api, selected, today: feed.today, language, messages: feed.messages, deletedIds: feed.ui.deletedIds,
+    moveTargets, baseActions: feed.actions, onReplyToMessage: startReplyToMessage,
+    onOpenLink: openLink, onClearSearch: search.clear, onClearTag: () => setTag(null),
+    onRefreshFeed: restartFeed, onRefreshChats: refreshChats, onMutated: bumpMutations,
+    onOpenEntry: openEntry, onFocus: focusOn, onError: setComposerError,
   });
   const voice = useVoice({ api, selected, composerHidden: search.open || selected === null, reply, appendSent: feed.appendSent, refreshChats, changeReply });
   const stickers = useStickers({ api, selected, reply, appendSent: feed.appendSent, refreshChats, changeReply, onError: setComposerError, onChooseGif: attachments.controls.onAttach });
@@ -214,13 +214,6 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
   const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError });
 
   // The handlers below go down to the feed's plates; they stay the same between renders so that the plates are not redrawn.
-  const openLink = useCallback(
-    (url: string) => {
-      api.openExternalUrl(url).catch((reason: unknown) => setComposerError(errorCode(reason)));
-    },
-    [api],
-  );
-
   const openReply = useCallback(
     (quote: ReplyTo) => {
       if (quote.chatId !== null) openEntry(quote.chatId, quote.id);
@@ -298,7 +291,11 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       messages={feed.messages}
       today={feed.today}
       feedUi={feed.ui}
-      feedActions={feed.actions}
+      feedActions={power.feedActions}
+      feedSelection={power.feedSelection}
+      selectionBar={power.selectionBar}
+      onFeedDayClick={power.onDayClick}
+      onRandomEntry={() => void power.openRandomEntry()}
       // "Jump to latest": the composer takes the focus, as after sending (the feed itself scrolls to its bottom edge), and also when the
       // button goes away under the focus without a press (the feed reached its end by another way).
       feedPaging={{
@@ -384,15 +381,10 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
             onDatePick={setDatePick}
             dateTarget={dateTarget}
             dateError={dateError ? t(`error.${dateError}`) : undefined}
-            onPickEntryDate={(date) => {
-              setDateError(null);
-              void feed.pickDate(date).then(setDateError);
-            }}
-            onCloseEntryDate={() => {
-              setDateError(null);
-              feed.closeDate();
-            }}
+            onPickEntryDate={(date) => { setDateError(null); void feed.pickDate(date).then(setDateError); }}
+            onCloseEntryDate={() => { setDateError(null); feed.closeDate(); }}
           />
+          {power.overlays}
         </>
       }
     />

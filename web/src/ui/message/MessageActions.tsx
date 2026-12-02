@@ -36,6 +36,8 @@ interface MessageActionsProps {
   noCopy?: boolean;
   onToggleTask?: () => void;
   onToggleFavorite?: () => void;
+  /** "Reply" on any live feed entry (slice 14): shown when a handler is passed. */
+  onReply?: () => void;
   /** "More": open the context menu at the button. */
   onMore: (position: MenuPosition) => void;
   menuOpen: boolean;
@@ -67,6 +69,7 @@ export function MessageActions({
   noCopy = false,
   onToggleTask,
   onToggleFavorite,
+  onReply,
   onMore,
   menuOpen,
   reactions,
@@ -93,8 +96,10 @@ export function MessageActions({
   };
 
   // Entry action button: no handler - "Coming later", read-only entry - disabled with an explanation.
-  // Without "Copy" or "Edit" the buttons after them move up one place, so the places the arrows count are the places in the row.
-  const place = (index: number) => first + index - (noCopy && index > 0 ? 1 : 0) - (noEdit && index > 1 ? 1 : 0);
+  // Without "Copy", "Reply" or "Edit" the buttons after them move up one place, so the places the arrows count match DOM order.
+  const hasReply = onReply !== undefined;
+  const place = (index: number) =>
+    first + index - (noCopy && index > 0 ? 1 : 0) - (!hasReply && index > 1 ? 1 : 0) - (noEdit && index > 2 ? 1 : 0);
   const action = (index: number, icon: IconName, label: string, handler: (() => void) | undefined, on = false) => (
     <IconButton
       small
@@ -162,17 +167,18 @@ export function MessageActions({
             onClick={onCopy}
           />
         )}
-        {noEdit ? null : action(1, "edit", t("message.edit"), onEdit)}
-        {action(2, "task", isTask ? t("message.untask") : t("message.task"), onToggleTask, isTask)}
-        {action(3, "favorite", favorite ? t("message.unfavorite") : t("message.favorite"), onToggleFavorite, favorite)}
+        {hasReply ? action(1, "reply", t("message.reply"), onReply) : null}
+        {noEdit ? null : action(2, "edit", t("message.edit"), onEdit)}
+        {action(3, "task", isTask ? t("message.untask") : t("message.task"), onToggleTask, isTask)}
+        {action(4, "favorite", favorite ? t("message.unfavorite") : t("message.favorite"), onToggleFavorite, favorite)}
         <IconButton
           small
           icon="more"
           label={t("message.more")}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          tabIndex={active === place(4) ? 0 : -1}
-          onFocus={() => setActive(place(4))}
+          tabIndex={active === place(5) ? 0 : -1}
+          onFocus={() => setActive(place(5))}
           onClick={(event) => onMore(positionBelow(event.currentTarget))}
         />
         <span className="visually-hidden" role="status">

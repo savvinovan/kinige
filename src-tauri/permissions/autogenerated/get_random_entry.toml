@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-random-entry"
+description = "Enables the get_random_entry command without any pre-configured scope."
+commands.allow = ["get_random_entry"]
+
+[[permission]]
+identifier = "deny-get-random-entry"
+description = "Denies the get_random_entry command without any pre-configured scope."
+commands.deny = ["get_random_entry"]

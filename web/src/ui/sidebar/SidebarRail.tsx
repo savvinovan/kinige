@@ -71,6 +71,7 @@ interface SidebarRailProps {
   onOpenSettings?: () => void;
   onOpenImport?: () => void;
   onOpenAbout?: () => void;
+  onRandomEntry?: () => void;
   forestMenu?: { hidden: boolean; onToggle: () => void };
   /** The search icon: expands the sidebar and focuses the field (slice 4). */
   onSearch?: () => void;
@@ -96,6 +97,7 @@ export function SidebarRail({
   onOpenSettings,
   onOpenImport,
   onOpenAbout,
+  onRandomEntry,
   forestMenu,
   onSearch,
   dropTargetId = null,
@@ -162,7 +164,7 @@ export function SidebarRail({
             {trashCount > 0 ? <span className="rail-button__dot" aria-hidden="true" /> : null}
           </RailButton>
         ) : null}
-        <ProfileMenu compact name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} forestMenu={forestMenu} />
+        <ProfileMenu compact name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} onRandomEntry={onRandomEntry} forestMenu={forestMenu} />
       </div>
       {tip
         ? createPortal(

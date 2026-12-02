@@ -68,6 +68,12 @@ pub const MAIN_COMMANDS: &[&str] = &[
     "send_sticker",
     "list_journal_gifs",
     "send_gif_again",
+    "delete_messages",
+    "restore_messages",
+    "move_messages",
+    "list_message_revisions",
+    "get_date_jump_target",
+    "get_random_entry",
 ];
 
 /// Commands of the settings window (capability `settings`, slice 4b, ADR-0022): settings, shortcuts, AI agent access and
@@ -193,6 +199,12 @@ pub const COMMANDS: &[&str] = &[
     "send_sticker",
     "list_journal_gifs",
     "send_gif_again",
+    "delete_messages",
+    "restore_messages",
+    "move_messages",
+    "list_message_revisions",
+    "get_date_jump_target",
+    "get_random_entry",
     "set_text_size",
     "set_theme",
     "set_font",

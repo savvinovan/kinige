@@ -574,7 +574,51 @@
     "deleted": "Удалено",
     "restore": "Вернуть",
     "restoreLabel": "Вернуть удалённую запись",
-    "addReaction": "Поставить реакцию…"
+    "addReaction": "Поставить реакцию…",
+    "reply": "Ответить",
+    "select": "Выбрать",
+    "history": "История правок"
+  },
+  "selection": {
+    "bar": "Действия с выбранными записями",
+    "count_one": "Выбрана {{count, number}}",
+    "count_few": "Выбрано {{count, number}}",
+    "count_many": "Выбрано {{count, number}}",
+    "count_other": "Выбрано {{count, number}}",
+    "toggle": "Выбрать запись",
+    "move": "Перенести",
+    "copy": "Копировать",
+    "copied": "Скопировано",
+    "delete": "Удалить",
+    "cancel": "Отмена",
+    "deletedToast_one": "Удалена {{count, number}} запись",
+    "deletedToast_few": "Удалено {{count, number}} записи",
+    "deletedToast_many": "Удалено {{count, number}} записей",
+    "deletedToast_other": "Удалено {{count, number}} записи",
+    "movedToast_one": "Перенесена {{count, number}} запись",
+    "movedToast_few": "Перенесено {{count, number}} записи",
+    "movedToast_many": "Перенесено {{count, number}} записей",
+    "movedToast_other": "Перенесено {{count, number}} записи"
+  },
+  "history": {
+    "title": "История правок",
+    "current": "Текущая версия",
+    "edit": "Правка",
+    "conflict": "Конфликт синхронизации",
+    "empty": "Предыдущих версий нет.",
+    "loading": "Загружаем версии…",
+    "restore": "Восстановить эту версию",
+    "restoring": "Восстанавливаем…",
+    "close": "Закрыть"
+  },
+  "jumpDate": {
+    "title": "Перейти к дате",
+    "dayButton": "Перейти к другой дате от {{label}}",
+    "empty": "В этом чате пока нет записей."
+  },
+  "randomEntry": {
+    "menu": "Случайная запись",
+    "empty": "Пока нет записей для перехода."
   },
   "reaction": {
     "row": "Реакции",

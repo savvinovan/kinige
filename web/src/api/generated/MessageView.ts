@@ -71,4 +71,8 @@ reactionKeyCount: number,
  * How many of those are live, hidden ones included: what the 10-live cap counts. It can be more than `reactions.len()` when a group from
  * elsewhere holds items that show nothing.
  */
-reactionLiveCount: number, hasConflict?: boolean, };
+reactionLiveCount: number, hasConflict?: boolean, 
+/**
+ * True when at least one `message_revision` row exists for this entry (slice 14 version history).
+ */
+hasRevisions?: boolean, };

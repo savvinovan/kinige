@@ -7,12 +7,20 @@ import { NavSlot } from "./ChatTile";
 import { initials } from "./initials";
 import "./profile.css";
 
-const ITEMS = ["settings", "sync", "import", "export", "about"] as const;
+const ITEMS = ["settings", "sync", "random", "import", "export", "about"] as const;
 /** With the forest (slice 6) a "Show forest" / "Hide forest" item follows "Settings". */
-const ITEMS_WITH_FOREST = ["settings", "sync", "forest", "import", "export", "about"] as const;
+const ITEMS_WITH_FOREST = ["settings", "sync", "forest", "random", "import", "export", "about"] as const;
 type Item = (typeof ITEMS_WITH_FOREST)[number];
 
-const ITEM_ICON: Record<Item, IconName> = { settings: "settings", sync: "database", forest: "forest", import: "download", export: "upload", about: "info" };
+const ITEM_ICON: Record<Item, IconName> = {
+  settings: "settings",
+  sync: "database",
+  forest: "forest",
+  random: "random",
+  import: "download",
+  export: "upload",
+  about: "info",
+};
 
 interface ProfileMenuProps {
   /** Name in the profile row; defaults to "Я" / "Me" from the translations. The avatar initials come from it. */
@@ -29,6 +37,8 @@ interface ProfileMenuProps {
   onOpenAbout?: () => void;
   /** The forest above the feed (slice 6): without it the menu has no forest item; `hidden` decides "Show" or "Hide". */
   forestMenu?: { hidden: boolean; onToggle: () => void };
+  /** Slice 14: "Random entry" (⌘R) item; omitted when not provided. */
+  onRandomEntry?: () => void;
   /** Collapsed sidebar: only the avatar; the menu opens to the right of it, not upward at full width. */
   compact?: boolean;
 }
@@ -49,6 +59,7 @@ export function ProfileMenu({
   onOpenImport,
   onOpenAbout,
   forestMenu,
+  onRandomEntry,
   compact = false,
 }: ProfileMenuProps) {
   const { t } = useTranslation();
@@ -127,15 +138,29 @@ export function ProfileMenu({
     }
   };
 
-  const handlers: Partial<Record<Item, () => void>> = { settings: onOpenSettings, sync: sync?.open, forest: forestMenu?.onToggle, import: onOpenImport, about: onOpenAbout };
+  const handlers: Partial<Record<Item, () => void>> = {
+    settings: onOpenSettings,
+    sync: sync?.open,
+    forest: forestMenu?.onToggle,
+    random: onRandomEntry,
+    import: onOpenImport,
+    about: onOpenAbout,
+  };
   const itemAvailable = (item: Item) => handlers[item] !== undefined;
-  const itemLabel = (item: Item) => (item === "forest" ? t(forestMenu?.hidden ? "profile.forestShow" : "profile.forestHide") : t(`profile.${item}`));
+  const itemLabel = (item: Item) =>
+    item === "forest"
+      ? t(forestMenu?.hidden ? "profile.forestShow" : "profile.forestHide")
+      : item === "random"
+      ? t("randomEntry.menu")
+      : t(`profile.${item}`);
 
   return (
     <div className={compact ? "profile profile--compact" : "profile"} ref={root}>
       {open ? (
         <div className="profile__menu" role="menu" id={menuId} aria-label={t("profile.menu")} ref={menu} onKeyDown={onMenuKeyDown}>
-          {(forestMenu ? ITEMS_WITH_FOREST : ITEMS).filter((item) => item !== "sync" || sync).map((item) =>
+          {(forestMenu ? ITEMS_WITH_FOREST : ITEMS)
+            .filter((item) => (item !== "sync" || sync) && (item !== "random" || onRandomEntry !== undefined))
+            .map((item) =>
             itemAvailable(item) ? (
               <button
                 key={item}

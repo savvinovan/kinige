@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  CircleCheck,
   Clock,
   Copy,
   Database,
@@ -17,6 +18,7 @@ import {
   Ellipsis,
   EyeOff,
   File,
+  History,
   Info,
   Maximize2,
   Mic,
@@ -35,6 +37,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Shuffle,
   Smile,
   SmilePlus,
   SquareCheck,
@@ -113,6 +116,10 @@ const GLYPHS = {
   reactionAdd: SmilePlus,
   // Slice 5c: "Recent" in the pack strip of the sticker panel.
   recent: Clock,
+  // Slice 14: multi-select, version history, random entry.
+  select: CircleCheck,
+  history: History,
+  random: Shuffle,
 } as const;
 
 export type IconName = keyof typeof GLYPHS;
