@@ -1,0 +1,166 @@
+/* Appearance settings page (KINIG-187): color theme swatches and font selector cards. Tokens only. */
+
+.appearance-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.appearance-group + .appearance-group {
+  margin-top: var(--space-3);
+}
+
+.appearance-group__label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--type-section-family);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-section-weight);
+  line-height: var(--type-section-line-height);
+}
+
+.appearance-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--layout-settings-theme-card-min), 1fr));
+  gap: var(--space-2);
+}
+
+.appearance-fonts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--layout-settings-font-card-min), 1fr));
+  gap: var(--space-2);
+}
+
+.appearance-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-2);
+  border: var(--border-width-hairline) solid var(--color-border-divider);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-field);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration-short) var(--motion-easing-standard),
+    background-color var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.appearance-card:hover {
+  background: var(--color-surface-hover);
+}
+
+.appearance-card[aria-checked="true"] {
+  border-color: var(--color-accent-default);
+  background: var(--color-surface-selected);
+  box-shadow: inset 0 0 0 var(--border-width-hairline) var(--color-accent-default);
+}
+
+.appearance-theme-preview {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  box-sizing: border-box;
+  height: var(--layout-settings-theme-preview-height);
+  border: var(--border-width-hairline) solid var(--color-border-divider);
+  border-radius: var(--radius-tile-small);
+  background: var(--color-surface-paper);
+  overflow: hidden;
+}
+
+.appearance-theme-preview__sidebar {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-surface-background);
+  border-right: var(--border-width-hairline) solid var(--color-border-divider);
+}
+
+.appearance-theme-preview__nav {
+  display: block;
+  height: var(--space-1);
+  border-radius: var(--radius-round);
+  background: var(--color-surface-selected);
+}
+
+.appearance-theme-preview__nav--muted {
+  width: 70%;
+  background: var(--color-text-tertiary);
+}
+
+.appearance-theme-preview__feed {
+  display: grid;
+  align-content: center;
+  padding: var(--space-1);
+}
+
+.appearance-theme-preview__bubble {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-inline);
+  background: var(--color-surface-message);
+}
+
+.appearance-theme-preview__line {
+  display: block;
+  height: var(--space-1);
+  width: 82%;
+  border-radius: var(--radius-round);
+  background: var(--color-text-primary);
+}
+
+.appearance-theme-preview__line--accent {
+  width: 48%;
+  background: var(--color-accent-default);
+}
+
+.appearance-card__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-family: var(--type-meta-family);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--type-meta-line-height);
+}
+
+.appearance-card__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-card__check {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-accent-default);
+}
+
+.appearance-font-card {
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.appearance-font-card__sample {
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+  font-size: var(--type-h2-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-h2-line-height);
+}
+
+.appearance-font-card__meta {
+  color: var(--color-text-secondary);
+  font-family: var(--type-meta-family);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line-height);
+}

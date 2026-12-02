@@ -3,18 +3,20 @@
 //! a field added there later does not reach an agent until it is added here on purpose.
 
 use crate::agent::ArgError;
-use crate::{AgentMode, TextSize};
+use crate::{AgentMode, ColorTheme, FontFamily, TextSize};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// `key` in the log for a name that is not one of [`SettingKey`]: the agent's own text never goes into the log.
 pub const KEY_OTHER: &str = "other";
 
-/// A setting an agent may name. Seven names; only the first is writable. A name is matched exactly: a different case,
-/// surrounding spaces and the raw `app_setting` names (`mcp_enabled`, `mirror_dir`, ...) are not names.
+/// A setting an agent may name. Appearance keys (`text_size`, `theme`, `font`) are writable; shortcuts, agent access
+/// and the copy folder are user-only. A name is matched exactly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingKey {
     TextSize,
+    Theme,
+    Font,
     ShortcutCapture,
     ShortcutClipboard,
     AgentEnabled,
@@ -23,9 +25,29 @@ pub enum SettingKey {
     MirrorFolder,
 }
 
+/// Canonical parsed value for a writable appearance setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingValue {
+    TextSize(TextSize),
+    Theme(ColorTheme),
+    Font(FontFamily),
+}
+
+impl SettingValue {
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::TextSize(size) => size.as_setting(),
+            Self::Theme(theme) => theme.as_setting(),
+            Self::Font(font) => font.as_setting(),
+        }
+    }
+}
+
 impl SettingKey {
-    pub const ALL: [SettingKey; 7] = [
+    pub const ALL: [SettingKey; 9] = [
         SettingKey::TextSize,
+        SettingKey::Theme,
+        SettingKey::Font,
         SettingKey::ShortcutCapture,
         SettingKey::ShortcutClipboard,
         SettingKey::AgentEnabled,
@@ -37,6 +59,8 @@ impl SettingKey {
     pub fn name(self) -> &'static str {
         match self {
             SettingKey::TextSize => "text_size",
+            SettingKey::Theme => "theme",
+            SettingKey::Font => "font",
             SettingKey::ShortcutCapture => "shortcuts.capture",
             SettingKey::ShortcutClipboard => "shortcuts.clipboard",
             SettingKey::AgentEnabled => "agent_access.enabled",
@@ -50,9 +74,9 @@ impl SettingKey {
         SettingKey::ALL.into_iter().find(|key| key.name() == name)
     }
 
-    /// Only the text size: shortcuts, agent access and the copy folder are the user's, in the settings window.
+    /// Appearance settings (`text_size`, `theme`, `font`); shortcuts, agent access and the copy folder are user-only.
     pub fn writable(self) -> bool {
-        self == SettingKey::TextSize
+        matches!(self, Self::TextSize | Self::Theme | Self::Font)
     }
 }
 
@@ -67,7 +91,7 @@ pub fn writable_names() -> Vec<&'static str> {
 
 /// `args_json` of a `set_setting` call: `key` (a known name or `other`) and, on success only, the canonical `value`.
 /// `raw_key` is what the agent sent; it is never written itself.
-pub fn set_setting_args_json(raw_key: Option<&str>, value: Option<TextSize>) -> String {
+pub fn set_setting_args_json(raw_key: Option<&str>, value: Option<SettingValue>) -> String {
     let key = raw_key
         .and_then(SettingKey::from_name)
         .map_or(KEY_OTHER, SettingKey::name);
@@ -79,11 +103,11 @@ pub fn set_setting_args_json(raw_key: Option<&str>, value: Option<TextSize>) -> 
     serde_json::Value::Object(out).to_string()
 }
 
-/// The arguments of `set_setting`: the name, and for the writable setting its value. A name the agent may not change is
+/// The arguments of `set_setting`: the name, and for writable settings its value. A name the agent may not change is
 /// accepted here with no value: the store refuses it with `setting_not_writable`, whatever the value is.
 pub(crate) fn parse_set_setting(
     args: &Map<String, Value>,
-) -> Result<(SettingKey, Option<TextSize>), ArgError> {
+) -> Result<(SettingKey, Option<SettingValue>), ArgError> {
     let Some(Value::String(name)) = args.get("key") else {
         return Err(ArgError("key is required and must be a string".into()));
     };
@@ -95,11 +119,22 @@ pub(crate) fn parse_set_setting(
     if !key.writable() {
         return Ok((key, None));
     }
-    match args.get("value") {
-        Some(Value::String(text)) => parse_text_size(text).map(|size| (key, Some(size))),
-        _ => None,
+    let text = match args.get("value") {
+        Some(Value::String(text)) => text.as_str(),
+        _ => "",
+    };
+    match key {
+        SettingKey::TextSize => parse_text_size(text)
+            .map(|size| (key, Some(SettingValue::TextSize(size))))
+            .ok_or_else(|| ArgError("value must be \"normal\" or \"large\"".into())),
+        SettingKey::Theme => ColorTheme::parse_strict(text)
+            .map(|theme| (key, Some(SettingValue::Theme(theme))))
+            .ok_or_else(|| ArgError("unknown theme name".into())),
+        SettingKey::Font => FontFamily::parse_strict(text)
+            .map(|font| (key, Some(SettingValue::Font(font))))
+            .ok_or_else(|| ArgError("unknown font name".into())),
+        _ => Ok((key, None)),
     }
-    .ok_or_else(|| ArgError("value must be \"normal\" or \"large\"".into()))
 }
 
 /// A text size from `set_setting`: exactly `normal` or `large`.
@@ -145,6 +180,8 @@ pub struct AgentAccessReply {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SettingsReply {
     pub text_size: TextSize,
+    pub theme: ColorTheme,
+    pub font: FontFamily,
     pub shortcuts: ShortcutsReply,
     pub markdown_copy: MarkdownCopy,
     pub agent_access: AgentAccessReply,
@@ -156,8 +193,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_text_size_is_writable_and_the_names_are_exact() {
-        assert_eq!(writable_names(), ["text_size"]);
+    fn only_appearance_settings_are_writable_and_the_names_are_exact() {
+        assert_eq!(writable_names(), ["text_size", "theme", "font"]);
         for key in SettingKey::ALL {
             assert_eq!(SettingKey::from_name(key.name()), Some(key));
         }
@@ -185,8 +222,19 @@ mod tests {
     #[test]
     fn the_log_args_hold_a_known_name_and_a_value_only_when_given() {
         assert_eq!(
-            set_setting_args_json(Some("text_size"), Some(TextSize::Large)),
+            set_setting_args_json(
+                Some("text_size"),
+                Some(SettingValue::TextSize(TextSize::Large))
+            ),
             r#"{"key":"text_size","value":"large"}"#
+        );
+        assert_eq!(
+            set_setting_args_json(Some("theme"), Some(SettingValue::Theme(ColorTheme::Nord))),
+            r#"{"key":"theme","value":"nord"}"#
+        );
+        assert_eq!(
+            set_setting_args_json(Some("font"), Some(SettingValue::Font(FontFamily::Literata))),
+            r#"{"key":"font","value":"literata"}"#
         );
         assert_eq!(
             set_setting_args_json(Some("shortcuts.capture"), None),
@@ -212,7 +260,21 @@ mod tests {
             parse(serde_json::json!({"key": "text_size", "value": "large"})),
             Ok(ToolArgs::SetSetting {
                 key: SettingKey::TextSize,
-                value: Some(TextSize::Large)
+                value: Some(SettingValue::TextSize(TextSize::Large))
+            })
+        );
+        assert_eq!(
+            parse(serde_json::json!({"key": "theme", "value": "catppuccin-mocha"})),
+            Ok(ToolArgs::SetSetting {
+                key: SettingKey::Theme,
+                value: Some(SettingValue::Theme(ColorTheme::CatppuccinMocha))
+            })
+        );
+        assert_eq!(
+            parse(serde_json::json!({"key": "font", "value": "ibm-plex"})),
+            Ok(ToolArgs::SetSetting {
+                key: SettingKey::Font,
+                value: Some(SettingValue::Font(FontFamily::IbmPlex))
             })
         );
         // A name the user alone may change parses without looking at the value; the store refuses it.

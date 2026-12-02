@@ -105,6 +105,8 @@ fn the_main_window_lost_the_moved_commands_and_keeps_get_settings_and_the_new_op
     let main = window(&fixture, "main");
     for command in [
         "set_text_size",
+        "set_theme",
+        "set_font",
         "choose_mirror_folder",
         "set_shortcut",
         "reset_shortcut",
@@ -207,6 +209,17 @@ fn an_edit_from_the_settings_window_notifies_both_windows_but_not_the_capture_wi
         call(&main, "get_settings", json!({})).unwrap()["textSize"],
         "large"
     );
+    call(&settings, "set_theme", json!({"theme": "nord"})).unwrap();
+    call(&settings, "set_font", json!({"font": "literata"})).unwrap();
+    let after = call(&main, "get_settings", json!({})).unwrap();
+    assert_eq!(after["theme"], "nord");
+    assert_eq!(after["font"], "literata");
+    let cap = call(&capture, "capture_state", json!({})).unwrap();
+    assert_eq!(cap["theme"], "nord");
+    assert_eq!(cap["font"], "literata");
+    assert_eq!(counters[0].load(Ordering::SeqCst), 3);
+    assert_eq!(counters[1].load(Ordering::SeqCst), 3);
+    assert_eq!(counters[2].load(Ordering::SeqCst), 0);
     // Nothing is written next to the database: the settings live only in SQLite (ADR-0022).
     assert!(!fixture.data.path().join("settings.json").exists());
 }
@@ -224,8 +237,8 @@ fn the_settings_file_command_is_gone_from_every_window_and_every_list() {
     }
     assert_eq!(
         CAPTURE_COMMANDS.len(),
-        10,
-        "the capture window keeps its ten"
+        11,
+        "the capture window keeps its eleven"
     );
     assert_eq!(CAPTURE_COMMANDS, CAPTURE_SET);
 }

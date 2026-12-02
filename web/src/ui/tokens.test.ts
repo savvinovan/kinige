@@ -94,14 +94,14 @@ describe("сгенерированный CSS не отстал от токено
     }
   });
 
-  it("themes.css: содержит переключатели data-theme и data-font для всех не-дефолтных палитр и шрифтов", () => {
+  it("themes.css: содержит переключатели data-theme (с правильным color-scheme) и data-font для всех палитр и шрифтов", () => {
     const themes = css("themes.css");
-    for (const name of Object.keys(palettes)) {
-      if (name === active.palette) continue;
-      expect(themes, name).toContain(`[data-theme="${name}"]`);
+    for (const [name, palette] of Object.entries(palettes)) {
+      const block = themes.match(new RegExp(`\\[data-theme="${name}"\\]\\s*\\{([^}]*)\\}`));
+      expect(block, name).not.toBeNull();
+      expect(block?.[1], `${name} scheme`).toContain(`--color-scheme: ${palette.scheme};`);
     }
     for (const name of Object.keys(fontsets)) {
-      if (name === active.fontset) continue;
       expect(themes, name).toContain(`[data-font="${name}"]`);
     }
   });

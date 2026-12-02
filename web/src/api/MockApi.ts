@@ -151,6 +151,8 @@ export class MockApi implements KinigeApi {
   // ---- settings and the settings window ----
   getSettings: KinigeApi["getSettings"] = () => this.settings.getSettings();
   setTextSize: KinigeApi["setTextSize"] = (size) => this.settings.setTextSize(size);
+  setTheme: KinigeApi["setTheme"] = (theme) => this.settings.setTheme(theme);
+  setFont: KinigeApi["setFont"] = (font) => this.settings.setFont(font);
   chooseMirrorFolder: KinigeApi["chooseMirrorFolder"] = () => this.settings.chooseMirrorFolder();
   setShortcut: KinigeApi["setShortcut"] = (kind, accelerator) => this.settings.setShortcut(kind, accelerator);
   resetShortcut: KinigeApi["resetShortcut"] = (kind) => this.settings.resetShortcut(kind);

@@ -173,7 +173,7 @@ fn describe(tool: AgentTool) -> (String, Value, Vec<&'static str>) {
             vec!["id", "done"],
         ),
         AgentTool::GetSettings => (
-            "Read the settings you may know: `text_size` (`normal` or `large`), the two keyboard shortcuts with their defaults, \
+            "Read the settings you may know: `text_size` (`normal` or `large`), `theme`, `font`, the two keyboard shortcuts with their defaults, \
              whether the Markdown copy goes to the default folder, a chosen folder or is off (never a path), your own access \
              (`mode` and the ids of the chats you can see; titles come from `list_chats`) and `writable`, the names \
              `set_setting` accepts."
@@ -182,15 +182,14 @@ fn describe(tool: AgentTool) -> (String, Value, Vec<&'static str>) {
             vec![],
         ),
         AgentTool::SetSetting => (
-            "Change the text size of Kinige (`key` `text_size`, `value` `normal` or `large`); the windows switch at once. \
-             It is the only setting you may change: shortcuts, agent access (on or off, mode, visible chats) and the copy \
-             folder are the user's, set in Kinige's settings window, and a call for them fails with \
-             `setting_not_writable`. Any other key fails with `invalid_argument`. The result is the same object as \
-             `get_settings`."
+            "Change an appearance setting of Kinige (`text_size`, `theme`, or `font`); the windows switch at once. \
+             Shortcuts, agent access (on or off, mode, visible chats) and the copy folder are the user's, set in Kinige's \
+             settings window, and a call for them fails with `setting_not_writable`. Any other key fails with \
+             `invalid_argument`. The result is the same object as `get_settings`."
                 .into(),
             json!({
-                "key": {"type": "string", "enum": ["text_size"], "description": "The setting; only `text_size`."},
-                "value": {"type": "string", "enum": ["normal", "large"], "description": "The new text size."},
+                "key": {"type": "string", "enum": ["text_size", "theme", "font"], "description": "The writable appearance setting."},
+                "value": {"type": "string", "description": "The new canonical value (`normal`/`large`, theme id, or font id)."},
             }),
             vec!["key", "value"],
         ),

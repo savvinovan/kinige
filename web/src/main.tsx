@@ -15,7 +15,7 @@ import { ErrorBoundary } from "./ui/error/ErrorBoundary";
 import { initialRouteFromHash } from "./ui/prefs/routes";
 import { AppRoot } from "./ui/screens/AppRoot";
 import { loadStartup } from "./ui/screens/startupSettings";
-import { applyTextSize } from "./ui/screens/textSize";
+import { applyAppearance } from "./ui/screens/textSize";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root element");
@@ -41,7 +41,7 @@ startDriver?.({ window: isSettingsWindow ? "settings" : isCaptureWindow ? "captu
 // The language and the text size are read before the first frame: the window does not flash a wrong language or size. Rust chooses the language by the system languages.
 const start = isSettingsWindow
   ? Promise.all([api.getLanguage(), loadPreferences(api)]).then(([language, initial]) => {
-      applyTextSize(initial.settings.textSize);
+      applyAppearance(initial.settings);
       createRoot(root).render(
         <StrictMode>
           <I18n language={language}>
@@ -54,7 +54,7 @@ const start = isSettingsWindow
     })
   : isCaptureWindow
   ? api.captureState().then((state) => {
-      applyTextSize(state.textSize);
+      applyAppearance(state);
       createRoot(root).render(
         <StrictMode>
           <I18n language={state.language}>
@@ -68,7 +68,7 @@ const start = isSettingsWindow
   : Promise.all([api.getLanguage(), api.startupState()]).then(async ([language, first]) => {
       // The journal is not open or reading the settings itself ran into corruption: the "База повреждена" (Database is corrupted) window (see `loadStartup`).
       const { settings, startup } = await loadStartup(api, first);
-      applyTextSize(settings.textSize);
+      applyAppearance(settings);
       createRoot(root).render(
         <StrictMode>
           <I18n language={language}>

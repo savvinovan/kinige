@@ -27,6 +27,8 @@ pub fn capture_state(
     Ok(CaptureState {
         language: crate::commands::get_language(),
         text_size: settings.text_size,
+        theme: settings.theme,
+        font: settings.font,
         today: view.today,
         context: view.context,
         append_target: view.append_target,

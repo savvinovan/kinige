@@ -32,11 +32,19 @@ const declarations = (pairs, indent = "  ") => pairs.map(([name, value]) => `${i
 const formatFontFamily = (families) =>
   Array.isArray(families) ? families.map((f) => (/\s/.test(f) ? `'${f}'` : f)).join(", ") : String(families);
 
+const hexLuminance = (hex) => {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex));
+  if (!m) return 0;
+  const ch = [1, 2, 3].map((i) => {
+    const v = parseInt(m[i], 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+};
+
 /** themes.css: @font-face, [data-theme] palette overrides, [data-font] fontset overrides, Reduce Motion. */
 export function candidatesFormat({ dictionary }) {
   const tokens = dictionary.allTokens;
-  const activePalette = dictionary.tokens.active?.palette?.$value;
-  const activeFontset = dictionary.tokens.active?.fontset?.$value;
   const out = ["/* Generated from design/tokens (npm run tokens). Do not edit by hand. */", ""];
 
   out.push("/* Font faces: paths are relative to this file (deduplicated across fontsets). */");
@@ -58,23 +66,22 @@ export function candidatesFormat({ dictionary }) {
     );
   }
 
-  out.push("/* Color themes (KINIG-187): applied via data-theme on html; graphite is the :root default in tokens.css. */");
+  out.push("/* Color themes (KINIG-187): applied via data-theme on html or preview cards; graphite is also the :root default in tokens.css. */");
   const paletteNames = Object.keys(dictionary.tokens.palette ?? {}).sort();
   for (const name of paletteNames) {
-    if (name === activePalette) continue;
-    const node = dictionary.tokens.palette[name];
-    const scheme = node?.$extensions?.kinige?.scheme === "light" ? "light" : "dark";
+    const paletteTokens = tokens.filter((t) => t.path[0] === "palette" && t.path[1] === name);
+    const paper = paletteTokens.find((t) => t.path[2] === "surface" && t.path[3] === "paper")?.$value;
+    const scheme = hexLuminance(paper) > 0.35 ? "light" : "dark";
     const pairs = [["color-scheme", scheme]];
-    for (const token of tokens.filter((t) => t.path[0] === "palette" && t.path[1] === name)) {
+    for (const token of paletteTokens) {
       pairs.push([`color-${token.path.slice(2).join("-")}`, token.$value]);
     }
     out.push(`:root[data-theme="${name}"],`, `[data-theme="${name}"] {`, declarations(pairs), "}", "");
   }
 
-  out.push("/* Font sets (KINIG-187): applied via data-font on html; inter is the :root default in tokens.css. */");
+  out.push("/* Font sets (KINIG-187): applied via data-font on html or preview cards; inter is also the :root default in tokens.css. */");
   const fontsetNames = Object.keys(dictionary.tokens.fontset ?? {}).sort();
   for (const name of fontsetNames) {
-    if (name === activeFontset) continue;
     const pairs = [];
     for (const token of tokens.filter((t) => t.path[0] === "fontset" && t.path[1] === name && t.path[2] === "family")) {
       const role = token.path[3];

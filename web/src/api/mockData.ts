@@ -36,6 +36,8 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutKind, string> = {
 /** Default settings for tests and stories (all `Settings` fields). */
 export const DEFAULT_SETTINGS: Settings = {
   textSize: "normal",
+  theme: "graphite",
+  font: "inter",
   mirror: { folder: "/Users/me/Documents/Kinige", isDefault: true, error: null, pendingDays: 0 },
   shortcuts: [
     { kind: "capture", accelerator: DEFAULT_SHORTCUTS.capture, isDefault: true, state: "assigned" },

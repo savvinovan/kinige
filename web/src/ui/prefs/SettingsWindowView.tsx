@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef } from "react";
 import type { AgentAccess } from "../../api/generated/AgentAccess";
 import type { AgentLogEntry } from "../../api/generated/AgentLogEntry";
 import type { AgentMode } from "../../api/generated/AgentMode";
+import type { ColorTheme } from "../../api/generated/ColorTheme";
+import type { FontFamily } from "../../api/generated/FontFamily";
 import type { Language } from "../../api/generated/Language";
 import type { Settings } from "../../api/generated/Settings";
 import type { ShortcutKind } from "../../api/generated/ShortcutKind";
@@ -44,6 +46,8 @@ export interface SettingsWindowViewProps {
   /** Account and sync controls (slice 11): when present, powers the "Account and sync" settings section. */
   sync?: SyncControls;
   onTextSizeChange: (size: TextSize) => void;
+  onThemeChange: (theme: ColorTheme) => void;
+  onFontChange: (font: FontFamily) => void;
   onChooseFolder: () => void;
   onShortcutChange: (kind: ShortcutKind, accelerator: string) => void;
   onShortcutReset: (kind: ShortcutKind) => void;
@@ -83,7 +87,15 @@ export function SettingsWindowView(props: SettingsWindowViewProps) {
       <main className="prefs__page" ref={page}>
         <div className="prefs__column">
           {route === "appearance" ? (
-            <AppearancePage textSize={props.settings.textSize} error={props.appearanceError} onTextSizeChange={props.onTextSizeChange} />
+            <AppearancePage
+              textSize={props.settings.textSize}
+              theme={props.settings.theme}
+              font={props.settings.font}
+              error={props.appearanceError}
+              onTextSizeChange={props.onTextSizeChange}
+              onThemeChange={props.onThemeChange}
+              onFontChange={props.onFontChange}
+            />
           ) : null}
           {route === "shortcuts" ? (
             <ShortcutsPage

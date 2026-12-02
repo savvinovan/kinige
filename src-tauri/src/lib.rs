@@ -110,6 +110,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             stickers::clear_telegram_bot_token,
             commands::get_settings,
             commands::set_text_size,
+            commands::set_theme,
+            commands::set_font,
             commands::choose_mirror_folder,
             commands::open_external_url,
             commands::get_draft,

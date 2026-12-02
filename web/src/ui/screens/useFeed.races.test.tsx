@@ -70,11 +70,9 @@ describe("useFeed races (KINIG-48)", () => {
 
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
-    let olderDone!: Promise<void>;
-    let newerDone!: Promise<void>;
     act(() => {
-      olderDone = result.current.paging.onLoadOlder();
-      newerDone = result.current.paging.onLoadNewer();
+      result.current.paging.onLoadOlder();
+      result.current.paging.onLoadNewer();
     });
 
     // Both edge requests must be dispatched in parallel.
@@ -83,10 +81,9 @@ describe("useFeed races (KINIG-48)", () => {
     await act(async () => {
       olderReq.resolve({ messages: [msg("m1", 100)], older: null, newer: null, today: "2026-10-21" });
       newerReq.resolve({ messages: [msg("m3", 300)], older: null, newer: null, today: "2026-10-21" });
-      await Promise.all([olderDone, newerDone]);
     });
 
-    expect(result.current.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3"]);
+    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3"]));
     expect(result.current.paging.hasOlder).toBe(false);
     expect(result.current.paging.hasNewer).toBe(false);
   });

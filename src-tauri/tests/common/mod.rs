@@ -223,6 +223,11 @@ pub fn args_for(command: &str) -> Value {
         "list_messages" => json!({"chatId": inbox}),
         "send_message" => json!({"chatId": inbox, "body": "проверка"}),
         "set_text_size" => json!({"size": "normal"}),
+        "set_theme" => json!({"theme": "graphite"}),
+        "set_font" => json!({"font": "inter"}),
+        "log_frontend_event" | "capture_log_frontend_event" => {
+            json!({"category": "render_error", "code": "test"})
+        }
         "settings_open_entry" => json!({"id": "нет-такой"}),
         "open_external_url" => json!({"url": "file:///etc/passwd"}),
         "get_draft" => json!({"chatId": inbox}),
@@ -277,9 +282,9 @@ pub fn args_for(command: &str) -> Value {
     }
 }
 
-/// The capture window's whole command set: the seven of slices 2 and 3 and, since KINIG-153, three for voice notes (recording to Inbox, the
-/// microphone claim, the settings page of the microphone). Every test that states the set compares with this one.
-pub const CAPTURE_SET: [&str; 10] = [
+/// The capture window's whole command set: the seven of slices 2 and 3, three for voice notes (KINIG-153), and frontend diagnostic
+/// logging (KINIG-48). Every test that states the set compares with this one.
+pub const CAPTURE_SET: [&str; 11] = [
     "capture_state",
     "capture_send",
     "capture_append",
@@ -290,6 +295,7 @@ pub const CAPTURE_SET: [&str; 10] = [
     "capture_send_voice",
     "capture_hold_microphone",
     "capture_open_microphone_settings",
+    "capture_log_frontend_event",
 ];
 
 /// These commands cannot be called for real in a mock runtime: a dialog waits for the OS main thread, a restart ends the process.

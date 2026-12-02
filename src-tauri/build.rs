@@ -110,6 +110,8 @@ fn main() {
         "list_journal_gifs",
         "send_gif_again",
         "set_text_size",
+        "set_theme",
+        "set_font",
         "choose_mirror_folder",
         "set_shortcut",
         "reset_shortcut",

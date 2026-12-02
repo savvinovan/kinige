@@ -6,7 +6,7 @@ import type { ErrorCode } from "../api/generated/ErrorCode";
 import { useDraftSaver } from "../draft/useDraftSaver";
 import { useVoiceController } from "../voice/useVoiceRecorder";
 import { captureVoiceApi } from "./captureVoiceApi";
-import { applyTextSize } from "../ui/screens/textSize";
+import { applyAppearance } from "../ui/screens/textSize";
 import { CapturePanel } from "../ui/capture/CapturePanel";
 import { useInputModality } from "../ui/useInputModality";
 
@@ -75,13 +75,13 @@ export function CaptureWindow({ api, initial }: CaptureWindowProps) {
     void Promise.all([voice.park(), flush()]).finally(() => void api.captureHide().catch(() => undefined));
   }, [api, flush, voice]);
 
-  // On show: a fresh context and draft (entries could appear from the main window, the clipboard and another screen), the text size.
+  // On show: a fresh context and draft (entries could appear from the main window, the clipboard and another screen), and appearance settings.
   useEffect(() => {
     const refresh = () => {
       api
         .captureState()
         .then((fresh) => {
-          applyTextSize(fresh.textSize);
+          applyAppearance(fresh);
           setState(fresh);
           setPickerOpen(false);
           setValue(fresh.draft);

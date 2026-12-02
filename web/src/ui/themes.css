@@ -105,10 +105,10 @@
   src: url("./fonts/source-serif-4/SourceSerif4-Italic-Variable.woff2") format("woff2");
 }
 
-/* Color themes (KINIG-187): applied via data-theme on html; graphite is the :root default in tokens.css. */
+/* Color themes (KINIG-187): applied via data-theme on html or preview cards; graphite is also the :root default in tokens.css. */
 :root[data-theme="catppuccin-latte"],
 [data-theme="catppuccin-latte"] {
-  --color-scheme: dark;
+  --color-scheme: light;
   --color-surface-background: #d5dae3;
   --color-surface-paper: #dfe2ea;
   --color-surface-message: #f7f8fc;
@@ -311,6 +311,47 @@
   --color-tile-grey: #5f5f5f;
 }
 
+:root[data-theme="graphite"],
+[data-theme="graphite"] {
+  --color-scheme: dark;
+  --color-surface-background: #141414;
+  --color-surface-paper: #1b1b1b;
+  --color-surface-message: #2b2b2b;
+  --color-surface-code: #171717;
+  --color-surface-day: #2b2b2b;
+  --color-surface-selected: #313131;
+  --color-surface-hover: #232323;
+  --color-surface-card: #2b2b2b;
+  --color-surface-field: #2b2b2b;
+  --color-surface-field-active: #343434;
+  --color-surface-chip: #6d9bab;
+  --color-surface-chip-hover: #82b3c1;
+  --color-surface-chip-static: #959595;
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #dedede;
+  --color-text-tertiary: #ababab;
+  --color-text-on-chip: #141414;
+  --color-accent-default: #88c0d0;
+  --color-border-divider: #333333;
+  --color-highlight-background: #3e3e3e;
+  --color-highlight-row: #474747;
+  --color-highlight-mark: #555555;
+  --color-focus-ring: #88c0d0;
+  --color-status-error: #d89fa4;
+  --color-status-recording: #ee5a5f;
+  --color-voice-unplayed: #595959;
+  --color-attachment-pill-background: #000000;
+  --color-attachment-pill-text: #ffffff;
+  --color-attachment-cover: #3c3c3c;
+  --color-tile-blue: #3c6a9f;
+  --color-tile-teal: #2b736e;
+  --color-tile-green: #2d7645;
+  --color-tile-orange: #945a38;
+  --color-tile-pink: #a63f6f;
+  --color-tile-violet: #653fa6;
+  --color-tile-grey: #666666;
+}
+
 :root[data-theme="gruvbox-dark"],
 [data-theme="gruvbox-dark"] {
   --color-scheme: dark;
@@ -354,7 +395,7 @@
 
 :root[data-theme="gruvbox-light"],
 [data-theme="gruvbox-light"] {
-  --color-scheme: dark;
+  --color-scheme: light;
   --color-surface-background: #e9d8ac;
   --color-surface-paper: #efe2c0;
   --color-surface-message: #fdf9e8;
@@ -559,7 +600,7 @@
 
 :root[data-theme="rose-pine-dawn"],
 [data-theme="rose-pine-dawn"] {
-  --color-scheme: dark;
+  --color-scheme: light;
   --color-surface-background: #e3d8cc;
   --color-surface-paper: #eae1d9;
   --color-surface-message: #fcf9f4;
@@ -641,7 +682,7 @@
 
 :root[data-theme="solarized-light"],
 [data-theme="solarized-light"] {
-  --color-scheme: dark;
+  --color-scheme: light;
   --color-surface-background: #e3d9b9;
   --color-surface-paper: #eae2cb;
   --color-surface-message: #fef9eb;
@@ -721,11 +762,17 @@
   --color-tile-grey: #5f5f5f;
 }
 
-/* Font sets (KINIG-187): applied via data-font on html; inter is the :root default in tokens.css. */
+/* Font sets (KINIG-187): applied via data-font on html or preview cards; inter is also the :root default in tokens.css. */
 :root[data-font="ibm-plex"],
 [data-font="ibm-plex"] {
   --font-family-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-family-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+:root[data-font="inter"],
+[data-font="inter"] {
+  --font-family-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
 :root[data-font="jetbrains-mono"],

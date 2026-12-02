@@ -92,9 +92,11 @@ export class TauriApi implements KinigeApi {
     return setAttachmentDetails(attachmentId, changes);
   }
 
-  // Closed-category frontend diagnostic logging (KINIG-48): `diagnostics.ts`.
+  // Closed-category frontend diagnostic logging (KINIG-48) & Appearance theme/font setters (KINIG-187): `diagnostics.ts`.
   readonly logFrontendEvent = diagnostics.logFrontendEvent;
   readonly captureLogFrontendEvent = diagnostics.captureLogFrontendEvent;
+  readonly setTheme = diagnostics.setTheme;
+  readonly setFont = diagnostics.setFont;
 
   // Stickers, GIFs and the bot token (slice 5c): the commands are in `tauriStickers.ts`.
   readonly getStickerLibrary = stickers.getStickerLibrary;

@@ -1,8 +1,7 @@
 //! AI agent over MCP (ADR-0009, slice 4a): parsing and validating tool arguments, reply shapes, the "log without
 //! content". No IO. Access rights are not checked here: the store checks them every time inside the query.
 
-use crate::TextSize;
-use crate::agent_prefs::{SettingKey, parse_set_setting};
+use crate::agent_prefs::{SettingKey, SettingValue, parse_set_setting};
 use crate::hlc::is_uuid;
 use crate::journal::is_valid_journal_date;
 use serde_json::{Map, Value};
@@ -173,10 +172,10 @@ pub enum ToolArgs {
         item_text: Option<String>,
     },
     GetSettings,
-    /// `value` is set only for the writable setting (the text size); a setting the user alone may change has none.
+    /// `value` is set only for writable appearance settings (`text_size`, `theme`, `font`); user-only settings carry none.
     SetSetting {
         key: SettingKey,
-        value: Option<TextSize>,
+        value: Option<SettingValue>,
     },
 }
 
