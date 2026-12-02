@@ -13,3 +13,5 @@ ad535eefbf0fbcb498d301bf0036ded0a2f23343:crates/kinige-store/tests/capture.rs:ge
 6baae15554c4ba30dd01ca02b26c99df29fc179a:crates/kinige-crypto/vectors/vectors.json:generic-api-key:11
 6baae15554c4ba30dd01ca02b26c99df29fc179a:crates/kinige-crypto/vectors/vectors.json:generic-api-key:14
 6baae15554c4ba30dd01ca02b26c99df29fc179a:crates/kinige-crypto/vectors/vectors.json:generic-api-key:20
+# Tauri updater Ed25519 public verification key in tauri.conf.json (ADR-0003): intentionally public, decoded base64 contains "minisign public key: <id>".
+2c77363ff1a787a660f58bc7cbe9d30254e63bba:src-tauri/tauri.conf.json:generic-api-key:82

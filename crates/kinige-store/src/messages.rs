@@ -4,6 +4,7 @@
 
 mod batch;
 mod revisions;
+mod smart;
 
 use crate::attachment::live_count;
 use crate::error::{read_err, write_err};
@@ -246,18 +247,23 @@ impl Store {
             let loaded = load(&tx, &id)?;
             loaded.ensure_writable()?;
             let columns = &loaded.columns;
+            if flag == MessageFlag::Pinned && on && columns.deleted_at.is_some() {
+                return Err(StoreError::MessageInTrash);
+            }
             let already = match flag {
                 MessageFlag::Task => columns.is_task == on,
                 // There is nothing to clear "done" on a non-task; setting it is an error (`change_flag`).
                 MessageFlag::TaskDone if columns.is_task => columns.task_done_at.is_some() == on,
                 MessageFlag::TaskDone => !on,
                 MessageFlag::Favorite => columns.favorite_at.is_some() == on,
+                MessageFlag::Pinned => columns.pinned_at.is_some() == on,
             };
             if !already {
                 let change = match flag {
                     MessageFlag::Task => FlagChange::Task(on),
                     MessageFlag::TaskDone => FlagChange::TaskDone(on),
                     MessageFlag::Favorite => FlagChange::Favorite(on),
+                    MessageFlag::Pinned => FlagChange::Pinned(on),
                 };
                 let hlc = next_hlc(&tx, now.ms)?;
                 let rewritten = message_ops::change_flag(&loaded.groups(), change, now.ms, &hlc)?;

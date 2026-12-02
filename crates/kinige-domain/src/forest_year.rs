@@ -56,15 +56,31 @@ pub struct ForestDay {
     pub voices: u32,
     /// What the day's first entry holds when it has no text (a photo sent alone); `null` otherwise.
     pub first_summary: Option<AttachmentSummary>,
+    /// Rereading "undergrowth" level `1..=3` (PRD §2.3, slice 15): omitted when `0`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub undergrowth: Option<u8>,
 }
 
-/// The entry a click on a day opens.
+/// Undergrowth richness (`0..=3`) for a day with live entries from three non-punishing rereading signals:
+/// favorited entries on that day, replies written on another day targeting that day, and explicit rereads
+/// (opening the day from search, "On this day", random entry, or smart views).
+pub fn undergrowth_level(favorites: u32, cross_day_replies: u32, reread_recorded: bool) -> u8 {
+    let score =
+        u8::from(favorites > 0) + u8::from(cross_day_replies > 0) + u8::from(reread_recorded);
+    score.min(3)
+}
+
+/// The entry a click on a day (or jump-to-date / random entry) opens.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "ForestTarget.ts")]
 pub struct ForestTarget {
     pub chat_id: String,
     pub message_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub journal_date: Option<String>,
 }
 
 /// How much of the forest is shown above the feed (`app_setting.forest_view`).
@@ -151,6 +167,8 @@ pub struct DayStats {
     pub voices: u32,
     /// What the first entry holds, when its text is empty.
     pub first_summary: Option<AttachmentSummary>,
+    /// Rereading undergrowth richness `0..=3` (PRD §2.3, slice 15).
+    pub undergrowth: u8,
 }
 
 impl DayStats {
@@ -164,6 +182,7 @@ impl DayStats {
             photos: 0,
             voices: 0,
             first_summary: None,
+            undergrowth: 0,
         }
     }
 }
@@ -185,7 +204,7 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
     let year_i16 = i16::try_from(year).ok()?;
     let jan1 = Date::new(year_i16, 1, 1).ok()?;
     let dims = grid_dims(year, first)?;
-    /// Notes, weight, first body, photos, voice notes and the first entry's summary of one date.
+    /// Notes, weight, first body, photos, voice notes, first entry's summary, and undergrowth level of one date.
     type Merged<'a> = (
         u32,
         f64,
@@ -193,6 +212,7 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
         u32,
         u32,
         Option<&'a AttachmentSummary>,
+        u8,
     );
     let mut by_date: BTreeMap<Date, Merged<'_>> = BTreeMap::new();
     for stat in stats
@@ -208,13 +228,14 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
         }
         entry.3 = entry.3.saturating_add(stat.photos);
         entry.4 = entry.4.saturating_add(stat.voices);
+        entry.6 = entry.6.max(stat.undergrowth.min(3));
     }
     let mut days = Vec::with_capacity(366);
     for ordinal in 1..=jan1.days_in_year() {
         let Ok(date) = jan1.with().day_of_year(ordinal).build() else {
             break;
         };
-        let (notes, weight, body, photos, voices, summary) =
+        let (notes, weight, body, photos, voices, summary, undergrowth) =
             by_date.get(&date).copied().unwrap_or_default();
         let pos = day_position(date, first);
         let month = u32::try_from(date.month()).unwrap_or(0);
@@ -229,6 +250,7 @@ pub fn year_table(year: i32, first: FirstWeekday, stats: &[DayStats]) -> Option<
             photos,
             voices,
             first_summary: summary.cloned(),
+            undergrowth: (notes > 0 && undergrowth > 0).then_some(undergrowth),
         });
     }
     Some(YearTable {

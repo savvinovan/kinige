@@ -31,10 +31,11 @@ export interface FeedActions {
   onTagClick(tag: string): void;
   /** "Move to chat" (the entry menu and dragging onto a chat). */
   onMoveTo(id: string, chatId: string): void;
-  /** Slice 14: reply to any live entry in the feed, enter multi-select, or open version history. */
+  /** Slice 14 & 15: reply, multi-select, version history, pin/unpin. */
   onReply?(id: string): void;
   onSelect?(id: string): void;
   onHistory?(id: string): void;
+  onTogglePin?(id: string, on: boolean): void;
 }
 
 /** Multi-select feed controls (slice 14). */

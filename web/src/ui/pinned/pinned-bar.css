@@ -1,0 +1,79 @@
+/* Slice 15: Telegram-style pinned message banner below the chat header. Tokens only. */
+
+.pinned-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-divider);
+  background: var(--color-surface-paper);
+}
+
+.pinned-bar__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.pinned-bar__main:hover {
+  background: var(--color-surface-hover);
+}
+
+.pinned-bar__rail {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--border-width-strong);
+  width: var(--border-width-strong);
+  padding: var(--border-width-hairline) 0;
+}
+
+.pinned-bar__tick {
+  flex: 1 1 auto;
+  width: 100%;
+  border-radius: var(--radius-round);
+  background: var(--color-border-divider);
+}
+
+.pinned-bar__tick--active {
+  background: var(--color-accent-default);
+}
+
+.pinned-bar__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--border-width-hairline);
+  min-width: 0;
+}
+
+.pinned-bar__title {
+  color: var(--color-accent-default);
+  font-family: var(--type-meta-family);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-meta-line-height);
+}
+
+.pinned-bar__excerpt {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: var(--type-small-family);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -61,6 +61,9 @@ export class MockEntries {
         if (!view.isTask) {
           if (on) throw new KinigeApiError("internal");
         } else view.taskDoneAt = on ? now : null;
+      } else if (flag === "pinned") {
+        if (on && row.deletedAt !== null) throw new KinigeApiError("message_in_trash");
+        view.pinnedAt = on ? now : null;
       } else {
         view.favoriteAt = on ? now : null;
       }

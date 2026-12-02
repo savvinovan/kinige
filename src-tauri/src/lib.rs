@@ -40,6 +40,7 @@ pub mod settings_window;
 pub mod startup;
 pub mod stickers;
 pub mod tray;
+pub mod updater;
 pub mod voice;
 mod window_events;
 
@@ -75,9 +76,11 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         .on_permission_request(|webview, kind| voice::permission_decision(webview.label(), kind))
         .manage(voice::MicrophoneClaim::default()) // which recording window has the microphone (KINIG-153)
         .manage(desktop_sync::DesktopSync::default())
+        .manage(updater::UpdaterState::default())
         .plugin(guard::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(on_window_event) // not in `run`: the IPC tests send a close through it
         .invoke_handler(guarded::<R>(tauri::generate_handler![
             commands::app_info,
@@ -141,6 +144,11 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             feed_commands::list_message_revisions,
             feed_commands::get_date_jump_target,
             feed_commands::get_random_entry,
+            feed_commands::list_smart_entries,
+            feed_commands::list_pinned_messages,
+            feed_commands::record_forest_reread,
+            updater::check_for_update,
+            updater::install_update,
             actions::edit_message,
             actions::toggle_task_item,
             actions::set_message_flag,

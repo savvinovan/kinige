@@ -366,6 +366,7 @@ describe("MainWindow слайс 3: английский", () => {
       "Add to favorites",
       "Change date…",
       "Move to chat",
+      "Pin",
       "Select",
       "Delete",
     ]);

@@ -32,47 +32,42 @@ taskDoneAt: number | null,
  */
 favoriteAt: number | null, 
 /**
- * The entry's tags in lower case, without `#` (parsing -- `kinige_domain::tags`).
+ * When pinned in its chat (ms); omitted when not pinned.
+ */
+pinnedAt?: number | null, 
+/**
+ * The entry's tags in lower case, without `#` (`kinige_domain::tags`).
  */
 tags: Array<string>, 
 /**
- * One of the entry's groups is newer than the supported version: the entry is read-only, actions are unavailable (ADR-0001 §4).
+ * Read-only if any group uses an unsupported `sv` (ADR-0001 §4).
  */
 readOnly: boolean, 
 /**
- * Who created the entry (`core.origin`): `user`, `import_telegram`, `agent`. The feed marks agent entries.
+ * Creator (`core.origin`): `user`, `import_telegram`, `agent`.
  */
 origin: string, 
 /**
- * The entry this one replies to (slice 5): set for new replies and for replies imported from Telegram; `null` -- not a reply.
+ * Entry this one replies to (slice 5); `null` if not a reply.
  */
 replyTo: ReplyTo | null, 
 /**
- * The live attachments in their order (slice 7). Empty for most entries.
+ * Live attachments in order (slice 7).
  */
 attachments: Array<AttachmentView>, 
 /**
- * The live reactions in the order they were put (slice 5a). Empty for most entries, and for an entry whose group is not well-formed.
+ * Live reactions in put order (slice 5a).
  */
 reactions: Array<ReactionView>, 
 /**
- * The comparison keys (`reaction_key`) of every emoji the entry has ever had a reaction of, removed ones included: at 32 no new emoji can
- * be put on it, and the interface knows which ones it still can. Only emoji: the text of an item that is not one is never carried here.
- * Empty for an entry that never had a reaction.
+ * Comparison keys of every emoji ever put on this entry (32-key cap).
  */
 reactionKeysHad: Array<string>, 
 /**
- * How many items the entry's group holds, hidden ones and removal markers included: what the 32-key cap counts. The interface never
- * allows a put the store would refuse; in two corners it refuses one the store would allow (a put that replaces a hidden item of the same key,
- * at 10 live or at 32 items).
+ * Total items in the reactions group (32-key cap).
  */
 reactionKeyCount: number, 
 /**
- * How many of those are live, hidden ones included: what the 10-live cap counts. It can be more than `reactions.len()` when a group from
- * elsewhere holds items that show nothing.
+ * Live items in the reactions group (10-live cap).
  */
-reactionLiveCount: number, hasConflict?: boolean, 
-/**
- * True when at least one `message_revision` row exists for this entry (slice 14 version history).
- */
-hasRevisions?: boolean, };
+reactionLiveCount: number, hasConflict?: boolean, hasRevisions?: boolean, };

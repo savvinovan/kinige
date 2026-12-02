@@ -269,6 +269,7 @@ fn insert_built_message(
         is_task: row.is_task,
         task_done_at: None,
         favorite_at: None,
+        pinned_at: None,
         read_only: false,
         has_conflict: None,
         has_revisions: None,

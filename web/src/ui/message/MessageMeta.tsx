@@ -9,6 +9,7 @@ interface MessageMetaProps {
   timeZone?: string;
   mode: "view" | "editing" | "deleted";
   favorite: boolean;
+  pinned?: boolean;
   byAgent: boolean;
   onRestore?: () => void;
 }
@@ -17,7 +18,7 @@ interface MessageMetaProps {
  * The bottom right corner of a bubble: the "favorite" mark, the agent mark and the time (for a deleted bubble, "Deleted · Restore").
  * It sits at the end of the last text line; on a picture that fills the bubble (`message--bleed-pill`) the same line is drawn as a pill.
  */
-export function MessageMeta({ sentAt, timeZone, mode, favorite, byAgent, onRestore }: MessageMetaProps) {
+export function MessageMeta({ sentAt, timeZone, mode, favorite, pinned = false, byAgent, onRestore }: MessageMetaProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
@@ -31,6 +32,11 @@ export function MessageMeta({ sentAt, timeZone, mode, favorite, byAgent, onResto
         </span>
       ) : (
         <>
+          {pinned ? (
+            <span className="message__mark" role="img" aria-label={t("pinned.pinnedBadge")}>
+              <Icon name="pin" />
+            </span>
+          ) : null}
           {favorite ? (
             <span className="message__mark" role="img" aria-label={t("message.favoriteMark")}>
               <Icon name="favorite" />

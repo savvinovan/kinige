@@ -2,7 +2,9 @@
 //! version history listing, date jump lookup, and weighted random entry lookup.
 
 use crate::commands::api;
-use kinige_domain::{ApiError, ForestTarget, MessageRevisionView};
+use kinige_domain::{
+    ApiError, ForestTarget, MessageRevisionView, MessageView, SmartViewKind, SmartViewPage,
+};
 use kinige_store::{Now, Store};
 use tauri::{AppHandle, Runtime, State};
 
@@ -73,4 +75,31 @@ pub fn get_random_entry(
     chat_id: Option<String>,
 ) -> ApiResult<Option<ForestTarget>> {
     store.random_entry(chat_id.as_deref()).map_err(api)
+}
+
+/// Lists cross-chat smart view entries (favorites or tasks) plus live sidebar counts (slice 15).
+#[tauri::command(async)]
+pub fn list_smart_entries(
+    store: State<'_, Store>,
+    kind: SmartViewKind,
+    limit: Option<u32>,
+) -> ApiResult<SmartViewPage> {
+    store
+        .list_smart_entries(kind, limit.unwrap_or(100))
+        .map_err(api)
+}
+
+/// Lists live pinned entries in `chat_id`, newest-pinned first (slice 15).
+#[tauri::command(async)]
+pub fn list_pinned_messages(
+    store: State<'_, Store>,
+    chat_id: String,
+) -> ApiResult<Vec<MessageView>> {
+    store.list_pinned_messages(&chat_id).map_err(api)
+}
+
+/// Records that the user returned to `date` so its forest tree grows undergrowth (PRD §2.3, slice 15).
+#[tauri::command(async)]
+pub fn record_forest_reread(store: State<'_, Store>, date: String) -> ApiResult<()> {
+    store.record_forest_reread(&date).map_err(api)
 }

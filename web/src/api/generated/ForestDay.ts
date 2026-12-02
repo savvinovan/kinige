@@ -33,4 +33,8 @@ voices: number,
 /**
  * What the day's first entry holds when it has no text (a photo sent alone); `null` otherwise.
  */
-firstSummary: AttachmentSummary | null, };
+firstSummary: AttachmentSummary | null, 
+/**
+ * Rereading "undergrowth" level `1..=3` (PRD §2.3, slice 15): omitted when `0`.
+ */
+undergrowth?: number, };

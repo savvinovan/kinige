@@ -105,6 +105,7 @@ export function ForestStrip({ table, selected, onOpenDay }: ForestStripProps) {
                     data-date={day.date}
                     data-season={day.season}
                     data-stage={day.stage}
+                    data-undergrowth={(day.undergrowth ?? 0) > 0 ? String(day.undergrowth) : undefined}
                     data-selected={day.date === selected ? "true" : undefined}
                     aria-selected={day.date === selected}
                     aria-label={dayAnnouncement(t, language, day)}

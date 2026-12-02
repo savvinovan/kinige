@@ -8,22 +8,26 @@ use crate::error::{read_err, write_err};
 use crate::settings::{get_setting, set_setting};
 use crate::{Now, Store, StoreError};
 use jiff::civil::Date;
+use kinige_domain::MAX_FOREST_REREAD_DAYS;
 use kinige_domain::chat::is_chat_id;
 use kinige_domain::forest::{FirstWeekday, NoteStat};
 use kinige_domain::forest_year::{
-    DayStats, FOREST_YEARS, ForestMode, ForestTarget, ForestView, ForestYear, day_chat, year_table,
+    DayStats, FOREST_YEARS, ForestMode, ForestTarget, ForestView, ForestYear, day_chat,
+    undergrowth_level, year_table,
 };
 use kinige_domain::groups::INBOX_ID;
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, is_valid_journal_date, journal_date};
 use kinige_domain::on_this_day::year_of;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub(crate) const KEY_FOREST_VIEW: &str = "forest_view";
 pub(crate) const KEY_FOREST_MODE: &str = "forest_mode";
 /// The strip or the board, whichever was shown last: what "Show forest" brings back (KINIG-150). Never `hidden`.
 pub(crate) const KEY_FOREST_SHOWN_VIEW: &str = "forest_shown_view";
+/// Local-only sorted JSON array of `YYYY-MM-DD` journal days revisited via search, "On this day", random entry, or smart views (PRD §2.3, slice 15).
+pub(crate) const KEY_FOREST_REREAD_DAYS: &str = "forest_reread_days";
 
 /// How many characters of a day's first entry the year table carries (the excerpt shown is far shorter).
 const EXCERPT_CHARS: usize = 4096;
@@ -93,6 +97,7 @@ impl Store {
             Ok(message_id.map(|message_id| ForestTarget {
                 chat_id: chat_id.to_string(),
                 message_id,
+                journal_date: None,
             }))
         })
     }
@@ -114,6 +119,39 @@ impl Store {
             .chain(shown)
             {
                 set_setting(&tx, key, value).map_err(write_err)?;
+            }
+            tx.commit().map_err(write_err)?;
+            Ok(())
+        })
+    }
+
+    /// Records that the user returned to `date` (from search, "On this day", random entry, or smart views)
+    /// so that day's tree grows undergrowth (PRD §2.3, slice 15). Local-only, capped at `MAX_FOREST_REREAD_DAYS`.
+    pub fn record_forest_reread(&self, date: &str) -> Result<(), StoreError> {
+        if !is_valid_journal_date(date) {
+            return Err(StoreError::InvalidDate);
+        }
+        let date = date.to_string();
+        self.write(move |conn| {
+            let tx = conn.transaction().map_err(write_err)?;
+            let mut days = load_reread_days(&tx).map_err(write_err)?;
+            let mut evicted_self = false;
+            if days.insert(date.clone()) {
+                while days.len() > MAX_FOREST_REREAD_DAYS {
+                    if let Some(oldest) = days.iter().next().cloned() {
+                        days.remove(&oldest);
+                        if oldest == date {
+                            evicted_self = true;
+                        }
+                    } else {
+                        break;
+                    }
+                }
+                if !evicted_self {
+                    let encoded = serde_json::to_string(&days)
+                        .map_err(|e| StoreError::Internal(e.to_string()))?;
+                    set_setting(&tx, KEY_FOREST_REREAD_DAYS, &encoded).map_err(write_err)?;
+                }
             }
             tx.commit().map_err(write_err)?;
             Ok(())
@@ -151,15 +189,18 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
         first_has_files: bool,
         photos: u32,
         voices: u32,
+        favorites: u32,
     }
     // Which entries have attachments at all: one index-only pass over `attachment_message`. Only those entries are asked for their
     // counts, so the other nine in ten cost a hash lookup, not a probe of the table (a probe per entry cost a fifth of the pass).
     let owners = attachment_owners(conn)?;
+    let start = format!("{year:04}-01-01");
+    let end = format!("{year:04}-12-31");
+    let replied_days = cross_day_reply_dates(conn, &start, &end)?;
+    let reread_days = load_reread_days(conn).map_err(read_err)?;
     let mut counts = conn.prepare_cached(COUNTS_SQL).map_err(read_err)?;
     let mut statement = conn.prepare_cached(&year_sql()).map_err(read_err)?;
-    let mut rows = statement
-        .query((format!("{year:04}-01-01"), format!("{year:04}-12-31")))
-        .map_err(read_err)?;
+    let mut rows = statement.query((&start, &end)).map_err(read_err)?;
     let mut days: BTreeMap<Date, Day> = BTreeMap::new();
     while let Some(row) = rows.next().map_err(read_err)? {
         let (date, id, body) = (
@@ -174,6 +215,7 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
             continue;
         };
         let created: i64 = row.get(1).map_err(read_err)?;
+        let is_fav = u32::from(row.get::<_, i64>(4).map_err(read_err)? != 0);
         let (all, photos, voices) = if owners.contains(id) {
             counts
                 .query_row([id], |row| {
@@ -204,6 +246,7 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
                     first_has_files: all > 0,
                     photos,
                     voices,
+                    favorites: is_fav,
                 });
             }
             Entry::Occupied(mut slot) => {
@@ -211,6 +254,7 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
                 day.notes.push(note);
                 day.photos = day.photos.saturating_add(photos);
                 day.voices = day.voices.saturating_add(voices);
+                day.favorites = day.favorites.saturating_add(is_fav);
                 if (created, id) < (day.first.0, day.first.1.as_str()) {
                     day.first = (created, id.to_string(), excerpt_of(body));
                     day.first_has_files = all > 0;
@@ -223,6 +267,12 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
         let mut stat = DayStats::from_notes(date, &day.notes, Some(day.first.2.clone()));
         stat.photos = day.photos;
         stat.voices = day.voices;
+        let date_str = date.to_string();
+        stat.undergrowth = undergrowth_level(
+            day.favorites,
+            u32::from(replied_days.contains(&date_str)),
+            reread_days.contains(&date_str),
+        );
         // A first entry without text (a photo sent alone) is described by what it holds.
         if day.first.2.is_empty() && day.first_has_files {
             stat.first_summary = Some(summary_for(conn, &day.first.1)?);
@@ -235,9 +285,50 @@ fn year_stats(conn: &Connection, year: i32) -> Result<Vec<DayStats>, StoreError>
 /// The rows of one year, `?1..=?2` being its first and last date.
 fn year_sql() -> String {
     format!(
-        "SELECT m.journal_date, m.created_at, m.id, m.body_md FROM message m JOIN chat c ON c.id = m.chat_id \
+        "SELECT m.journal_date, m.created_at, m.id, m.body_md, (m.favorite_at IS NOT NULL) \
+         FROM message m JOIN chat c ON c.id = m.chat_id \
          WHERE m.journal_date >= ?1 AND m.journal_date <= ?2 AND {LIVE}"
     )
+}
+
+/// Dates in `[start, end]` that have a live entry replied to by a live entry on another journal day.
+fn cross_day_reply_dates(
+    conn: &Connection,
+    start: &str,
+    end: &str,
+) -> Result<HashSet<String>, StoreError> {
+    let mut stmt = conn
+        .prepare_cached(
+            "SELECT DISTINCT t.journal_date \
+             FROM message r \
+             JOIN message t ON t.id = r.reply_to_id \
+             JOIN chat tc ON tc.id = t.chat_id \
+             JOIN chat rc ON rc.id = r.chat_id \
+             WHERE r.reply_to_id IS NOT NULL \
+               AND r.deleted_at IS NULL AND rc.deleted_at IS NULL \
+               AND t.deleted_at IS NULL AND tc.deleted_at IS NULL \
+               AND typeof(t.journal_date) = 'text' AND typeof(r.journal_date) = 'text' \
+               AND t.journal_date >= ?1 AND t.journal_date <= ?2 \
+               AND r.journal_date != t.journal_date",
+        )
+        .map_err(read_err)?;
+    let rows = stmt
+        .query_map((start, end), |row| row.get::<_, String>(0))
+        .map_err(read_err)?;
+    rows.collect::<Result<_, _>>().map_err(read_err)
+}
+
+fn load_reread_days(conn: &Connection) -> rusqlite::Result<BTreeSet<String>> {
+    let Some(raw) = get_setting(conn, KEY_FOREST_REREAD_DAYS)? else {
+        return Ok(BTreeSet::new());
+    };
+    let Ok(items) = serde_json::from_str::<Vec<String>>(&raw) else {
+        return Ok(BTreeSet::new());
+    };
+    Ok(items
+        .into_iter()
+        .filter(|d| is_valid_journal_date(d))
+        .collect())
 }
 
 /// The live attachments of one entry (`?1`), how many of them are photos (a sticker is not one, slice 5c) and how many are voice notes (`audio`).

@@ -16,6 +16,7 @@ interface UseMainSearchOptions {
   toggleCollapsed: () => void;
   /** The feed opens the chat at an entry: the page around it and highlighting of the found words (`useFeed`). */
   onFocus: (target: FocusTarget) => void;
+  onReread?: () => void;
   /** Inbox and its translated name for the "Chats" row. */
   inbox: { chat: ChatSummary | undefined; name: string };
 }
@@ -27,7 +28,7 @@ const isMac = () => typeof navigator !== "undefined" && /Mac/i.test(navigator.pl
  * Search in the main window (slice 4): the sidebar field, results in place of the feed, Cmd+F, the search icon in the
  * collapsed sidebar and the filter date picking. Picking a result opens the chat at the entry (`focus` for the feed) and closes search.
  */
-export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleCollapsed, onFocus, inbox }: UseMainSearchOptions) {
+export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleCollapsed, onFocus, onReread, inbox }: UseMainSearchOptions) {
   const input = useRef<HTMLInputElement>(null);
   const wantFocus = useRef(false);
   const counter = useRef(0);
@@ -38,13 +39,17 @@ export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleC
   const openHit = useCallback(
     (hit: SearchHit) => {
       const chatId = hit.message.chatId;
+      void api.feedExtras
+        .recordForestReread(hit.message.journalDate)
+        .then(() => onReread?.())
+        .catch(() => undefined);
       void select(chatId).then(() => {
         counter.current += 1;
         onFocus({ chatId, messageId: hit.message.id, terms: hit.terms, nonce: counter.current });
         clearSearch.current();
       });
     },
-    [select, onFocus],
+    [api, select, onFocus, onReread],
   );
   const openChat = useCallback(
     (chat: ChatSummary) => {

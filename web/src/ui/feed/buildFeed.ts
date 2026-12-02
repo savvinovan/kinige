@@ -24,6 +24,8 @@ export interface FeedMessage {
   taskDoneAt?: number | null;
   /** When it was added to favorites (ms). */
   favoriteAt?: number | null;
+  /** When pinned inside its chat (ms, slice 15). */
+  pinnedAt?: number | null;
   /** The entry's tags in lower case, without `#` (parsed by Rust): the text is highlighted by them. */
   tags?: readonly string[];
   /** The entry is newer than the supported version: read-only, actions unavailable. */

@@ -17,9 +17,13 @@ install -m 755 "${CARGO_TARGET_DIR:-target}/release/kinige-mcp-bridge" "src-taur
 
 # signingIdentity "-" in tauri.conf.json = ad-hoc signature. `KINIGE_IDENTIFIER` is a build with another identifier for acceptance
 # (separate data and a separate single-instance, the user's real app is not affected).
+# When `TAURI_SIGNING_PRIVATE_KEY` is provided (release.yml), also create signed updater artifacts (.app.tar.gz + .sig).
 CONFIG_ARGS=()
 if [ -n "${KINIGE_IDENTIFIER:-}" ]; then
-  CONFIG_ARGS=(--config "{\"identifier\":\"${KINIGE_IDENTIFIER}\"}")
+  CONFIG_ARGS+=(--config "{\"identifier\":\"${KINIGE_IDENTIFIER}\"}")
+fi
+if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  CONFIG_ARGS+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
 fi
 # The screens driver (KINIG-92, ADR-0016): the cargo feature goes together with the web half (`KINIGE_SCREENS_DRIVER=1`, read by
 # `web/vite.config.ts` in the `beforeBuildCommand`). Off by default; `src-tauri/build.rs` refuses it without KINIGE_ALLOW_SCREENS_DRIVER=1.

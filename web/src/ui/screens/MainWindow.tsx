@@ -21,6 +21,7 @@ import { MainWindowView } from "./MainWindowView";
 import { useAttachments } from "./useAttachments";
 import { useCardReactions } from "./useCardReactions";
 import { useChatDialog } from "./useChatDialog";
+import { useDailyComfort } from "./useDailyComfort";
 import { useDetails } from "./useDetails";
 import { useComposerDraft } from "./useComposerDraft";
 import { type FocusTarget, useFeed } from "./useFeed";
@@ -137,6 +138,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     sidebarCollapsed: settings.sidebarCollapsed,
     toggleCollapsed: prefs.toggleCollapsed,
     onFocus: focusOn,
+    onReread: bumpMutations,
     inbox: { chat: list.chats.find((c) => c.isInbox), name: t("chat.inbox") },
   });
   // An entry from the access log (the "Settings" window) is opened in this window's feed.
@@ -189,9 +191,17 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     },
     [api],
   );
+  const jumpInChat = useCallback((messageId: string) => {
+    if (selected !== null) { setTag(null); focusOn({ chatId: selected, messageId, terms: [], nonce: 0 }); }
+  }, [selected, focusOn]);
+  const comfort = useDailyComfort({
+    api, selected, searchOpen: search.open, scrollTo: feed.scrollTo, language, mutations,
+    onMutated: bumpMutations, onRefreshFeed: restartFeed, onJumpInChat: jumpInChat, onOpenEntry: openEntry, onError: setComposerError,
+  });
   const power = useFeedPowerFeatures({
     api, selected, today: feed.today, language, messages: feed.messages, deletedIds: feed.ui.deletedIds,
-    moveTargets, baseActions: feed.actions, onReplyToMessage: startReplyToMessage,
+    moveTargets, baseActions: feed.actions, onReplyToMessage: startReplyToMessage, onTogglePin: comfort.togglePin,
+    onRecordReread: comfort.recordReread, onCloseSmartView: comfort.closeSmartView,
     onOpenLink: openLink, onClearSearch: search.clear, onClearTag: () => setTag(null),
     onRefreshFeed: restartFeed, onRefreshChats: refreshChats, onMutated: bumpMutations,
     onOpenEntry: openEntry, onFocus: focusOn, onError: setComposerError,
@@ -245,25 +255,12 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       searchResults={
         search.open ? (
           <SearchResults
-            listId={search.listId}
-            query={search.query}
-            chats={search.results.chats}
-            hits={search.results.hits}
-            hasMore={search.results.hasMore}
-            loading={search.results.loading}
-            searched={search.results.searched}
-            error={search.results.error}
-            today={feed.today}
-            language={language}
-            filters={search.filters}
-            onFiltersChange={search.setFilters}
-            canScopeChat={selected !== null}
-            onPickDate={setDatePick}
-            activeIndex={search.results.activeIndex}
-            onActiveChange={search.results.setActiveIndex}
-            onOpenChat={search.openChat}
-            onOpenHit={search.openHit}
-            onLoadMore={search.loadMore}
+            listId={search.listId} query={search.query} chats={search.results.chats} hits={search.results.hits}
+            hasMore={search.results.hasMore} loading={search.results.loading} searched={search.results.searched}
+            error={search.results.error} today={feed.today} language={language} filters={search.filters}
+            onFiltersChange={search.setFilters} canScopeChat={selected !== null} onPickDate={setDatePick}
+            activeIndex={search.results.activeIndex} onActiveChange={search.results.setActiveIndex}
+            onOpenChat={search.openChat} onOpenHit={search.openHit} onLoadMore={search.loadMore}
           />
         ) : undefined
       }
@@ -278,7 +275,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       moveTargets={moveTargets}
       drag={{ onDragStart: drag.begin, dropTargetId: drag.overChatId, ghost: drag.ghost }}
       selectedChatId={selected}
-      onSelectChat={(id) => void select(id)}
+      onSelectChat={(id) => { comfort.closeSmartView(); void select(id); }}
       sidebar={{
         collapsed: settings.sidebarCollapsed,
         onToggleCollapsed: prefs.toggleCollapsed,
@@ -286,8 +283,11 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
         onChatAction: chatMenu.chatAction,
         onChatColor: chatMenu.chatColor,
         trashCount: list.trashCount,
-        onOpenTrash: () => void select(null),
+        onOpenTrash: () => { comfort.closeSmartView(); void select(null); },
+        smartNav: comfort.smartNav,
       }}
+      pinnedBar={comfort.pinnedBar}
+      smartView={comfort.smartView}
       messages={feed.messages}
       today={feed.today}
       feedUi={feed.ui}
@@ -317,7 +317,11 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
               node: (
                 <OnThisDayCard
                   card={onThisDay.card}
-                  onOpen={(messageId) => openEntry(INBOX_ID, messageId)}
+                  onOpen={(messageId) => {
+                    const hit = onThisDay.card?.years.flatMap((y) => y.entries).find((e) => e.message.id === messageId);
+                    if (hit) comfort.recordReread(hit.message.journalDate);
+                    openEntry(INBOX_ID, messageId);
+                  }}
                   onReply={startReply}
                   onDismiss={hideCard}
                   onReact={reactOnCard}
@@ -371,7 +375,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
           ) : null}
           <DetailsHost details={details} />
           {stickers.overlay}
-          {about !== null ? <AboutDialog title={about} onClose={() => setAbout(null)} /> : null}
+          {about !== null ? <AboutDialog title={about} updater={comfort.aboutUpdater} onClose={() => setAbout(null)} /> : null}
           <DateDialogs
             language={language}
             today={feed.today}

@@ -167,6 +167,7 @@ export const FeedRow = memo(function FeedRow({
         isTask={message.isTask}
         taskDone={message.taskDoneAt != null}
         favorite={message.favoriteAt != null}
+        pinned={message.pinnedAt != null}
         byAgent={message.origin === "agent"}
         readOnly={message.readOnly}
         quote={quote}
@@ -216,6 +217,7 @@ function messageHandlers(actions: FeedActions, id: string, hasRevisions: boolean
     onToggleTask: (on: boolean) => actions.onToggleTask(id, on),
     onToggleDone: (done: boolean) => actions.onToggleDone(id, done),
     onToggleFavorite: (on: boolean) => actions.onToggleFavorite(id, on),
+    onTogglePin: actions.onTogglePin ? (on: boolean) => actions.onTogglePin?.(id, on) : undefined,
     onReact: actions.onReact ? (emoji: string, on: boolean) => actions.onReact?.(id, emoji, on) : undefined,
     onChangeDate: () => actions.onChangeDate(id),
     onReply: actions.onReply ? () => actions.onReply?.(id) : undefined,

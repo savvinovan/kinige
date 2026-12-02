@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline } from "../composer/markdownEdit";
 
 interface MessageEditorProps {
   /** The entry's source Markdown: the field's initial text. */
@@ -39,9 +40,24 @@ export function MessageEditor({ initial, onSave, onCancel }: MessageEditorProps)
       onCancel();
       return;
     }
-    if (event.key !== "Enter" || event.shiftKey) return;
-    // IME (Russian layout, dictation): Enter confirms the input, it does not save.
+    // IME (Russian layout, dictation): never hijack keys while composing.
     if (event.nativeEvent.isComposing) return;
+    const field = event.currentTarget;
+    const shortcut = applyMarkdownShortcut(field.value, field.selectionStart, field.selectionEnd, event);
+    if (shortcut) {
+      event.preventDefault();
+      applyTextareaEdit(field, shortcut, setValue);
+      return;
+    }
+    if (event.key === "Enter" && event.shiftKey) {
+      const listEdit = continueListOnNewline(field.value, field.selectionStart, field.selectionEnd);
+      if (listEdit) {
+        event.preventDefault();
+        applyTextareaEdit(field, listEdit, setValue);
+      }
+      return;
+    }
+    if (event.key !== "Enter") return;
     event.preventDefault();
     if (value.trim() !== "") onSave(value);
   };

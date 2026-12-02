@@ -113,6 +113,7 @@ impl Store {
                 return Ok(Some(ForestTarget {
                     chat_id,
                     message_id,
+                    journal_date: Some(journal_date),
                 }));
             }
             let nearest_day: Option<String> = conn
@@ -141,6 +142,7 @@ impl Store {
                 first_message_on_day(conn, &chat_id, &day)?.map(|message_id| ForestTarget {
                     chat_id,
                     message_id,
+                    journal_date: Some(day),
                 }),
             )
         })
@@ -196,7 +198,7 @@ impl Store {
             let target = u64::try_from(entropy % u128::from(total_u64)).unwrap_or(0);
             let mut stmt = tx
                 .prepare(&format!(
-                    "SELECT m.chat_id, m.id, {weight_expr} FROM message m \
+                    "SELECT m.chat_id, m.id, {weight_expr}, m.journal_date FROM message m \
                      JOIN chat c ON c.id = m.chat_id \
                      WHERE m.deleted_at IS NULL AND c.deleted_at IS NULL \
                      AND (?1 IS NULL OR m.chat_id = ?1) \
@@ -212,7 +214,12 @@ impl Store {
                 if acc > target {
                     let chat_id: String = row.get(0).map_err(read_err)?;
                     let message_id: String = row.get(1).map_err(read_err)?;
-                    return Ok(Some(ForestTarget { chat_id, message_id }));
+                    let journal_date: Option<String> = row.get(3).ok();
+                    return Ok(Some(ForestTarget {
+                        chat_id,
+                        message_id,
+                        journal_date,
+                    }));
                 }
             }
             Ok(None)
