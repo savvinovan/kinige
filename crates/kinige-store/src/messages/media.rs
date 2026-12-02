@@ -43,7 +43,12 @@ impl Store {
             }
             let (media_count, files_count, voice_count) =
                 attachment_counts(conn, chat_id.as_deref())?;
-            let (link_items_all, links_count) = collect_links(conn, chat_id.as_deref(), clamped)?;
+            let (link_items_all, links_count) = collect_links(
+                conn,
+                chat_id.as_deref(),
+                clamped,
+                kind == SharedMediaKind::Links,
+            )?;
             let counts = SharedMediaCounts {
                 media: media_count,
                 files: files_count,
@@ -198,6 +203,7 @@ fn collect_links(
     conn: &Connection,
     chat_id: Option<&str>,
     limit: u32,
+    collect_items: bool,
 ) -> Result<(Vec<SharedMediaItem>, i64), StoreError> {
     let mut stmt = conn
         .prepare(
@@ -218,11 +224,15 @@ fn collect_links(
         .map_err(read_err)?;
     let mut items = Vec::new();
     let mut total = 0i64;
-    let cap = limit as usize + 1;
+    let cap = if collect_items { limit as usize + 1 } else { 0 };
     while let Some(row) = rows.next().map_err(read_err)? {
         let body_md: String = row.get(9).map_err(read_err)?;
         let urls = extract_urls(&body_md);
         if urls.is_empty() {
+            continue;
+        }
+        if items.len() >= cap {
+            total += urls.len() as i64;
             continue;
         }
         let message_id: String = row.get(0).map_err(read_err)?;

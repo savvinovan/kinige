@@ -4,13 +4,34 @@ import { Icon } from "../icons/Icon";
 import { useLinkPreviewContext } from "./LinkPreviewContext";
 import "./link-preview.css";
 
-const FIRST_URL_RE = /(?:^|[^a-zA-Z0-9_])(https?:\/\/[^\s<>"'`)]+)/i;
+const FIRST_URL_RE = /(?:^|[^a-zA-Z0-9_])(https?:\/\/[^\s<>"'`]+)/i;
+
+function trimBalancedParens(raw: string): string {
+  let out = raw;
+  while (out.length > 0) {
+    const last = out[out.length - 1];
+    if (last === "." || last === "," || last === ";" || last === ":" || last === "!" || last === "?" || last === "]" || last === "}") {
+      out = out.slice(0, -1);
+    } else if (last === ")") {
+      const opens = (out.match(/\(/g) ?? []).length;
+      const closes = (out.match(/\)/g) ?? []).length;
+      if (closes > opens) out = out.slice(0, -1);
+      else break;
+    } else {
+      break;
+    }
+  }
+  return out;
+}
 
 function firstHttpUrl(markdown: string): string | null {
-  const withoutCode = markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
+  const withoutCode = markdown
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/~~~[\s\S]*?~~~/g, "")
+    .replace(/`[^`]*`/g, "");
   const match = withoutCode.match(FIRST_URL_RE);
   if (!match?.[1]) return null;
-  const cleaned = match[1].replace(/[.,;:!?\]}]+$/, "");
+  const cleaned = trimBalancedParens(match[1]);
   try {
     const parsed = new URL(cleaned);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
@@ -65,7 +86,7 @@ export function LinkPreviewCard({ markdown, onOpenLink }: LinkPreviewCardProps) 
     <button
       type="button"
       className="link-preview"
-      onClick={() => onOpenLink?.(preview.url)}
+      onClick={() => onOpenLink?.(url)}
     >
       <span className="link-preview__site">
         <Icon name="link" />

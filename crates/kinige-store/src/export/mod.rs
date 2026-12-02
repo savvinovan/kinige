@@ -15,6 +15,7 @@
 mod apply;
 mod attachments;
 mod reader;
+mod sync_merge;
 mod writer;
 
 use crate::StoreError;
@@ -223,15 +224,17 @@ pub(crate) fn safe_ext(filename: &str) -> String {
 pub(crate) fn unique_export_dir(dest_dir: &Path, date_str: &str) -> Result<PathBuf, StoreError> {
     let base = format!("kinige-export-{date_str}");
     let first = dest_dir.join(&base);
-    if !first.exists() {
-        fs::create_dir(&first).map_err(|_| StoreError::ExportWriteFailed)?;
-        return Ok(first);
+    match fs::create_dir(&first) {
+        Ok(()) => return Ok(first),
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(_) => return Err(StoreError::ExportWriteFailed),
     }
     for n in 2..=999u32 {
         let candidate = dest_dir.join(format!("{base}-{n}"));
-        if !candidate.exists() {
-            fs::create_dir(&candidate).map_err(|_| StoreError::ExportWriteFailed)?;
-            return Ok(candidate);
+        match fs::create_dir(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return Err(StoreError::ExportWriteFailed),
         }
     }
     Err(StoreError::ExportWriteFailed)

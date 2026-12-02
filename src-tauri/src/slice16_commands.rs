@@ -10,7 +10,7 @@ use kinige_domain::{
 };
 use kinige_store::{Now, Store};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -23,13 +23,18 @@ pub struct ExportImportSession(Mutex<Option<PathBuf>>);
 
 impl ExportImportSession {
     fn set(&self, path: PathBuf) {
-        if let Ok(mut guard) = self.0.lock() {
-            *guard = Some(path);
-        }
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(path);
     }
 
-    fn take(&self) -> Option<PathBuf> {
-        self.0.lock().ok().and_then(|mut g| g.take())
+    fn peek(&self) -> Option<PathBuf> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn clear(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
 
@@ -70,6 +75,7 @@ pub fn inspect_journal_export<R: Runtime>(
 }
 
 /// Imports the previously inspected Kinige export folder in `restore`, `merge`, or `copy` mode (PRD §16).
+/// Session stays valid on failure (e.g. `ExportRestoreNotEmpty`) so the user can switch mode and retry.
 #[tauri::command(async)]
 pub fn import_journal_export<R: Runtime>(
     app: AppHandle<R>,
@@ -77,12 +83,13 @@ pub fn import_journal_export<R: Runtime>(
     session: State<'_, ExportImportSession>,
     mode: ExportImportMode,
 ) -> ApiResult<ExportImportReport> {
-    let Some(path) = session.take() else {
+    let Some(path) = session.peek() else {
         return Err(ErrorCode::ImportSessionExpired.into());
     };
     let report = store
         .import_journal_export(&path, mode, &Now::system())
         .map_err(api)?;
+    session.clear();
     crate::tray::refresh(&app);
     Ok(report)
 }
@@ -122,23 +129,30 @@ pub fn rename_tag<R: Runtime>(
 }
 
 /// Turns opt-in client-side link previews on or off from the Settings window (PRD §2.3).
+/// Turning off clears the local preview cache as well.
 #[tauri::command(async)]
 pub fn set_link_previews<R: Runtime>(
     app: AppHandle<R>,
     store: State<'_, Store>,
+    cache: State<'_, LinkPreviewCache>,
     enabled: bool,
 ) -> ApiResult<()> {
     store.set_link_previews(enabled).map_err(api)?;
+    if !enabled {
+        cache.clear(store.data_dir());
+    }
     notify_changed(&app);
     Ok(())
 }
 
-/// Clears the local cached link previews file (`<data_dir>/link-previews.json`).
+/// Clears the local cached link previews file (`<data_dir>/link-previews.json`) and notifies windows.
 #[tauri::command(async)]
-pub fn clear_link_preview_cache(
+pub fn clear_link_preview_cache<R: Runtime>(
+    app: AppHandle<R>,
     store: State<'_, Store>,
     cache: State<'_, LinkPreviewCache>,
 ) -> ApiResult<()> {
     cache.clear(store.data_dir());
+    notify_changed(&app);
     Ok(())
 }

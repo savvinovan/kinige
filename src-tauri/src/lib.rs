@@ -19,6 +19,7 @@ pub mod guard;
 pub mod hotkeys;
 pub mod import;
 pub mod link_preview;
+mod link_preview_cache;
 pub mod logging;
 pub mod main_window;
 pub mod media_protocol;

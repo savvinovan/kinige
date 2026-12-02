@@ -95,7 +95,7 @@ impl Store {
             });
         }
         let now = now.clone();
-        self.write_with_sync(move |conn, keys| {
+        let report = self.write_with_sync(move |conn, keys| {
             let tx = begin(conn)?;
             let ids: Vec<String> = {
                 let mut stmt = tx
@@ -126,14 +126,33 @@ impl Store {
                 let Some(new_body) = rename_tag_in_body(&loaded.columns.body_md, &from, &to) else {
                     continue;
                 };
-                if edit_body(&tx, keys, &loaded, &new_body, &now).is_err() {
-                    skipped += 1;
-                    continue;
+                tx.execute_batch("SAVEPOINT tag_rename_entry")
+                    .map_err(write_err)?;
+                match edit_body(&tx, keys, &loaded, &new_body, &now) {
+                    Ok(()) => {
+                        tx.execute_batch("RELEASE tag_rename_entry")
+                            .map_err(write_err)?;
+                        updated += 1;
+                    }
+                    Err(StoreError::ReadOnly | StoreError::TooLarge) => {
+                        tx.execute_batch("ROLLBACK TO tag_rename_entry; RELEASE tag_rename_entry")
+                            .map_err(write_err)?;
+                        skipped += 1;
+                    }
+                    Err(err) => {
+                        let _ = tx.execute_batch(
+                            "ROLLBACK TO tag_rename_entry; RELEASE tag_rename_entry",
+                        );
+                        return Err(err);
+                    }
                 }
-                updated += 1;
             }
             tx.commit().map_err(write_err)?;
             Ok(TagRenameReport { updated, skipped })
-        })
+        })?;
+        if report.updated > 0 {
+            self.wake_mirror();
+        }
+        Ok(report)
     }
 }

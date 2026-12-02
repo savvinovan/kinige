@@ -17,7 +17,7 @@
    - Wired directly to the `"Export"` item in `ProfileMenu` (`ExportDialog` with Export / Import tabs and the PRD §16 plain-text warning).
 
 2. **Shared Media / Files / Links / Voice Panel**
-   - `list_shared_media(chat_id: Option<String>, kind: SharedMediaKind, limit: u32) -> SharedMediaPage` returns live items for `media` (photos/GIFs/stickers, preserving spoiler flags), `files`, `voice`, or `links` (extracted from message Markdown), together with per-tab counts across either the current chat or all chats.
+   - `list_shared_media(chat_id: Option<String>, kind: SharedMediaKind, limit: u32) -> SharedMediaPage` returns live items for `media` (photos/GIFs, stickers excluded, preserving spoiler flags), `files`, `voice`, or `links` (extracted from message Markdown), together with per-tab counts across either the current chat or all chats.
    - Accessible from a new toolbar button in `ChatTopBar`; opens a side drawer (`SharedMediaDrawer`) with scope toggle ("This chat" / "All chats"), 4 tabs with counts, thumbnail grid (with spoiler blur cover), file/voice/link lists, and click-to-jump / Lightbox actions.
 
 3. **Tag Explorer & Bulk Tag Rename / Merge**

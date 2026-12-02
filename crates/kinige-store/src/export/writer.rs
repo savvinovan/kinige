@@ -71,6 +71,10 @@ fn write_export_tree(
             missing_files += 1;
             continue;
         };
+        if !kinige_domain::attachment::is_hex64(&att.sha256) {
+            missing_files += 1;
+            continue;
+        }
         let ext = safe_ext(&att.filename);
         let rel = format!("attachments/{}.{ext}", att.sha256);
         let dst = export_dir.join(&rel);

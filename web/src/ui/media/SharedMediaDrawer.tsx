@@ -4,6 +4,7 @@ import type { SharedMediaItem } from "../../api/generated/SharedMediaItem";
 import type { SharedMediaKind } from "../../api/generated/SharedMediaKind";
 import type { SharedMediaPage } from "../../api/generated/SharedMediaPage";
 import { useLanguage } from "../../i18n/I18n";
+import { formatSize } from "../attachments/formatSize";
 import { useMediaUrl } from "../attachments/mediaUrl";
 import { IconButton } from "../controls/IconButton";
 import { longDay } from "../forest/forestText";
@@ -26,12 +27,6 @@ export interface SharedMediaDrawerProps {
 }
 
 const TABS: readonly SharedMediaKind[] = ["media", "files", "links", "voice"];
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function formatDuration(ms: number | null): string {
   if (ms === null || ms < 0) return "0:00";
@@ -193,7 +188,7 @@ export function SharedMediaDrawer({
                         </span>
                       ) : null}
                       {kind === "files" && item.attachment ? (
-                        <span>{formatBytes(item.attachment.byteSize)}</span>
+                        <span>{formatSize(item.attachment.byteSize, language)}</span>
                       ) : null}
                       <span>{longDay(item.journalDate, language)}</span>
                     </span>

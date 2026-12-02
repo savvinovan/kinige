@@ -115,13 +115,13 @@ export function useSlice16({
   }, [extras, tagsKey]);
 
   useEffect(() => {
-    if (!tagsOpen) return;
+    if (!tagsOpen || exportOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setTagsOpen(false);
+      if (event.key === "Escape" && !event.defaultPrevented) setTagsOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tagsOpen]);
+  }, [tagsOpen, exportOpen]);
 
   const openTags = useCallback(() => {
     closeSmartView();
@@ -131,18 +131,42 @@ export function useSlice16({
 
   const closeTags = useCallback(() => setTagsOpen(false), []);
 
-  // ---- Link Previews (session-memoized per URL when enabled) ----
+  // ---- Link Previews (bounded session-memoized per URL; cleared on settings/cache change) ----
   const previewCacheRef = useRef(new Map<string, Promise<LinkPreview | null>>());
+  const [previewEpoch, setPreviewEpoch] = useState(0);
+  useEffect(() => {
+    previewCacheRef.current.clear();
+  }, [linkPreviewsEnabled]);
+  useEffect(() => {
+    if (!api.onSettingsChanged) return;
+    let active = true;
+    const off = api.onSettingsChanged(() => {
+      if (!active) return;
+      previewCacheRef.current.clear();
+      setPreviewEpoch((n) => n + 1);
+    });
+    return () => {
+      active = false;
+      void off.then((unlisten) => unlisten());
+    };
+  }, [api]);
+
   const fetchPreview = useCallback(
     (url: string): Promise<LinkPreview | null> => {
       if (!linkPreviewsEnabled || !extras) return Promise.resolve(null);
       const cached = previewCacheRef.current.get(url);
       if (cached) return cached;
+      if (previewCacheRef.current.size >= 500) {
+        const oldest = previewCacheRef.current.keys().next().value;
+        if (oldest !== undefined) previewCacheRef.current.delete(oldest);
+      }
       const promise = extras.fetchLinkPreview(url).catch(() => null);
       previewCacheRef.current.set(url, promise);
       return promise;
     },
-    [extras, linkPreviewsEnabled],
+    // `previewEpoch` intentionally invalidates callbacks after a settings/cache clear.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [extras, linkPreviewsEnabled, previewEpoch],
   );
   const linkPreview = useMemo<LinkPreviewContextValue>(
     () => ({ enabled: linkPreviewsEnabled, fetchPreview }),
