@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "../../api/generated/Language";
 import type { MessageRevisionView } from "../../api/generated/MessageRevisionView";
@@ -16,6 +16,7 @@ interface RevisionHistoryModalProps {
   restoringId?: string | null;
   readOnly?: boolean;
   error?: string;
+  onOpenLink?: (url: string) => void;
   onRestore: (revision: MessageRevisionView) => void;
   onClose: () => void;
 }
@@ -44,10 +45,19 @@ export function RevisionHistoryModal({
   restoringId = null,
   readOnly = false,
   error,
+  onOpenLink,
   onRestore,
   onClose,
 }: RevisionHistoryModalProps) {
   const { t } = useTranslation();
+  const handleLinkClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest("a");
+    if (!link) return;
+    event.preventDefault();
+    const href = link.getAttribute("href");
+    if (event.type === "click" && href) onOpenLink?.(href);
+  };
   const taskLabels = useMemo(
     () => ({ done: t("message.taskDone"), todo: t("message.taskTodo"), item: t("message.taskItem") }),
     [t],
@@ -79,7 +89,12 @@ export function RevisionHistoryModal({
           <header className="revision-card__header">
             <span className="revision-card__badge revision-card__badge--current">{t("history.current")}</span>
           </header>
-          <div className="revision-card__body markdown" dangerouslySetInnerHTML={{ __html: currentHtml }} />
+          <div
+            className="revision-card__body markdown"
+            onClick={handleLinkClick}
+            onAuxClick={handleLinkClick}
+            dangerouslySetInnerHTML={{ __html: currentHtml }}
+          />
         </article>
 
         {loading ? (
@@ -107,7 +122,12 @@ export function RevisionHistoryModal({
                     {thisBusy ? t("history.restoring") : t("history.restore")}
                   </Button>
                 </header>
-                <div className="revision-card__body markdown" dangerouslySetInnerHTML={{ __html: html }} />
+                <div
+                  className="revision-card__body markdown"
+                  onClick={handleLinkClick}
+                  onAuxClick={handleLinkClick}
+                  dangerouslySetInnerHTML={{ __html: html }}
+                />
               </article>
             );
           })

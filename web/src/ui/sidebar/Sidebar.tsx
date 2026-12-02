@@ -158,6 +158,7 @@ export function Sidebar({
           onOpenImport={onOpenImport}
           onOpenAbout={onOpenAbout}
           forestMenu={forestMenu}
+          onRandomEntry={onRandomEntry}
           onSearch={search?.onRailClick}
           dropTargetId={dropTargetId}
         />

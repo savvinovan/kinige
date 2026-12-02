@@ -13,6 +13,7 @@ interface SelectionBarProps {
   canCopy: boolean;
   copied?: boolean;
   busy?: boolean;
+  error?: string;
   onMoveTo: (chatId: string) => void;
   onCopy: () => void;
   onDelete: () => void;
@@ -31,6 +32,7 @@ export function SelectionBar({
   canCopy,
   copied = false,
   busy = false,
+  error,
   onMoveTo,
   onCopy,
   onDelete,
@@ -50,6 +52,11 @@ export function SelectionBar({
 
   return (
     <div className="selection-bar-wrap">
+      {error ? (
+        <p className="selection-bar__error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="selection-bar" role="toolbar" aria-label={t("selection.bar")}>
         <div className="selection-bar__left">
           <IconButton icon="close" label={t("selection.cancel")} onClick={onCancel} />

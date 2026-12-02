@@ -157,6 +157,18 @@ impl Store {
         let entropy = Uuid::new_v4().as_u128();
         self.read(move |conn| {
             let tx = conn.unchecked_transaction().map_err(read_err)?;
+            if let Some(ref cid) = filter_chat {
+                let exists: bool = tx
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM chat WHERE id = ?1 AND deleted_at IS NULL)",
+                        [cid],
+                        |r| r.get(0),
+                    )
+                    .map_err(read_err)?;
+                if !exists {
+                    return Err(StoreError::ChatNotFound);
+                }
+            }
             let weight_expr = format!(
                 "CASE WHEN m.favorite_at IS NOT NULL OR EXISTS(\
                  SELECT 1 FROM attachment a \
@@ -181,7 +193,7 @@ impl Store {
             if total_u64 == 0 {
                 return Ok(None);
             }
-            let target = (entropy % u128::from(total_u64)) as u64;
+            let target = u64::try_from(entropy % u128::from(total_u64)).unwrap_or(0);
             let mut stmt = tx
                 .prepare(&format!(
                     "SELECT m.chat_id, m.id, {weight_expr} FROM message m \

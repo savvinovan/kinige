@@ -183,9 +183,16 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     changeReply, refreshReply, clearDraft, planDraft, appendSent: feed.appendSent, refreshChats,
     setComposerError, dismissCard: onThisDay.dismiss, onDismissed: () => setToBottom((count) => count + 1),
   });
+  const openLink = useCallback(
+    (url: string) => {
+      api.openExternalUrl(url).catch((reason: unknown) => setComposerError(errorCode(reason)));
+    },
+    [api],
+  );
   const power = useFeedPowerFeatures({
     api, selected, today: feed.today, language, messages: feed.messages, deletedIds: feed.ui.deletedIds,
     moveTargets, baseActions: feed.actions, onReplyToMessage: startReplyToMessage,
+    onOpenLink: openLink, onClearSearch: search.clear, onClearTag: () => setTag(null),
     onRefreshFeed: restartFeed, onRefreshChats: refreshChats, onMutated: bumpMutations,
     onOpenEntry: openEntry, onFocus: focusOn, onError: setComposerError,
   });
@@ -207,13 +214,6 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
   const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError });
 
   // The handlers below go down to the feed's plates; they stay the same between renders so that the plates are not redrawn.
-  const openLink = useCallback(
-    (url: string) => {
-      api.openExternalUrl(url).catch((reason: unknown) => setComposerError(errorCode(reason)));
-    },
-    [api],
-  );
-
   const openReply = useCallback(
     (quote: ReplyTo) => {
       if (quote.chatId !== null) openEntry(quote.chatId, quote.id);

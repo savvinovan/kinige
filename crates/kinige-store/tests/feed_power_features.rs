@@ -83,7 +83,7 @@ fn batch_move_moves_entries_atomically_and_rejects_bad_chat_or_trashed_entry() {
     // Non-existent target chat is rejected.
     let err = store
         .move_messages(
-            &[m1.id.clone()],
+            std::slice::from_ref(&m1.id),
             "00000000-0000-4000-8000-000000000099",
             &at(1_700_000_005_000),
         )
@@ -237,8 +237,154 @@ fn date_jump_target_and_random_entry_resolve_expected_live_entries() {
         Err(StoreError::ChatNotFound)
     ));
 
-    // Random entry returns one of the live entries.
+    // Random entry returns one of the live entries and rejects unknown chat UUIDs.
     let picked = store.random_entry(Some(INBOX_ID)).unwrap().unwrap();
     assert_eq!(picked.chat_id, INBOX_ID);
     assert!(picked.message_id == m_oct10.id || picked.message_id == m_oct20.id);
+    assert!(matches!(
+        store.random_entry(Some("00000000-0000-4000-8000-000000000099")),
+        Err(StoreError::ChatNotFound)
+    ));
+}
+
+#[test]
+fn batch_ops_mark_mirror_dirty_roll_back_on_read_only_and_cancel_purge_on_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let work = store
+        .create_chat("Work", None, &at(1_700_000_000_000))
+        .unwrap();
+    let m1 = store
+        .send_message(INBOX_ID, "writable", &at(1_700_000_001_000))
+        .unwrap();
+    let m2 = store
+        .send_message(INBOX_ID, "future-sv", &at(1_700_000_002_000))
+        .unwrap();
+
+    // Mark m2 as having an unsupported future schema version so it is read-only.
+    let conn = raw(dir.path());
+    let future_hlc =
+        r#"{"body":{"h":"0000000000001-00000-5f0c3e2a-9b1d-4c7e-8a64-0d2f1b3c4e5f","sv":99}}"#;
+    conn.execute(
+        "UPDATE message SET hlc_json = ?1, schema_version = 99 WHERE id = ?2",
+        (future_hlc, &m2.id),
+    )
+    .unwrap();
+
+    // Batch delete containing a read-only entry rolls back m1 too.
+    let err = store
+        .delete_messages(&[m1.id.clone(), m2.id.clone()], &at(1_700_000_003_000))
+        .unwrap_err();
+    assert!(matches!(err, StoreError::ReadOnly));
+    assert_eq!(
+        store
+            .list_messages_page(INBOX_ID, PageAt::Latest, 20, None, &at(1_700_000_004_000))
+            .unwrap()
+            .messages
+            .len(),
+        2
+    );
+
+    // Batch move marks both old and new (chat_id, journal_date) dirty and sets placement_base for server-known entries.
+    conn.execute("DELETE FROM mirror_dirty", []).unwrap();
+    conn.execute(
+        "UPDATE message SET server_known = 1 WHERE id = ?1",
+        [&m1.id],
+    )
+    .unwrap();
+    assert_eq!(
+        store
+            .move_messages(
+                std::slice::from_ref(&m1.id),
+                &work.id,
+                &at(1_700_000_005_000)
+            )
+            .unwrap(),
+        1
+    );
+    let dirty_chats: Vec<String> = {
+        let mut s = conn
+            .prepare("SELECT chat_id FROM mirror_dirty ORDER BY chat_id")
+            .unwrap();
+        s.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert!(dirty_chats.contains(&INBOX_ID.to_string()));
+    assert!(dirty_chats.contains(&work.id));
+    let placement_base: Option<String> = conn
+        .query_row(
+            "SELECT placement_base FROM message WHERE id = ?1",
+            [&m1.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(placement_base.is_some());
+
+    // Batch delete + pending sync_purge_request -> restore_messages cancels the purge request.
+    assert_eq!(
+        store
+            .delete_messages(std::slice::from_ref(&m1.id), &at(1_700_000_006_000))
+            .unwrap(),
+        1
+    );
+    conn.execute(
+        "INSERT OR IGNORE INTO sync_purge_request(entity, entity_id) VALUES ('message', ?1)",
+        [&m1.id],
+    )
+    .unwrap();
+    assert_eq!(
+        store
+            .restore_messages(std::slice::from_ref(&m1.id), &at(1_700_000_007_000))
+            .unwrap(),
+        1
+    );
+    let remaining_purge: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_purge_request WHERE entity_id = ?1",
+            [&m1.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(remaining_purge, 0);
+}
+
+#[test]
+fn revisions_include_conflicts_and_exclude_future_schema_versions_from_has_revisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let m = store
+        .send_message(INBOX_ID, "base", &at(1_700_000_000_000))
+        .unwrap();
+    let conn = raw(dir.path());
+
+    // Insert only a future-schema revision -> has_revisions stays None and list_message_revisions returns empty.
+    conn.execute(
+        "INSERT INTO message_revision(id, message_id, snapshot_json, saved_at, reason, hlc_json, server_known, schema_version, groups_raw) \
+         VALUES ('rev-future', ?1, '{\"g\":\"body\",\"sv\":99,\"raw\":\"{\\\"body_md\\\":\\\"future\\\"}\"}', 100, 'conflict', '{}', 0, 99, '{}')",
+        [&m.id],
+    )
+    .unwrap();
+    let page = store
+        .list_messages_page(INBOX_ID, PageAt::Latest, 20, None, &at(1_700_000_001_000))
+        .unwrap();
+    assert_eq!(page.messages[0].has_revisions, None);
+    assert!(store.list_message_revisions(&m.id).unwrap().is_empty());
+
+    // Insert a supported conflict revision -> has_revisions becomes Some(true) and it is returned.
+    conn.execute(
+        "INSERT INTO message_revision(id, message_id, snapshot_json, saved_at, reason, hlc_json, server_known, schema_version, groups_raw) \
+         VALUES ('rev-conflict', ?1, '{\"g\":\"body\",\"sv\":1,\"raw\":\"{\\\"body_md\\\":\\\"conflict text\\\"}\"}', 200, 'conflict', '{}', 0, 1, '{}')",
+        [&m.id],
+    )
+    .unwrap();
+    let page = store
+        .list_messages_page(INBOX_ID, PageAt::Latest, 20, None, &at(1_700_000_002_000))
+        .unwrap();
+    assert_eq!(page.messages[0].has_revisions, Some(true));
+    let revs = store.list_message_revisions(&m.id).unwrap();
+    assert_eq!(revs.len(), 1);
+    assert_eq!(revs[0].reason, "conflict");
+    assert_eq!(revs[0].body_md, "conflict text");
 }

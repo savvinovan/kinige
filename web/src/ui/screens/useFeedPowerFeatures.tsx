@@ -24,6 +24,9 @@ interface UseFeedPowerFeaturesOptions {
   moveTargets: readonly MoveTarget[];
   baseActions: FeedActions;
   onReplyToMessage: (message: FeedMessage) => void;
+  onOpenLink: (url: string) => void;
+  onClearSearch: () => void;
+  onClearTag: () => void;
   onRefreshFeed: () => Promise<void>;
   onRefreshChats: () => Promise<void>;
   onMutated: () => void;
@@ -38,6 +41,7 @@ interface ToastState {
 }
 
 interface HistoryState {
+  seq: number;
   messageId: string;
   currentBody: string;
   readOnly: boolean;
@@ -57,38 +61,36 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 /**
  * Orchestrates slice 14 main-window features:
- * 1. Telegram-style multi-select (batch delete with Undo toast, batch move, batch copy)
+ * 1. Telegram-style multi-select (batch delete with Undo toast, batch move, batch copy, inline error feedback)
  * 2. Reply to any live entry in the feed
- * 3. Version History modal with reversible restore
+ * 3. Version History modal with safe link interception and race-free reversible restore
  * 4. Jump to Date from day labels in the feed
  * 5. Weighted Random Entry (⌘R / Ctrl+R and profile menu)
  */
-export function useFeedPowerFeatures({
-  api,
-  selected,
-  today,
-  language,
-  messages,
-  deletedIds,
-  moveTargets,
-  baseActions,
-  onReplyToMessage,
-  onRefreshFeed,
-  onRefreshChats,
-  onMutated,
-  onOpenEntry,
-  onFocus,
-  onError,
-}: UseFeedPowerFeaturesOptions) {
+export function useFeedPowerFeatures(opts: UseFeedPowerFeaturesOptions) {
+  const { api, selected, today, language, messages, deletedIds, moveTargets, baseActions } = opts;
+  const { onReplyToMessage, onOpenLink, onClearSearch, onClearTag } = opts;
+  const { onRefreshFeed, onRefreshChats, onMutated, onOpenEntry, onFocus, onError } = opts;
   const { t } = useTranslation();
-  const selection = useSelection({ messages, chatId: selected, deletedIds });
+  const {
+    selectedIds,
+    active: selectionActive,
+    enter: enterSelection,
+    toggle: toggleSelection,
+    clear: clearSelectionIds,
+    selectedMessages,
+  } = useSelection({ messages, chatId: selected, deletedIds });
   const [busy, setBusy] = useState(false);
+  const [batchError, setBatchError] = useState<ErrorCode | null>(null);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [history, setHistory] = useState<HistoryState | null>(null);
   const [jumpDate, setJumpDate] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const historySeqRef = useRef(0);
+  const restoringRef = useRef(false);
+  const randomBusyRef = useRef(false);
 
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -108,24 +110,30 @@ export function useFeedPowerFeatures({
     toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }, []);
 
+  const clearSelection = useCallback(() => {
+    setBatchError(null);
+    clearSelectionIds();
+  }, [clearSelectionIds]);
+
   const handleBatchDelete = useCallback(async () => {
-    const ids = selection.selectedMessages.map((m) => m.id);
+    const ids = selectedMessages.map((m) => m.id);
     if (ids.length === 0 || busy) return;
     setBusy(true);
+    setBatchError(null);
     try {
       const deleted = await api.feedExtras.deleteMessages(ids);
-      selection.clear();
+      clearSelectionIds();
       if (deleted > 0) {
         onMutated();
         await Promise.all([onRefreshChats(), onRefreshFeed()]);
         showToast({ message: t("selection.deletedToast", { count: deleted }), undoIds: ids });
       }
     } catch (reason: unknown) {
-      onError(errorCode(reason));
+      setBatchError(errorCode(reason));
     } finally {
       setBusy(false);
     }
-  }, [api, busy, selection, onMutated, onRefreshChats, onRefreshFeed, showToast, t, onError]);
+  }, [api, busy, selectedMessages, clearSelectionIds, onMutated, onRefreshChats, onRefreshFeed, showToast, t]);
 
   const handleUndoDelete = useCallback(async () => {
     const ids = toast?.undoIds;
@@ -145,28 +153,29 @@ export function useFeedPowerFeatures({
 
   const handleBatchMove = useCallback(
     async (targetChatId: string) => {
-      const ids = selection.selectedMessages.map((m) => m.id);
+      const ids = selectedMessages.map((m) => m.id);
       if (ids.length === 0 || busy) return;
       setBusy(true);
+      setBatchError(null);
       try {
         const moved = await api.feedExtras.moveMessages(ids, targetChatId);
-        selection.clear();
+        clearSelectionIds();
         if (moved > 0) {
           onMutated();
           await Promise.all([onRefreshChats(), onRefreshFeed()]);
           showToast({ message: t("selection.movedToast", { count: moved }) });
         }
       } catch (reason: unknown) {
-        onError(errorCode(reason));
+        setBatchError(errorCode(reason));
       } finally {
         setBusy(false);
       }
     },
-    [api, busy, selection, onMutated, onRefreshChats, onRefreshFeed, showToast, t, onError],
+    [api, busy, selectedMessages, clearSelectionIds, onMutated, onRefreshChats, onRefreshFeed, showToast, t],
   );
 
   const handleBatchCopy = useCallback(async () => {
-    const text = selection.selectedMessages
+    const text = selectedMessages
       .map((m) => m.bodyMd.trim())
       .filter((s) => s.length > 0)
       .join("\n\n");
@@ -179,13 +188,16 @@ export function useFeedPowerFeatures({
     } catch {
       // Clipboard denied: keep selection open without crashing.
     }
-  }, [selection.selectedMessages]);
+  }, [selectedMessages]);
 
   const openHistory = useCallback(
     (messageId: string) => {
       const found = messagesRef.current.find((m) => m.id === messageId);
       if (!found) return;
+      const seq = (historySeqRef.current += 1);
+      restoringRef.current = false;
       setHistory({
+        seq,
         messageId,
         currentBody: found.bodyMd,
         readOnly: found.readOnly === true,
@@ -197,12 +209,10 @@ export function useFeedPowerFeatures({
       api.feedExtras
         .listMessageRevisions(messageId)
         .then((revisions) =>
-          setHistory((cur) => (cur && cur.messageId === messageId ? { ...cur, loading: false, revisions } : cur)),
+          setHistory((cur) => (cur && cur.seq === seq ? { ...cur, loading: false, revisions } : cur)),
         )
         .catch((reason: unknown) =>
-          setHistory((cur) =>
-            cur && cur.messageId === messageId ? { ...cur, loading: false, error: errorCode(reason) } : cur,
-          ),
+          setHistory((cur) => (cur && cur.seq === seq ? { ...cur, loading: false, error: errorCode(reason) } : cur)),
         );
     },
     [api],
@@ -210,48 +220,57 @@ export function useFeedPowerFeatures({
 
   const restoreRevision = useCallback(
     async (revision: MessageRevisionView) => {
-      if (!history || history.restoringId !== null) return;
-      const targetId = history.messageId;
-      setHistory((cur) => (cur ? { ...cur, restoringId: revision.id, error: null } : cur));
+      if (!history || restoringRef.current) return;
+      restoringRef.current = true;
+      const { seq, messageId: targetId } = history;
+      setHistory((cur) => (cur && cur.seq === seq ? { ...cur, restoringId: revision.id, error: null } : cur));
       try {
         const updated = await api.editMessage(targetId, revision.bodyMd);
         onMutated();
         await onRefreshFeed();
         const revisions = await api.feedExtras.listMessageRevisions(targetId);
         setHistory((cur) =>
-          cur && cur.messageId === targetId
+          cur && cur.seq === seq
             ? { ...cur, currentBody: updated.bodyMd, revisions, restoringId: null, error: null }
             : cur,
         );
       } catch (reason: unknown) {
         setHistory((cur) =>
-          cur && cur.messageId === targetId ? { ...cur, restoringId: null, error: errorCode(reason) } : cur,
+          cur && cur.seq === seq ? { ...cur, restoringId: null, error: errorCode(reason) } : cur,
         );
+      } finally {
+        restoringRef.current = false;
       }
     },
     [api, history, onMutated, onRefreshFeed],
   );
 
   const openRandomEntry = useCallback(async () => {
+    if (randomBusyRef.current) return;
+    randomBusyRef.current = true;
     try {
       const target = await api.feedExtras.getRandomEntry(null);
       if (!target) {
         showToast({ message: t("randomEntry.empty") });
         return;
       }
-      selection.clear();
+      clearSelection();
+      onClearSearch();
       onOpenEntry(target.chatId, target.messageId);
     } catch (reason: unknown) {
       onError(errorCode(reason));
+    } finally {
+      randomBusyRef.current = false;
     }
-  }, [api, selection, onOpenEntry, showToast, t, onError]);
+  }, [api, clearSelection, onClearSearch, onOpenEntry, showToast, t, onError]);
 
   // Global ⌘R / Ctrl+R shortcut for weighted random entry (PRD §2.3).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.code !== "KeyR") return;
       if (isEditableElement(event.target)) return;
-      if (document.querySelector(".modal")) return;
+      if (document.querySelector(".modal, [role='dialog'], [role='menu']")) return;
       event.preventDefault();
       void openRandomEntry();
     };
@@ -269,12 +288,13 @@ export function useFeedPowerFeatures({
           showToast({ message: t("jumpDate.empty") });
           return;
         }
+        onClearTag();
         onFocus({ chatId: target.chatId, messageId: target.messageId, terms: [], nonce: 0 });
       } catch (reason: unknown) {
         onError(errorCode(reason));
       }
     },
-    [api, selected, onFocus, showToast, t, onError],
+    [api, selected, onClearTag, onFocus, showToast, t, onError],
   );
 
   const feedActions: FeedActions = useMemo(
@@ -284,33 +304,45 @@ export function useFeedPowerFeatures({
         const found = messagesRef.current.find((m) => m.id === id);
         if (found) onReplyToMessage(found);
       },
-      onSelect: selection.enter,
+      onSelect: (id: string) => {
+        setBatchError(null);
+        enterSelection(id);
+      },
       onHistory: openHistory,
     }),
-    [baseActions, onReplyToMessage, selection.enter, openHistory],
+    [baseActions, onReplyToMessage, enterSelection, openHistory],
+  );
+
+  const handleToggleSelect = useCallback(
+    (id: string, shiftKey: boolean) => {
+      setBatchError(null);
+      toggleSelection(id, shiftKey);
+    },
+    [toggleSelection],
   );
 
   const feedSelection: FeedSelection = useMemo(
     () => ({
-      active: selection.active,
-      selectedIds: selection.selectedIds,
-      onToggle: selection.toggle,
+      active: selectionActive,
+      selectedIds,
+      onToggle: handleToggleSelect,
     }),
-    [selection.active, selection.selectedIds, selection.toggle],
+    [selectionActive, selectedIds, handleToggleSelect],
   );
 
-  const canCopy = selection.selectedMessages.some((m) => m.bodyMd.trim().length > 0);
-  const selectionBar: ReactNode = selection.active ? (
+  const canCopy = selectedMessages.some((m) => m.bodyMd.trim().length > 0);
+  const selectionBar: ReactNode = selectionActive ? (
     <SelectionBar
-      count={selection.selectedMessages.length}
+      count={selectedMessages.length}
       moveTargets={moveTargets}
       canCopy={canCopy}
       copied={copied}
       busy={busy}
+      error={batchError ? t(`error.${batchError}`) : undefined}
       onMoveTo={(chatId) => void handleBatchMove(chatId)}
       onCopy={() => void handleBatchCopy()}
       onDelete={() => void handleBatchDelete()}
-      onCancel={selection.clear}
+      onCancel={clearSelection}
     />
   ) : undefined;
 
@@ -325,8 +357,13 @@ export function useFeedPowerFeatures({
           restoringId={history.restoringId}
           readOnly={history.readOnly}
           error={history.error ? t(`error.${history.error}`) : undefined}
+          onOpenLink={onOpenLink}
           onRestore={(rev) => void restoreRevision(rev)}
-          onClose={() => setHistory(null)}
+          onClose={() => {
+            historySeqRef.current += 1;
+            restoringRef.current = false;
+            setHistory(null);
+          }}
         />
       ) : null}
       {jumpDate !== null ? (

@@ -12,15 +12,20 @@ describe("useSelection", () => {
     mockMessage({ id: "m2", bodyMd: "Second", createdAt: 200 }),
     mockMessage({ id: "m3", bodyMd: "Third", createdAt: 300 }),
     mockMessage({ id: "m4", bodyMd: "Fourth", createdAt: 400 }),
+    mockMessage({ id: "m5", bodyMd: "Future schema", createdAt: 500, readOnly: true }),
   ];
 
-  it("toggles entries, supports Shift+click contiguous range, skips deleted, and clears on Escape or chat switch", () => {
+  it("toggles entries, supports Shift+click range, excludes deleted/readOnly, and clears permanently on A -> B -> A chat switch", () => {
     const deletedIds = new Set(["m3"]);
     const { result, rerender } = renderHook(
       ({ chatId }: { chatId: string | null }) => useSelection({ messages, chatId, deletedIds }),
       { initialProps: { chatId: "chat-1" as string | null } },
     );
 
+    expect(result.current.active).toBe(false);
+
+    // Read-only entry cannot be selected.
+    act(() => result.current.enter("m5"));
     expect(result.current.active).toBe(false);
 
     act(() => result.current.enter("m1"));
@@ -37,10 +42,12 @@ describe("useSelection", () => {
     });
     expect(result.current.active).toBe(false);
 
-    // Re-select and switch chat -> clears automatically.
+    // Select in chat-1, switch to chat-2, then back to chat-1 -> selection stays cleared (never resurrects).
     act(() => result.current.enter("m2"));
     expect(result.current.active).toBe(true);
     rerender({ chatId: "chat-2" });
+    expect(result.current.active).toBe(false);
+    rerender({ chatId: "chat-1" });
     expect(result.current.active).toBe(false);
   });
 });

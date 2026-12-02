@@ -81,7 +81,7 @@ export const FeedRow = memo(function FeedRow({
     () => (actions ? messageHandlers(actions, id, message.hasRevisions === true) : undefined),
     [actions, id, message.hasRevisions],
   );
-  const selectable = onToggleSelect !== undefined && mode === "view";
+  const selectable = onToggleSelect !== undefined && mode === "view" && message.readOnly !== true;
   const handleRowClick = (event: MouseEvent<HTMLLIElement>) => {
     if (!selectable) return;
     if (selectionActive) {

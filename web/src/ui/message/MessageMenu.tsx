@@ -90,7 +90,7 @@ export function MessageMenu({
     { id: "move", label: t("message.moveTo"), icon: "moveTo", disabled: !canMove },
     ...(onHistory ? [{ id: "history", label: t("message.history"), icon: "history" as const }] : []),
     ...(onAttachmentDetails ? [{ id: "attachments", label: t("attachments.detailsEntryMenu"), icon: "edit" as const, disabled: readOnly }] : []),
-    ...(onSelect ? [{ id: "select", label: t("message.select"), icon: "select" as const, separatorBefore: true }] : []),
+    ...(onSelect ? [{ id: "select", label: t("message.select"), icon: "select" as const, separatorBefore: true, disabled: readOnly }] : []),
     { id: "delete", label: t("message.delete"), icon: "trash", danger: true, separatorBefore: !onSelect, disabled: off(onDelete) },
   ];
 
