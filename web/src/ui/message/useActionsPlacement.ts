@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { observeResize } from "../sharedResizeObserver";
 
 /** Fallback hide delay (ms) if the `motion.delay.hide-actions` token is unavailable (tests without CSS). */
 const FALLBACK_HIDE_DELAY_MS = 180;
@@ -80,11 +81,7 @@ export function useActionsPlacement(deps: unknown) {
       settle(element, held.current, beside);
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(column);
-    observer.observe(element);
-    return () => observer.disconnect();
+    return observeResize([column, element], measure);
   }, [deps]);
 
   useEffect(() => {
