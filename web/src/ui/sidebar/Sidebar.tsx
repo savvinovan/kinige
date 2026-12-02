@@ -137,6 +137,10 @@ export function Sidebar({
   }
   const archiveShown = archiveOpen;
   const openMenu = onChatAction ? (chat: SidebarChat, position: MenuPosition) => setMenu({ chat, position }) : undefined;
+  const trashCounter = formatCount(trashCount, language);
+  const favCounter = formatCount(smartNav?.favoritesCount ?? 0, language);
+  const taskCounter = formatCount(smartNav?.openTasksCount ?? 0, language);
+  const chatSelectedId = smartNav?.active ? "__smart__" : selectedId;
 
   const rows = (list: readonly SidebarChat[]) =>
     list.map((chat) => (
@@ -150,11 +154,6 @@ export function Sidebar({
         onOpenMenu={openMenu}
       />
     ));
-
-  const trashCounter = formatCount(trashCount, language);
-  const favCounter = formatCount(smartNav?.favoritesCount ?? 0, language);
-  const taskCounter = formatCount(smartNav?.openTasksCount ?? 0, language);
-  const chatSelectedId = smartNav?.active ? "__smart__" : selectedId;
 
   return (
     <aside className={collapsed ? "sidebar sidebar--rail" : "sidebar"}>

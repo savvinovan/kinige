@@ -5,9 +5,10 @@ import { IconButton } from "../controls/IconButton";
 import { RecordingBar } from "../voice/RecordingBar";
 import { VoiceNotice } from "../voice/VoiceNotice";
 import { EmojiButton, type ComposerEmoji } from "./EmojiButton";
-import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline } from "./markdownEdit";
+import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline, insideCodeFence } from "./markdownEdit";
 import "./composer.css";
 
+export { insideCodeFence };
 export type { ComposerEmoji };
 
 export interface ComposerButtons {
@@ -91,12 +92,6 @@ function barClass(invalid: boolean, hidden: boolean, hasTiles: boolean): string 
   if (hidden) classes.push("composer__bar--hidden");
   if (hidden && hasTiles) classes.push("composer__bar--tiles-only");
   return classes.join(" ");
-}
-
-/** Inside a code block (an odd number of ``` fences is open) Enter is a new line, not submit (spec §5). */
-export function insideCodeFence(text: string, caret: number): boolean {
-  const fences = text.slice(0, caret).match(/^```/gm);
-  return (fences?.length ?? 0) % 2 === 1;
 }
 
 /**

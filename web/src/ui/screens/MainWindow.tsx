@@ -191,19 +191,17 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     },
     [api],
   );
-  const jumpInChat = useCallback(
-    (messageId: string) => {
-      if (selected !== null) focusOn({ chatId: selected, messageId, terms: [], nonce: 0 });
-    },
-    [selected, focusOn],
-  );
+  const jumpInChat = useCallback((messageId: string) => {
+    if (selected !== null) { setTag(null); focusOn({ chatId: selected, messageId, terms: [], nonce: 0 }); }
+  }, [selected, focusOn]);
   const comfort = useDailyComfort({
-    api, selected, language, mutations, onMutated: bumpMutations, onRefreshFeed: restartFeed,
-    onJumpInChat: jumpInChat, onOpenEntry: openEntry, onError: setComposerError,
+    api, selected, searchOpen: search.open, scrollTo: feed.scrollTo, language, mutations,
+    onMutated: bumpMutations, onRefreshFeed: restartFeed, onJumpInChat: jumpInChat, onOpenEntry: openEntry, onError: setComposerError,
   });
   const power = useFeedPowerFeatures({
     api, selected, today: feed.today, language, messages: feed.messages, deletedIds: feed.ui.deletedIds,
     moveTargets, baseActions: feed.actions, onReplyToMessage: startReplyToMessage, onTogglePin: comfort.togglePin,
+    onRecordReread: comfort.recordReread, onCloseSmartView: comfort.closeSmartView,
     onOpenLink: openLink, onClearSearch: search.clear, onClearTag: () => setTag(null),
     onRefreshFeed: restartFeed, onRefreshChats: refreshChats, onMutated: bumpMutations,
     onOpenEntry: openEntry, onFocus: focusOn, onError: setComposerError,

@@ -41,7 +41,7 @@
 
 .about__update-notes {
   margin: 0;
-  max-height: calc(var(--space-10) * 3);
+  max-height: calc(var(--space-8) * 3);
   overflow-y: auto;
   color: var(--color-text-secondary);
   font-family: var(--type-meta-family);

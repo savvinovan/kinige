@@ -1,5 +1,4 @@
 import type { KeyboardEvent } from "react";
-import { insideCodeFence } from "./Composer";
 
 export interface TextEdit {
   value: string;
@@ -12,6 +11,19 @@ const CHECKLIST_RE = /^([ \t]*)([-*+]\s+\[[ xX]\] )(.*)$/;
 const BULLET_RE = /^([ \t]*)([-*+] )(.*)$/;
 const ORDERED_RE = /^([ \t]*)(\d+)(\. )(.*)$/;
 
+/** Inside a code block (an odd number of ``` fences is open) Enter is a new line, not submit (spec §5). */
+export function insideCodeFence(text: string, caret: number): boolean {
+  const fences = text.slice(0, caret).match(/^```/gm);
+  return (fences?.length ?? 0) % 2 === 1;
+}
+
+/** True when `marker` wraps `[start, end]` externally without being part of a double-asterisk `**` delimiter. */
+function wrappedOutside(before: string, after: string, marker: string): boolean {
+  if (!before.endsWith(marker) || !after.startsWith(marker)) return false;
+  if (marker === "*" && before.endsWith("**") && after.startsWith("**")) return false;
+  return true;
+}
+
 /** Wraps or unwraps the selection `[start, end]` with a symmetric Markdown delimiter (`**`, `*`, `` ` ``, `~~`). */
 function toggleWrap(value: string, start: number, end: number, marker: string): TextEdit {
   const m = marker.length;
@@ -20,21 +32,24 @@ function toggleWrap(value: string, start: number, end: number, marker: string): 
   const after = value.slice(end);
 
   // Case 1: markers immediately outside the selection -> unwrap.
-  if (before.endsWith(marker) && after.startsWith(marker)) {
+  if (wrappedOutside(before, after, marker)) {
     return {
       value: before.slice(0, -m) + selected + after.slice(m),
       start: start - m,
       end: end - m,
     };
   }
-  // Case 2: selection itself starts and ends with the marker -> unwrap.
+  // Case 2: selection itself is a single wrapped span -> unwrap (avoid corrupting `**a** and **b**`).
   if (selected.length >= m * 2 && selected.startsWith(marker) && selected.endsWith(marker)) {
     const inner = selected.slice(m, -m);
-    return {
-      value: before + inner + after,
-      start,
-      end: start + inner.length,
-    };
+    const isSingleItalic = marker !== "*" || !(selected.startsWith("**") && selected.endsWith("**"));
+    if (isSingleItalic && !inner.includes(marker)) {
+      return {
+        value: before + inner + after,
+        start,
+        end: start + inner.length,
+      };
+    }
   }
   // Case 3: wrap selection (or insert pair with caret inside when collapsed).
   return {

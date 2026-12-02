@@ -198,3 +198,116 @@ fn forest_undergrowth_grows_from_favorites_cross_day_replies_and_rereads() {
         Err(StoreError::InvalidDate)
     ));
 }
+
+#[test]
+fn pinning_respects_read_only_canonical_flags_group_and_idempotency() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let m1 = store
+        .send_message(INBOX_ID, "Canonical pin check", &at(1_700_000_001_000))
+        .unwrap();
+
+    let pinned = store
+        .set_message_flag(&m1.id, MessageFlag::Pinned, true, &at(1_700_000_010_000))
+        .unwrap();
+    assert_eq!(pinned.pinned_at, Some(1_700_000_010_000));
+
+    let conn = rusqlite::Connection::open(dir.path().join("kinige.db")).unwrap();
+    let (hlc_first, groups_first): (String, String) = conn
+        .query_row(
+            "SELECT hlc_json, groups_raw FROM message WHERE id = ?1",
+            [&m1.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&groups_first).unwrap();
+    assert_eq!(
+        parsed["flags"],
+        serde_json::json!({
+            "favorite_at": null,
+            "is_task": false,
+            "pinned_at": 1_700_000_010_000_i64,
+            "task_done_at": null
+        })
+    );
+    let hlc_obj: serde_json::Value = serde_json::from_str(&hlc_first).unwrap();
+    assert_eq!(hlc_obj["flags"]["sv"], 1);
+
+    // Idempotent second pin: HLC and groups_raw stay byte-identical.
+    let again = store
+        .set_message_flag(&m1.id, MessageFlag::Pinned, true, &at(1_700_000_020_000))
+        .unwrap();
+    assert_eq!(again.pinned_at, Some(1_700_000_010_000));
+    let (hlc_second, groups_second): (String, String) = conn
+        .query_row(
+            "SELECT hlc_json, groups_raw FROM message WHERE id = ?1",
+            [&m1.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(hlc_first, hlc_second);
+    assert_eq!(groups_first, groups_second);
+
+    // Unsupported schema_version (ReadOnly) rejects pinning/unpinning without mutating.
+    let mut future_hlc = hlc_obj;
+    future_hlc["flags"]["sv"] = serde_json::json!(99);
+    conn.execute(
+        "UPDATE message SET hlc_json = ?1, schema_version = 99 WHERE id = ?2",
+        rusqlite::params![future_hlc.to_string(), &m1.id],
+    )
+    .unwrap();
+    let err = store
+        .set_message_flag(&m1.id, MessageFlag::Pinned, false, &at(1_700_000_030_000))
+        .unwrap_err();
+    assert!(matches!(err, StoreError::ReadOnly));
+}
+
+#[test]
+fn forest_reread_recovers_from_corrupt_setting_and_evicts_oldest_over_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let conn = rusqlite::Connection::open(dir.path().join("kinige.db")).unwrap();
+
+    // Corrupt app_setting JSON is safely ignored and overwritten cleanly.
+    conn.execute(
+        "INSERT OR REPLACE INTO app_setting(key, value) VALUES ('forest_reread_days', 'not-valid-json{')",
+        [],
+    )
+    .unwrap();
+    store.record_forest_reread("2026-06-10").unwrap();
+    let raw: String = conn
+        .query_row(
+            "SELECT value FROM app_setting WHERE key = 'forest_reread_days'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let saved: Vec<String> = serde_json::from_str(&raw).unwrap();
+    assert_eq!(saved, vec!["2026-06-10"]);
+
+    // Seed MAX_FOREST_REREAD_DAYS valid dates and verify adding a newer date evicts the oldest.
+    let mut seeded = Vec::with_capacity(kinige_domain::MAX_FOREST_REREAD_DAYS);
+    let mut cursor = jiff::civil::Date::new(2015, 1, 1).unwrap();
+    for _ in 0..kinige_domain::MAX_FOREST_REREAD_DAYS {
+        seeded.push(cursor.to_string());
+        cursor = cursor.tomorrow().unwrap();
+    }
+    let oldest_before = seeded[0].clone();
+    conn.execute(
+        "INSERT OR REPLACE INTO app_setting(key, value) VALUES ('forest_reread_days', ?1)",
+        [serde_json::to_string(&seeded).unwrap()],
+    )
+    .unwrap();
+    store.record_forest_reread("2026-06-11").unwrap();
+    let raw_after: String = conn
+        .query_row(
+            "SELECT value FROM app_setting WHERE key = 'forest_reread_days'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let after: Vec<String> = serde_json::from_str(&raw_after).unwrap();
+    assert_eq!(after.len(), kinige_domain::MAX_FOREST_REREAD_DAYS);
+    assert!(!after.contains(&oldest_before));
+    assert!(after.contains(&"2026-06-11".to_string()));
+}

@@ -107,7 +107,7 @@ fn delete_updates_the_counter_and_errors_come_back_by_code() {
         call(
             &window,
             "set_message_flag",
-            json!({"id": id, "flag": "pinned", "on": true})
+            json!({"id": id, "flag": "unknown_flag", "on": true})
         )
         .is_err()
     );

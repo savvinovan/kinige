@@ -97,6 +97,7 @@ impl Store {
             Ok(message_id.map(|message_id| ForestTarget {
                 chat_id: chat_id.to_string(),
                 message_id,
+                journal_date: None,
             }))
         })
     }
@@ -134,17 +135,23 @@ impl Store {
         self.write(move |conn| {
             let tx = conn.transaction().map_err(write_err)?;
             let mut days = load_reread_days(&tx).map_err(write_err)?;
-            if days.insert(date) {
+            let mut evicted_self = false;
+            if days.insert(date.clone()) {
                 while days.len() > MAX_FOREST_REREAD_DAYS {
                     if let Some(oldest) = days.iter().next().cloned() {
                         days.remove(&oldest);
+                        if oldest == date {
+                            evicted_self = true;
+                        }
                     } else {
                         break;
                     }
                 }
-                let encoded = serde_json::to_string(&days)
-                    .map_err(|e| StoreError::Internal(e.to_string()))?;
-                set_setting(&tx, KEY_FOREST_REREAD_DAYS, &encoded).map_err(write_err)?;
+                if !evicted_self {
+                    let encoded = serde_json::to_string(&days)
+                        .map_err(|e| StoreError::Internal(e.to_string()))?;
+                    set_setting(&tx, KEY_FOREST_REREAD_DAYS, &encoded).map_err(write_err)?;
+                }
             }
             tx.commit().map_err(write_err)?;
             Ok(())
@@ -300,6 +307,7 @@ fn cross_day_reply_dates(
              WHERE r.reply_to_id IS NOT NULL \
                AND r.deleted_at IS NULL AND rc.deleted_at IS NULL \
                AND t.deleted_at IS NULL AND tc.deleted_at IS NULL \
+               AND typeof(t.journal_date) = 'text' AND typeof(r.journal_date) = 'text' \
                AND t.journal_date >= ?1 AND t.journal_date <= ?2 \
                AND r.journal_date != t.journal_date",
         )

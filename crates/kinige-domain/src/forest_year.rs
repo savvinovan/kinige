@@ -71,13 +71,16 @@ pub fn undergrowth_level(favorites: u32, cross_day_replies: u32, reread_recorded
     score.min(3)
 }
 
-/// The entry a click on a day opens.
+/// The entry a click on a day (or jump-to-date / random entry) opens.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "ForestTarget.ts")]
 pub struct ForestTarget {
     pub chat_id: String,
     pub message_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub journal_date: Option<String>,
 }
 
 /// How much of the forest is shown above the feed (`app_setting.forest_view`).

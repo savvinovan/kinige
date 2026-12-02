@@ -92,6 +92,7 @@ impl Store {
     pub fn list_pinned_messages(&self, chat_id: &str) -> Result<Vec<MessageView>, StoreError> {
         let chat_id = chat_id.to_string();
         self.read(move |conn| {
+            let conn = &conn.unchecked_transaction().map_err(read_err)?;
             let exists: bool = conn
                 .query_row(
                     "SELECT EXISTS(SELECT 1 FROM chat WHERE id = ?1 AND deleted_at IS NULL)",

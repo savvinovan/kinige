@@ -25,6 +25,8 @@ interface UseFeedPowerFeaturesOptions {
   baseActions: FeedActions;
   onReplyToMessage: (message: FeedMessage) => void;
   onTogglePin?: (id: string, on: boolean) => void;
+  onRecordReread?: (journalDate: string) => void;
+  onCloseSmartView?: () => void;
   onOpenLink: (url: string) => void;
   onClearSearch: () => void;
   onClearTag: () => void;
@@ -60,17 +62,10 @@ function isEditableElement(target: EventTarget | null): boolean {
   return Boolean(target.closest("input, textarea, [contenteditable='true'], [contenteditable='']"));
 }
 
-/**
- * Orchestrates slice 14 main-window features:
- * 1. Telegram-style multi-select (batch delete with Undo toast, batch move, batch copy, inline error feedback)
- * 2. Reply to any live entry in the feed
- * 3. Version History modal with safe link interception and race-free reversible restore
- * 4. Jump to Date from day labels in the feed
- * 5. Weighted Random Entry (⌘R / Ctrl+R and profile menu)
- */
+/** Orchestrates slice 14 main-window features: multi-select, feed reply, version history, jump-to-date, and random entry. */
 export function useFeedPowerFeatures(opts: UseFeedPowerFeaturesOptions) {
   const { api, selected, today, language, messages, deletedIds, moveTargets, baseActions } = opts;
-  const { onReplyToMessage, onTogglePin, onOpenLink, onClearSearch, onClearTag } = opts;
+  const { onReplyToMessage, onTogglePin, onRecordReread, onCloseSmartView, onOpenLink, onClearSearch, onClearTag } = opts;
   const { onRefreshFeed, onRefreshChats, onMutated, onOpenEntry, onFocus, onError } = opts;
   const { t } = useTranslation();
   const {
@@ -257,13 +252,15 @@ export function useFeedPowerFeatures(opts: UseFeedPowerFeaturesOptions) {
       }
       clearSelection();
       onClearSearch();
+      onCloseSmartView?.();
+      if (target.journalDate) onRecordReread?.(target.journalDate);
       onOpenEntry(target.chatId, target.messageId);
     } catch (reason: unknown) {
       onError(errorCode(reason));
     } finally {
       randomBusyRef.current = false;
     }
-  }, [api, clearSelection, onClearSearch, onOpenEntry, showToast, t, onError]);
+  }, [api, clearSelection, onClearSearch, onCloseSmartView, onRecordReread, onOpenEntry, showToast, t, onError]);
 
   // Global ⌘R / Ctrl+R shortcut for weighted random entry (PRD §2.3).
   useEffect(() => {

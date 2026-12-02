@@ -97,15 +97,15 @@ export class MockFeedExtras implements FeedExtrasApi {
         .sort(compareFeed);
       if (live.length === 0) return null;
       const exact = live.find((m) => m.journalDate === date);
-      if (exact) return { chatId, messageId: exact.id };
+      if (exact) return { chatId, messageId: exact.id, journalDate: exact.journalDate };
       const earlierDays = live.filter((m) => m.journalDate < date);
       if (earlierDays.length > 0) {
         const targetDay = earlierDays[earlierDays.length - 1]?.journalDate;
         const first = live.find((m) => m.journalDate === targetDay);
-        return first ? { chatId, messageId: first.id } : null;
+        return first ? { chatId, messageId: first.id, journalDate: first.journalDate } : null;
       }
       const firstLater = live[0];
-      return firstLater ? { chatId, messageId: firstLater.id } : null;
+      return firstLater ? { chatId, messageId: firstLater.id, journalDate: firstLater.journalDate } : null;
     });
   }
 
@@ -117,7 +117,7 @@ export class MockFeedExtras implements FeedExtrasApi {
         .map((r) => r.view);
       if (live.length === 0) return null;
       const picked = live[Math.floor(Math.random() * live.length)] ?? live[0];
-      return picked ? { chatId: picked.chatId, messageId: picked.id } : null;
+      return picked ? { chatId: picked.chatId, messageId: picked.id, journalDate: picked.journalDate } : null;
     });
   }
 

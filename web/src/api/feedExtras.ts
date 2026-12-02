@@ -1,11 +1,10 @@
-import { listen } from "@tauri-apps/api/event";
 import type { ForestTarget } from "./generated/ForestTarget";
 import type { MessageRevisionView } from "./generated/MessageRevisionView";
 import type { MessageView } from "./generated/MessageView";
 import type { SmartViewKind } from "./generated/SmartViewKind";
 import type { SmartViewPage } from "./generated/SmartViewPage";
 import type { UpdateInfo } from "./generated/UpdateInfo";
-import { call } from "./tauriCall";
+import { call, listenWindow } from "./tauriCall";
 
 export interface UpdateDownloadProgress {
   downloaded: number;
@@ -44,5 +43,5 @@ export const tauriFeedExtras: FeedExtrasApi = {
   checkForUpdate: () => call("check_for_update"),
   installUpdate: () => call<void>("install_update").then(() => undefined),
   onUpdateDownloadProgress: (handler) =>
-    listen<UpdateDownloadProgress>("update-download-progress", (event) => handler(event.payload)),
+    listenWindow<UpdateDownloadProgress>("update-download-progress", (event) => handler(event.payload)),
 };

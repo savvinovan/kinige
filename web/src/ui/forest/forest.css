@@ -306,5 +306,5 @@
 
 /* Revisited day (undergrowth > 0, PRD §2.3): subtle inner accent ring on the heat-map tile. */
 .forest-strip__day[data-undergrowth] {
-  box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-accent-primary);
+  box-shadow: inset 0 0 0 var(--border-width-hairline) var(--color-accent-default);
 }

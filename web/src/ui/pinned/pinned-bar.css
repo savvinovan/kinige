@@ -44,12 +44,12 @@
 .pinned-bar__tick {
   flex: 1 1 auto;
   width: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-border-strong);
+  border-radius: var(--radius-round);
+  background: var(--color-border-divider);
 }
 
 .pinned-bar__tick--active {
-  background: var(--color-accent-primary);
+  background: var(--color-accent-default);
 }
 
 .pinned-bar__body {
@@ -61,7 +61,7 @@
 }
 
 .pinned-bar__title {
-  color: var(--color-accent-primary);
+  color: var(--color-accent-default);
   font-family: var(--type-meta-family);
   font-size: var(--type-meta-size);
   font-weight: var(--font-weight-semibold);

@@ -45,7 +45,7 @@
 .smart-view__pill {
   padding: var(--space-1) var(--space-3);
   border: var(--border-width-hairline) solid var(--color-border-divider);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-round);
   background: transparent;
   color: var(--color-text-secondary);
   font-family: var(--type-small-family);
@@ -64,8 +64,8 @@
 }
 
 .smart-view__pill--active {
-  border-color: var(--color-accent-primary);
-  background: var(--color-accent-muted);
+  border-color: var(--color-accent-default);
+  background: var(--color-surface-selected);
   color: var(--color-text-primary);
 }
 
@@ -114,7 +114,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border: var(--border-width-hairline) solid var(--color-border-divider);
-  border-radius: var(--radius-bubble);
+  border-radius: var(--radius-message);
   background: var(--color-surface-message);
 }
 
@@ -128,20 +128,20 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: var(--icon-size-regular);
-  height: var(--icon-size-regular);
+  width: var(--icon-size);
+  height: var(--icon-size);
   margin-top: var(--border-width-strong);
   padding: 0;
-  border: var(--border-width-strong) solid var(--color-border-strong);
-  border-radius: var(--radius-control);
+  border: var(--border-width-strong) solid var(--color-text-tertiary);
+  border-radius: var(--radius-inline);
   background: transparent;
-  color: var(--color-accent-on);
+  color: var(--color-text-on-chip);
   cursor: pointer;
 }
 
 .smart-view__check--done {
-  border-color: var(--color-accent-primary);
-  background: var(--color-accent-primary);
+  border-color: var(--color-accent-default);
+  background: var(--color-accent-default);
 }
 
 .smart-view__check .icon {
@@ -206,5 +206,5 @@
   line-height: var(--type-body-line-height);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--layout-search-snippet-lines);
 }

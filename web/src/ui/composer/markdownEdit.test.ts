@@ -48,9 +48,21 @@ describe("applyMarkdownShortcut", () => {
     });
   });
 
-  it("ignores AltGr / unmodified keystrokes", () => {
+  it("ignores AltGr / unmodified keystrokes and preserves multi-span or bold+italic nesting", () => {
     expect(applyMarkdownShortcut("text", 0, 4, key("KeyB", { ctrlKey: true, altKey: true }))).toBeNull();
     expect(applyMarkdownShortcut("text", 0, 4, key("KeyB"))).toBeNull();
+    // Italic inside bold wraps to ***word*** instead of stripping one `*` from `**`.
+    expect(applyMarkdownShortcut("**word**", 2, 6, key("KeyI", { metaKey: true }))).toEqual({
+      value: "***word***",
+      start: 3,
+      end: 7,
+    });
+    // Multi-span selection `**a** and **b**` wraps instead of breaking inner markers.
+    expect(applyMarkdownShortcut("**a** and **b**", 0, 15, key("KeyB", { metaKey: true }))).toEqual({
+      value: "****a** and **b****",
+      start: 2,
+      end: 17,
+    });
   });
 });
 
