@@ -90,6 +90,8 @@ jobs:
       - name: Build the .app and .dmg
         env:
           KINIGE_BUNDLES: app,dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/build-app.sh
 
       - name: Release files and signature check
@@ -103,6 +105,12 @@ jobs:
           [ "${#DMGS[@]}" -eq 1 ] || { echo "expected one .dmg, found ${#DMGS[@]}"; exit 1; }
           cp "${DMGS[0]}" "$DIST/$NAME.dmg"
           ditto -c -k --keepParent "$BUNDLE/macos/Kinige.app" "$DIST/$NAME.zip"
+
+          # Signed updater archive + Ed25519 signature (slice 15, ADR-0003).
+          [ -f "$BUNDLE/macos/Kinige.app.tar.gz" ] || { echo "missing updater archive Kinige.app.tar.gz"; exit 1; }
+          [ -f "$BUNDLE/macos/Kinige.app.tar.gz.sig" ] || { echo "missing updater signature Kinige.app.tar.gz.sig"; exit 1; }
+          cp "$BUNDLE/macos/Kinige.app.tar.gz" "$DIST/$NAME.app.tar.gz"
+          cp "$BUNDLE/macos/Kinige.app.tar.gz.sig" "$DIST/$NAME.app.tar.gz.sig"
 
           # The signature is checked on what the user will get: the app inside the image and the unpacked archive.
           MNT="$(mktemp -d)"
@@ -122,7 +130,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$UNZ/Kinige.app"
 
           # The sums of this platform; `publish` merges them into one SHA256SUMS.
-          (cd "$DIST" && shasum -a 256 "$NAME.dmg" "$NAME.zip" > SHA256SUMS.macos && cat SHA256SUMS.macos && ls -l)
+          (cd "$DIST" && shasum -a 256 "$NAME.dmg" "$NAME.zip" "$NAME.app.tar.gz" "$NAME.app.tar.gz.sig" > SHA256SUMS.macos && cat SHA256SUMS.macos && ls -l)
 
       - uses: actions/upload-artifact@v7
         with:
@@ -185,6 +193,9 @@ jobs:
 
       # Builds the installer and checks that the version in kinige.exe and in the installer name equals Cargo.toml.
       - name: Build the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/build-windows.sh
 
       - name: Release files
@@ -192,9 +203,11 @@ jobs:
           DIST="$RUNNER_TEMP/dist"
           NAME="Kinige-$VERSION-windows-x64-setup.exe"
           mkdir -p "$DIST"
-          # scripts/build-windows.sh already gave the installer this name.
+          # scripts/build-windows.sh already gave the installer and its .sig this name.
           cp "target/release/bundle/nsis/$NAME" "$DIST/$NAME"
-          (cd "$DIST" && sha256sum "$NAME" > SHA256SUMS.windows && cat SHA256SUMS.windows && ls -l)
+          [ -f "target/release/bundle/nsis/$NAME.sig" ] || { echo "missing updater signature $NAME.sig"; exit 1; }
+          cp "target/release/bundle/nsis/$NAME.sig" "$DIST/$NAME.sig"
+          (cd "$DIST" && sha256sum "$NAME" "$NAME.sig" > SHA256SUMS.windows && cat SHA256SUMS.windows && ls -l)
 
       - uses: actions/upload-artifact@v7
         with:
@@ -235,6 +248,31 @@ jobs:
           rm SHA256SUMS.macos SHA256SUMS.windows
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
+
+          # Build Tauri v2 updater manifest (`latest.json`) pointing to signed release artifacts.
+          VERSION="${TAG#v}"
+          python3 -I - "$VERSION" "$TAG" "$GH_REPO" <<'PY'
+          import datetime, json, pathlib, sys
+          version, tag, repo = sys.argv[1], sys.argv[2], sys.argv[3]
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          mac_file = f"Kinige-{version}-macos-arm64.app.tar.gz"
+          win_file = f"Kinige-{version}-windows-x64-setup.exe"
+          mac_sig = pathlib.Path(f"{mac_file}.sig").read_text(encoding="utf-8").strip()
+          win_sig = pathlib.Path(f"{win_file}.sig").read_text(encoding="utf-8").strip()
+          assert mac_sig and win_sig, "updater signatures must be non-empty"
+          manifest = {
+              "version": version,
+              "notes": f"Kinige {version} — see full release notes on GitHub.",
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": {
+                  "darwin-aarch64": {"signature": mac_sig, "url": f"{base}/{mac_file}"},
+                  "windows-x86_64": {"signature": win_sig, "url": f"{base}/{win_file}"},
+              },
+          }
+          pathlib.Path("latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+          cat latest.json
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists: delete it by hand if the build needs to be replaced"
             exit 1
@@ -242,4 +280,4 @@ jobs:
           # The template (installing with an ad-hoc signature, where the data lives) goes before the generated change list.
           gh release create "$TAG" --verify-tag --title "Kinige ${TAG#v}" \
             --notes-file "$GITHUB_WORKSPACE/.github/release-notes.md" --generate-notes \
-            ./*.dmg ./*.zip ./*.exe ./SHA256SUMS
+            ./*.dmg ./*.zip ./*.app.tar.gz ./*.exe ./*.sig ./latest.json ./SHA256SUMS

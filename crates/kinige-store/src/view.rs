@@ -47,10 +47,11 @@ pub(crate) const VIEW_COLUMNS: &str = concat!(
     ", ",
     reactions_columns!(),
     ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id AND v.reason = 'conflict')",
-    ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id)"
+    ", (SELECT MIN(v.schema_version) FROM message_revision v WHERE v.message_id = m.id)",
+    ", m.pinned_at"
 );
 /// How many columns [`VIEW_COLUMNS`] has: the query's extra columns start from this index.
-pub(crate) const VIEW_LEN: usize = 18;
+pub(crate) const VIEW_LEN: usize = 19;
 
 /// An entry from a row with the [`VIEW_COLUMNS`] columns, starting at `first`. Tags are parsed from the text, not read
 /// from `message_tag`: the reply does not depend on the derived table. An entry is "read only" if any of its groups
@@ -75,6 +76,7 @@ pub(crate) fn view_from_row_at(row: &Row<'_>, first: usize) -> rusqlite::Result<
         is_task: row.get::<_, i64>(first + 6)? != 0,
         task_done_at: row.get(first + 7)?,
         favorite_at: row.get(first + 8)?,
+        pinned_at: row.get(first + 18)?,
         read_only: row.get::<_, i64>(first + 9)? > i64::from(SCHEMA_VERSION),
         has_conflict: row
             .get::<_, Option<i64>>(first + 16)?

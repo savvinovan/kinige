@@ -97,6 +97,8 @@ pub enum FlagChange {
     /// Mark it done or remove the mark; only for a task.
     TaskDone(bool),
     Favorite(bool),
+    /// Pin or unpin the entry inside its chat (`flags.pinned_at`, slice 15).
+    Pinned(bool),
 }
 
 /// Rewrites the `flags` group. "Done" on an entry that is not a task is an error, [`GroupError::Invalid`].
@@ -124,6 +126,9 @@ pub fn change_flag(
             }
             FlagChange::Favorite(on) => {
                 group.insert("favorite_at".into(), json!(on.then_some(now_ms)));
+            }
+            FlagChange::Pinned(on) => {
+                group.insert("pinned_at".into(), json!(on.then_some(now_ms)));
             }
         }
         Ok(())

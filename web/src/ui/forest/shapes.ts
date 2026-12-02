@@ -53,11 +53,41 @@ export function treePad(f: number, s: number): number {
 }
 
 /** The small tuft on a day that has notes but no growth yet (stage 0). */
-export function tuft(ctx: CanvasRenderingContext2D, p: Pt, s: number, colors: SeasonColors): void {
+export function tuft(ctx: CanvasRenderingContext2D, p: Pt, s: number, colors: SeasonColors, undergrowth = 0): void {
+  if (undergrowth > 0) drawUndergrowth(ctx, p, Math.max(2, 4 * s), undergrowth, colors, "simple");
   ctx.fillStyle = colors.crownDark;
   ctx.beginPath();
   ctx.arc(p.x, p.y, Math.max(1, 3 * s), 0, Math.PI * 2);
   ctx.fill();
+}
+
+/** Delicate mossy tufts and seasonal blossoms at the base of a revisited tree (PRD §2.3, slice 15). */
+function drawUndergrowth(
+  ctx: CanvasRenderingContext2D,
+  p: Pt,
+  r: number,
+  level: number,
+  colors: SeasonColors,
+  lod: Lod,
+): void {
+  if (level <= 0) return;
+  if (lod === "dot") {
+    ctx.fillStyle = colors.accent;
+    circle(ctx, p.x, p.y + Math.max(0.8, r * 0.25), Math.max(1, r * 0.45));
+    return;
+  }
+  const tuftR = Math.max(1.4, r * 0.26);
+  ctx.fillStyle = colors.crownLight;
+  circle(ctx, p.x - r * 0.72, p.y + tuftR * 0.25, tuftR);
+  if (level >= 2) circle(ctx, p.x + r * 0.76, p.y + tuftR * 0.2, tuftR * 0.92);
+  if (level >= 3) circle(ctx, p.x - r * 0.18, p.y + tuftR * 0.45, tuftR * 0.85);
+  if (lod === "detailed") {
+    const dotR = Math.max(1, r * 0.12);
+    ctx.fillStyle = colors.accent;
+    circle(ctx, p.x - r * 0.72, p.y - tuftR * 0.2, dotR);
+    if (level >= 2) circle(ctx, p.x + r * 0.76, p.y - tuftR * 0.15, dotR);
+    if (level >= 3) circle(ctx, p.x + r * 0.26, p.y + tuftR * 0.25, dotR);
+  }
 }
 
 function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
@@ -76,10 +106,12 @@ export function drawTree(
   shadow: string,
   lod: Lod,
   detail: Season,
+  undergrowth = 0,
 ): void {
   const H = lerpStage(HEIGHT, f) * TW * s;
   const R = lerpStage(RADIUS, f) * TW * s;
   if (lod === "dot") {
+    if (undergrowth > 0) drawUndergrowth(ctx, p, R, undergrowth, colors, lod);
     ctx.fillStyle = colors.crownMid;
     circle(ctx, p.x, p.y - R * 0.6, Math.max(1.5, R * 1.1));
     return;
@@ -87,17 +119,19 @@ export function drawTree(
   const trunkH = H * 0.38;
   const trunkW = Math.max(2, R * 0.34);
   if (lod === "simple") {
+    if (undergrowth > 0) drawUndergrowth(ctx, p, R, undergrowth, colors, lod);
     ctx.fillStyle = colors.trunk;
     ctx.fillRect(p.x - trunkW / 2, p.y - trunkH, trunkW, trunkH);
     ctx.fillStyle = colors.crownMid;
     circle(ctx, p.x, p.y - trunkH - (H - trunkH) * 0.5, Math.max(R, (H - trunkH) * 0.5));
     return;
   }
-  // Detailed: shadow, tapered trunk, three overlapping blobs with a light and a dark side, a seasonal detail.
+  // Detailed: shadow, undergrowth, tapered trunk, three overlapping blobs with a light and a dark side, a seasonal detail.
   ctx.fillStyle = shadow;
   ctx.beginPath();
   ctx.ellipse(p.x + R * 0.25, p.y, R * 1.05, R * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (undergrowth > 0) drawUndergrowth(ctx, p, R, undergrowth, colors, lod);
   ctx.fillStyle = colors.trunk;
   ctx.beginPath();
   ctx.moveTo(p.x - trunkW * 0.65, p.y);

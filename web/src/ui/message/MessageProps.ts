@@ -28,6 +28,8 @@ export interface MessageProps {
   taskDone?: boolean;
   /** Favorite: a quiet star next to the time. */
   favorite?: boolean;
+  /** Pinned inside the chat (slice 15): a quiet pin mark next to the time. */
+  pinned?: boolean;
   /** The entry was added by an AI agent (`origin = 'agent'`, slice 4a): a quiet "added by agent" mark in the time line. */
   byAgent?: boolean;
   /** The entry was created by a newer version (group in an unsupported `sv`): actions are disabled, copying is allowed. */
@@ -81,6 +83,7 @@ export interface MessageProps {
   /** Click on the task checkbox: `done` is the new state. */
   onToggleDone?: (done: boolean) => void;
   onToggleFavorite?: (on: boolean) => void;
+  onTogglePin?: (on: boolean) => void;
   onChangeDate?: () => void;
   onReply?: () => void;
   onSelect?: () => void;

@@ -77,6 +77,11 @@
     "allow-list-message-revisions",
     "allow-get-date-jump-target",
     "allow-get-random-entry",
+    "allow-list-smart-entries",
+    "allow-list-pinned-messages",
+    "allow-record-forest-reread",
+    "allow-check-for-update",
+    "allow-install-update",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -45,6 +45,8 @@ arboard = { version = "3.7", default-features = false }
 # Opening links in the system browser and the system folder picker dialog -- from Rust only (the window has no JS permissions, §12.3).
 tauri-plugin-opener = "2.7"
 tauri-plugin-dialog = "2.8"
+# Built-in signed auto-updater (slice 15, ADR-0003) -- from Rust only; windows get no updater:* JS permissions.
+tauri-plugin-updater = "2.14"
 # Preferred system languages: Rust chooses the interface language, not navigator.language (ADR-0005).
 sys-locale = "0.3"
 # The tray menu strings are read from the interface translation files.

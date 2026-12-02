@@ -10,6 +10,7 @@ import { ChatTile, NavSlot } from "./ChatTile";
 import { displayName, type SidebarChat } from "./chats";
 import { formatCount } from "./formatCount";
 import { ProfileMenu } from "./ProfileMenu";
+import type { SidebarSmartNav } from "./Sidebar";
 
 interface Tip {
   label: string;
@@ -67,6 +68,7 @@ interface SidebarRailProps {
   onToggleCollapsed?: () => void;
   trashCount?: number;
   onOpenTrash?: () => void;
+  smartNav?: SidebarSmartNav;
   profile?: { name?: string; statusDot?: boolean };
   onOpenSettings?: () => void;
   onOpenImport?: () => void;
@@ -93,6 +95,7 @@ export function SidebarRail({
   onToggleCollapsed,
   trashCount = 0,
   onOpenTrash,
+  smartNav,
   profile,
   onOpenSettings,
   onOpenImport,
@@ -149,6 +152,36 @@ export function SidebarRail({
         </ul>
       </nav>
       <div className="sidebar__bottom">
+        {smartNav ? (
+          <>
+            <RailButton
+              label={smartNav.openTasksCount > 0 ? `${t("smart.tasks")}, ${t("count.entries", { count: smartNav.openTasksCount })}` : t("smart.tasks")}
+              tip={t("smart.tasks")}
+              selected={smartNav.active === "tasks"}
+              onClick={smartNav.onOpenTasks}
+              onShowTip={showTip}
+              onHideTip={hideTip}
+            >
+              <NavSlot>
+                <Icon name="task" />
+              </NavSlot>
+              {smartNav.openTasksCount > 0 ? <span className="rail-button__dot" aria-hidden="true" /> : null}
+            </RailButton>
+            <RailButton
+              label={smartNav.favoritesCount > 0 ? `${t("smart.favorites")}, ${t("count.entries", { count: smartNav.favoritesCount })}` : t("smart.favorites")}
+              tip={t("smart.favorites")}
+              selected={smartNav.active === "favorites"}
+              onClick={smartNav.onOpenFavorites}
+              onShowTip={showTip}
+              onHideTip={hideTip}
+            >
+              <NavSlot>
+                <Icon name="favorite" />
+              </NavSlot>
+              {smartNav.favoritesCount > 0 ? <span className="rail-button__dot" aria-hidden="true" /> : null}
+            </RailButton>
+          </>
+        ) : null}
         {onOpenTrash ? (
           <RailButton
             label={trashCount > 0 ? `${t("sidebar.trash")}, ${t("count.entries", { count: trashCount })}` : t("sidebar.trash")}

@@ -71,33 +71,31 @@ pub struct MessageView {
     /// When added to favorites (ms); `null` -- not a favorite.
     #[ts(type = "number | null")]
     pub favorite_at: Option<i64>,
-    /// The entry's tags in lower case, without `#` (parsing -- `kinige_domain::tags`).
+    /// When pinned in its chat (ms); omitted when not pinned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number | null")]
+    pub pinned_at: Option<i64>,
+    /// The entry's tags in lower case, without `#` (`kinige_domain::tags`).
     pub tags: Vec<String>,
-    /// One of the entry's groups is newer than the supported version: the entry is read-only, actions are unavailable (ADR-0001 §4).
+    /// Read-only if any group uses an unsupported `sv` (ADR-0001 §4).
     pub read_only: bool,
-    /// Who created the entry (`core.origin`): `user`, `import_telegram`, `agent`. The feed marks agent entries.
+    /// Creator (`core.origin`): `user`, `import_telegram`, `agent`.
     pub origin: String,
-    /// The entry this one replies to (slice 5): set for new replies and for replies imported from Telegram; `null` -- not a reply.
+    /// Entry this one replies to (slice 5); `null` if not a reply.
     pub reply_to: Option<ReplyTo>,
-    /// The live attachments in their order (slice 7). Empty for most entries.
+    /// Live attachments in order (slice 7).
     pub attachments: Vec<AttachmentView>,
-    /// The live reactions in the order they were put (slice 5a). Empty for most entries, and for an entry whose group is not well-formed.
+    /// Live reactions in put order (slice 5a).
     pub reactions: Vec<ReactionView>,
-    /// The comparison keys (`reaction_key`) of every emoji the entry has ever had a reaction of, removed ones included: at 32 no new emoji can
-    /// be put on it, and the interface knows which ones it still can. Only emoji: the text of an item that is not one is never carried here.
-    /// Empty for an entry that never had a reaction.
+    /// Comparison keys of every emoji ever put on this entry (32-key cap).
     pub reaction_keys_had: Vec<String>,
-    /// How many items the entry's group holds, hidden ones and removal markers included: what the 32-key cap counts. The interface never
-    /// allows a put the store would refuse; in two corners it refuses one the store would allow (a put that replaces a hidden item of the same key,
-    /// at 10 live or at 32 items).
+    /// Total items in the reactions group (32-key cap).
     pub reaction_key_count: u32,
-    /// How many of those are live, hidden ones included: what the 10-live cap counts. It can be more than `reactions.len()` when a group from
-    /// elsewhere holds items that show nothing.
+    /// Live items in the reactions group (10-live cap).
     pub reaction_live_count: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub has_conflict: Option<bool>,
-    /// True when at least one `message_revision` row exists for this entry (slice 14 version history).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub has_revisions: Option<bool>,
@@ -137,6 +135,8 @@ pub enum MessageFlag {
     TaskDone,
     /// Favorite.
     Favorite,
+    /// Pinned in its chat (slice 15).
+    Pinned,
 }
 
 /// An entry in the trash (PRD §2.1): chat, date, how long is left until auto-deletion.
@@ -371,6 +371,7 @@ mod tests {
             is_task: true,
             task_done_at: None,
             favorite_at: Some(5),
+            pinned_at: None,
             tags: vec!["идея".into()],
             read_only: false,
             has_conflict: None,

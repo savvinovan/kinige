@@ -8,6 +8,7 @@ interface MessageMenuProps {
   position: MenuPosition;
   isTask: boolean;
   favorite: boolean;
+  pinned?: boolean;
   /** Read-only entry: all items except "Copy" are disabled. */
   readOnly: boolean;
   /** No handler - the item is visible but disabled. */
@@ -18,6 +19,7 @@ interface MessageMenuProps {
   noCopy?: boolean;
   onToggleTask?: () => void;
   onToggleFavorite?: () => void;
+  onTogglePin?: () => void;
   onChangeDate?: () => void;
   onReply?: () => void;
   onSelect?: () => void;
@@ -48,12 +50,14 @@ export function MessageMenu({
   position,
   isTask,
   favorite,
+  pinned = false,
   readOnly,
   onEdit,
   noEdit = false,
   noCopy = false,
   onToggleTask,
   onToggleFavorite,
+  onTogglePin,
   onChangeDate,
   onReply,
   onSelect,
@@ -88,6 +92,7 @@ export function MessageMenu({
     },
     { id: "date", label: t("message.changeDate"), icon: "calendar", disabled: off(onChangeDate) },
     { id: "move", label: t("message.moveTo"), icon: "moveTo", disabled: !canMove },
+    ...(onTogglePin ? [{ id: "pin", label: pinned ? t("pinned.unpin") : t("pinned.pin"), icon: (pinned ? "unpin" : "pin") as "pin" | "unpin", disabled: readOnly }] : []),
     ...(onHistory ? [{ id: "history", label: t("message.history"), icon: "history" as const }] : []),
     ...(onAttachmentDetails ? [{ id: "attachments", label: t("attachments.detailsEntryMenu"), icon: "edit" as const, disabled: readOnly }] : []),
     ...(onSelect ? [{ id: "select", label: t("message.select"), icon: "select" as const, separatorBefore: true, disabled: readOnly }] : []),
@@ -113,6 +118,7 @@ export function MessageMenu({
     edit: onEdit,
     task: onToggleTask,
     favorite: onToggleFavorite,
+    pin: onTogglePin,
     date: onChangeDate,
     history: onHistory,
     select: onSelect,

@@ -31,6 +31,15 @@ export interface SidebarSearch {
   onRailClick?: () => void;
 }
 
+/** Cross-chat Smart View navigation (slice 15): Favorites and Tasks rows above Trash. */
+export interface SidebarSmartNav {
+  active: "favorites" | "tasks" | null;
+  favoritesCount: number;
+  openTasksCount: number;
+  onOpenFavorites: () => void;
+  onOpenTasks: () => void;
+}
+
 interface SidebarProps {
   /** The chats in display order. Sections are derived from flags: `archived` is "Archive", otherwise `pinned` is "Pinned", otherwise "Chats". */
   chats: readonly SidebarChat[];
@@ -52,6 +61,8 @@ interface SidebarProps {
   trashCount?: number;
   /** The "Trash" row above the profile row; without a handler there is no row. */
   onOpenTrash?: () => void;
+  /** Slice 15: optional "Favorites" and "Tasks" smart view rows above Trash. */
+  smartNav?: SidebarSmartNav;
   /** The profile row at the bottom: the name (default "Я") and the status dot by the avatar (slice 11; not shown in D1). */
   profile?: { name?: string; statusDot?: boolean };
   /** "Settings" in the profile menu (slice 1). */
@@ -99,6 +110,7 @@ export function Sidebar({
   onChatColor,
   trashCount = 0,
   onOpenTrash,
+  smartNav,
   profile,
   onOpenSettings,
   showSearch = true,
@@ -131,7 +143,7 @@ export function Sidebar({
       <ChatRow
         key={chat.id}
         chat={chat}
-        selected={chat.id === selectedId}
+        selected={chat.id === chatSelectedId}
         dropOver={chat.id === dropTargetId}
         language={language}
         onSelect={onSelect}
@@ -140,19 +152,23 @@ export function Sidebar({
     ));
 
   const trashCounter = formatCount(trashCount, language);
+  const favCounter = formatCount(smartNav?.favoritesCount ?? 0, language);
+  const taskCounter = formatCount(smartNav?.openTasksCount ?? 0, language);
+  const chatSelectedId = smartNav?.active ? "__smart__" : selectedId;
 
   return (
     <aside className={collapsed ? "sidebar sidebar--rail" : "sidebar"}>
       {collapsed ? (
         <SidebarRail
           chats={[...sections.pinned, ...sections.chats, ...sections.archived.filter((chat) => chat.id === selectedId)]}
-          selectedId={selectedId}
+          selectedId={chatSelectedId}
           language={language}
           onSelect={onSelect}
           onOpenMenu={openMenu}
           onToggleCollapsed={onToggleCollapsed}
           trashCount={trashCount}
           onOpenTrash={onOpenTrash}
+          smartNav={smartNav}
           profile={profile}
           onOpenSettings={onOpenSettings}
           onOpenImport={onOpenImport}
@@ -221,11 +237,47 @@ export function Sidebar({
             ) : null}
           </nav>
           <div className="sidebar__bottom">
+            {smartNav ? (
+              <>
+                <button
+                  type="button"
+                  className={`chat-row${smartNav.active === "tasks" ? " chat-row--selected" : ""}`}
+                  aria-current={smartNav.active === "tasks" ? "true" : undefined}
+                  onClick={smartNav.onOpenTasks}
+                >
+                  <NavSlot>
+                    <Icon name="task" />
+                  </NavSlot>
+                  <span className="chat-row__name">{t("smart.tasks")}</span>
+                  {taskCounter ? (
+                    <span className="chat-row__count">
+                      <span className="visually-hidden">{t("sidebar.entriesLabel")}</span> {taskCounter}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  className={`chat-row${smartNav.active === "favorites" ? " chat-row--selected" : ""}`}
+                  aria-current={smartNav.active === "favorites" ? "true" : undefined}
+                  onClick={smartNav.onOpenFavorites}
+                >
+                  <NavSlot>
+                    <Icon name="favorite" />
+                  </NavSlot>
+                  <span className="chat-row__name">{t("smart.favorites")}</span>
+                  {favCounter ? (
+                    <span className="chat-row__count">
+                      <span className="visually-hidden">{t("sidebar.entriesLabel")}</span> {favCounter}
+                    </span>
+                  ) : null}
+                </button>
+              </>
+            ) : null}
             {onOpenTrash ? (
               <button
                 type="button"
-                className={`chat-row${selectedId === null ? " chat-row--selected" : ""}`}
-                aria-current={selectedId === null ? "true" : undefined}
+                className={`chat-row${chatSelectedId === null ? " chat-row--selected" : ""}`}
+                aria-current={chatSelectedId === null ? "true" : undefined}
                 onClick={onOpenTrash}
               >
                 <NavSlot>

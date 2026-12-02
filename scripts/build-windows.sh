@@ -32,7 +32,11 @@ if [ "${KINIGE_SCREENS_DRIVER:-}" = "1" ]; then
   [ "${KINIGE_ALLOW_SCREENS_DRIVER:-}" = "1" ] || { echo "KINIGE_SCREENS_DRIVER=1 builds the screens driver into the app; refusing without KINIGE_ALLOW_SCREENS_DRIVER=1 (only screens.yml sets it)." >&2; exit 1; }
   FEATURE_ARGS=(--features screens-driver)
 fi
-(cd src-tauri && ../web/node_modules/.bin/tauri build ${FEATURE_ARGS[@]+"${FEATURE_ARGS[@]}"} --bundles nsis)
+CONFIG_ARGS=()
+if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  CONFIG_ARGS+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+fi
+(cd src-tauri && ../web/node_modules/.bin/tauri build ${FEATURE_ARGS[@]+"${FEATURE_ARGS[@]}"} --bundles nsis ${CONFIG_ARGS[@]+"${CONFIG_ARGS[@]}"})
 
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 EXE="$TARGET_DIR/release/kinige.exe"
@@ -71,5 +75,9 @@ fi
 
 # The file name of a release (ADR-0012): Kinige-X.Y.Z-windows-x64-setup.exe instead of the bundler's Kinige_X.Y.Z_x64-setup.exe.
 RELEASE_NAME="Kinige-${VERSION}-windows-x64-setup.exe"
-mv "${INSTALLERS[0]}" "$(dirname "${INSTALLERS[0]}")/$RELEASE_NAME"
-echo "OK: $(dirname "${INSTALLERS[0]}")/$RELEASE_NAME ($VERSION)"
+NSIS_DIR="$(dirname "${INSTALLERS[0]}")"
+mv "${INSTALLERS[0]}" "$NSIS_DIR/$RELEASE_NAME"
+if [ -f "${INSTALLERS[0]}.sig" ]; then
+  mv "${INSTALLERS[0]}.sig" "$NSIS_DIR/$RELEASE_NAME.sig"
+fi
+echo "OK: $NSIS_DIR/$RELEASE_NAME ($VERSION)"

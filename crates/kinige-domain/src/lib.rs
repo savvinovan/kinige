@@ -74,7 +74,10 @@ pub use appearance::{ColorTheme, FontFamily};
 pub use attachment::{AttachmentKind, AttachmentState, AttachmentSummary, AttachmentView};
 pub use backup::{BackupError, BackupInfo, BackupKind, BackupStatus, RestoreOutcome, StartupState};
 pub use chat_color::ChatColor;
-pub use feed_extras::{MAX_BATCH_IDS, MessageRevisionView};
+pub use feed_extras::{
+    MAX_BATCH_IDS, MAX_FOREST_REREAD_DAYS, MAX_PINNED_MESSAGES, MAX_SMART_LIMIT,
+    MessageRevisionView, SmartEntry, SmartViewKind, SmartViewPage, UpdateInfo,
+};
 pub use forest::{FirstWeekday, Season, WeekdaySource};
 pub use forest_year::{ForestDay, ForestMode, ForestTarget, ForestView, ForestYear};
 pub use frontend_event::FrontendEventCategory;

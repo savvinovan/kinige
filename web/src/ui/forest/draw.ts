@@ -101,13 +101,14 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, b
     const colors = palette.seasons[c.day.season];
     const f = shownStage(c, view);
     if (view.grow && c.day.date === view.grow.date) animating = true;
+    const undergrowth = c.day.undergrowth ?? 0;
     if (f <= 0) {
-      if (c.day.notes > 0) tuft(ctx, p, s, colors);
+      if (c.day.notes > 0) tuft(ctx, p, s, colors, undergrowth);
       continue;
     }
     const front = sel && selBox && c !== sel && c.center.y > sel.center.y && overlaps(treeBox(p, f, s), selBox);
-    if (front) drawGhost(ctx, p, f, s, palette, c.day.season, lod, palette.frontAlpha);
-    else drawTree(ctx, p, f, s, colors, palette.shadow, lod, c.day.season);
+    if (front) drawGhost(ctx, p, f, s, palette, c.day.season, lod, palette.frontAlpha, undergrowth);
+    else drawTree(ctx, p, f, s, colors, palette.shadow, lod, c.day.season, undergrowth);
   }
 
   // The selection outline once more over the trees (thin): a selected tile hidden behind a canopy must still be findable.
@@ -122,7 +123,17 @@ let scratch: HTMLCanvasElement | null = null;
  * A semi-transparent tree. Drawing its blobs one by one with `globalAlpha` would show every overlap as a darker ring, so
  * the tree is drawn opaque into a scratch canvas and that canvas is composited once with the alpha.
  */
-function drawGhost(ctx: CanvasRenderingContext2D, p: Pt, f: number, s: number, palette: Palette, season: Season, lod: Lod, alpha: number): void {
+function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  p: Pt,
+  f: number,
+  s: number,
+  palette: Palette,
+  season: Season,
+  lod: Lod,
+  alpha: number,
+  undergrowth: number,
+): void {
   const colors = palette.seasons[season];
   const box = treeBox(p, f, s);
   const pad = treePad(f, s);
@@ -135,9 +146,9 @@ function drawGhost(ctx: CanvasRenderingContext2D, p: Pt, f: number, s: number, p
   scratch.width = Math.max(1, Math.ceil(w * k));
   scratch.height = Math.max(1, Math.ceil(h * k));
   const g = scratch.getContext("2d");
-  if (!g) return drawTree(ctx, p, f, s, colors, palette.shadow, lod, season);
+  if (!g) return drawTree(ctx, p, f, s, colors, palette.shadow, lod, season, undergrowth);
   g.setTransform(k, 0, 0, k, 0, 0);
-  drawTree(g, { x: p.x - x0, y: p.y - y0 }, f, s, colors, palette.shadow, lod, season);
+  drawTree(g, { x: p.x - x0, y: p.y - y0 }, f, s, colors, palette.shadow, lod, season, undergrowth);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = alpha;

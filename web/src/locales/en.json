@@ -735,6 +735,8 @@
     "secret_store_unavailable": "The system keychain is not available, so the token was not saved.",
     "secret_store_unsupported": "Adding a pack by its link is not supported on this system yet: there is no place to keep the bot token. The stickers of a Telegram export work.",
     "secret_store_denied": "macOS asked for access to the saved token and it was not given. Allow the request macOS shows and try again.",
+    "update_check_failed": "Could not check for updates. Check your internet connection and try again.",
+    "update_install_failed": "Could not download or verify the update. Try again later.",
     "internal": "Something went wrong.",
     "loadFailed": "Could not load Kinige"
   },
@@ -959,5 +961,41 @@
     "title": "Something went wrong",
     "body": "The window ran into an unexpected error. Your entries are saved.",
     "reload": "Reload"
+  },
+  "pinned": {
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "label": "Pinned message",
+    "labelIndex": "Pinned message #{{index}} of {{total}}",
+    "jumpTo": "Jump to pinned message",
+    "pinnedBadge": "Pinned"
+  },
+  "smart": {
+    "favorites": "Favorites",
+    "tasks": "Tasks",
+    "tasksOpen": "Open",
+    "tasksDone": "Done",
+    "tasksAll": "All",
+    "emptyFavorites": "No favorite entries yet.",
+    "emptyTasksOpen": "No open tasks.",
+    "emptyTasksDone": "No completed tasks yet.",
+    "emptyTasksAll": "No tasks yet.",
+    "openInChat": "Open in chat",
+    "markDone": "Mark done",
+    "markOpen": "Reopen task",
+    "removeFavorite": "Remove from favorites",
+    "moreNotice": "Showing the latest {{count}} entries."
+  },
+  "forestExtra": {
+    "revisited": "revisited"
+  },
+  "updater": {
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "You have the latest version.",
+    "available": "Version {{version}} is available",
+    "install": "Download and restart",
+    "downloading": "Downloading update…",
+    "downloadingPct": "Downloading update… {{pct}}%"
   }
 }

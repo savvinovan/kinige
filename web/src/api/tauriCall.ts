@@ -112,6 +112,8 @@ const CODES = [
   "secret_store_unsupported",
   "secret_store_denied",
   "sticker_pack_cancelled",
+  "update_check_failed",
+  "update_install_failed",
   "internal",
 ] as const satisfies readonly ErrorCode[];
 

@@ -147,6 +147,10 @@ pub enum ErrorCode {
     SecretStoreDenied,
     /// The pack download was cancelled: nothing was added. Not an error for the window, which just closes the progress.
     StickerPackCancelled,
+    /// Checking for an app update failed (network, proxy, TLS, or invalid manifest).
+    UpdateCheckFailed,
+    /// Downloading, verifying, or installing an app update failed.
+    UpdateInstallFailed,
     Internal,
 }
 

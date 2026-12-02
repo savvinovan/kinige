@@ -24,6 +24,7 @@ interface UseFeedPowerFeaturesOptions {
   moveTargets: readonly MoveTarget[];
   baseActions: FeedActions;
   onReplyToMessage: (message: FeedMessage) => void;
+  onTogglePin?: (id: string, on: boolean) => void;
   onOpenLink: (url: string) => void;
   onClearSearch: () => void;
   onClearTag: () => void;
@@ -69,7 +70,7 @@ function isEditableElement(target: EventTarget | null): boolean {
  */
 export function useFeedPowerFeatures(opts: UseFeedPowerFeaturesOptions) {
   const { api, selected, today, language, messages, deletedIds, moveTargets, baseActions } = opts;
-  const { onReplyToMessage, onOpenLink, onClearSearch, onClearTag } = opts;
+  const { onReplyToMessage, onTogglePin, onOpenLink, onClearSearch, onClearTag } = opts;
   const { onRefreshFeed, onRefreshChats, onMutated, onOpenEntry, onFocus, onError } = opts;
   const { t } = useTranslation();
   const {
@@ -309,8 +310,9 @@ export function useFeedPowerFeatures(opts: UseFeedPowerFeaturesOptions) {
         enterSelection(id);
       },
       onHistory: openHistory,
+      onTogglePin,
     }),
-    [baseActions, onReplyToMessage, enterSelection, openHistory],
+    [baseActions, onReplyToMessage, enterSelection, openHistory, onTogglePin],
   );
 
   const handleToggleSelect = useCallback(

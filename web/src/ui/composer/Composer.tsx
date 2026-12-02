@@ -5,6 +5,7 @@ import { IconButton } from "../controls/IconButton";
 import { RecordingBar } from "../voice/RecordingBar";
 import { VoiceNotice } from "../voice/VoiceNotice";
 import { EmojiButton, type ComposerEmoji } from "./EmojiButton";
+import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline } from "./markdownEdit";
 import "./composer.css";
 
 export type { ComposerEmoji };
@@ -163,9 +164,24 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Enter" || event.shiftKey) return;
-    // IME (Russian layout, dictation): Enter confirms the input, it does not submit.
+    // IME (Russian layout, dictation): never hijack keys while composing.
     if (event.nativeEvent.isComposing) return;
+    const field = event.currentTarget;
+    const shortcut = applyMarkdownShortcut(field.value, field.selectionStart, field.selectionEnd, event);
+    if (shortcut) {
+      event.preventDefault();
+      applyTextareaEdit(field, shortcut, onChange);
+      return;
+    }
+    if (event.key === "Enter" && event.shiftKey) {
+      const listEdit = continueListOnNewline(field.value, field.selectionStart, field.selectionEnd);
+      if (listEdit) {
+        event.preventDefault();
+        applyTextareaEdit(field, listEdit, onChange);
+      }
+      return;
+    }
+    if (event.key !== "Enter") return;
     // ⌘Enter / Ctrl+Enter: "append". A line break is inserted nowhere, including inside a code block.
     if (onAppend && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
@@ -173,7 +189,7 @@ export function Composer({
       return;
     }
     if (!onSubmit) return;
-    if (insideCodeFence(event.currentTarget.value, event.currentTarget.selectionStart)) return;
+    if (insideCodeFence(field.value, field.selectionStart)) return;
     event.preventDefault();
     if (canSend) onSubmit();
   };

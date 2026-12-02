@@ -2,12 +2,21 @@ import { KinigeApiError } from "../KinigeApi";
 import type { FeedExtrasApi } from "../feedExtras";
 import type { ForestTarget } from "../generated/ForestTarget";
 import type { MessageRevisionView } from "../generated/MessageRevisionView";
+import type { MessageView } from "../generated/MessageView";
+import type { SmartEntry } from "../generated/SmartEntry";
+import type { SmartViewKind } from "../generated/SmartViewKind";
+import type { SmartViewPage } from "../generated/SmartViewPage";
+import type { UpdateInfo } from "../generated/UpdateInfo";
 import { compareFeed } from "../mockData";
 import { isRealDate } from "../mockRules";
 import type { MockState } from "./MockState";
 
-/** In-memory implementation of slice 14 batch operations, version history, date jump, and random entry. */
+/** In-memory implementation of slice 14 & 15 main-window feed extras and updater hooks. */
 export class MockFeedExtras implements FeedExtrasApi {
+  readonly rereadDays = new Set<string>();
+  mockUpdate: UpdateInfo | null = null;
+  installCalls = 0;
+
   constructor(private readonly s: MockState) {}
 
   deleteMessages(ids: readonly string[]): Promise<number> {
@@ -110,5 +119,75 @@ export class MockFeedExtras implements FeedExtrasApi {
       const picked = live[Math.floor(Math.random() * live.length)] ?? live[0];
       return picked ? { chatId: picked.chatId, messageId: picked.id } : null;
     });
+  }
+
+  listSmartEntries(kind: SmartViewKind, limit = 100): Promise<SmartViewPage> {
+    return this.s.run("feedExtras", `smart ${kind}`, () => {
+      const clamped = Math.max(1, Math.min(200, limit));
+      const chatById = new Map(this.s.chats.map((c) => [c.id, c]));
+      const live = this.s.rows.filter((r) => r.deletedAt === null && chatById.has(r.view.chatId));
+      const favoritesCount = live.filter((r) => r.view.favoriteAt !== null).length;
+      const openTasksCount = live.filter((r) => r.view.isTask && r.view.taskDoneAt === null).length;
+      const filtered = live
+        .filter((r) => {
+          if (kind === "favorites") return r.view.favoriteAt !== null;
+          if (kind === "tasks_open") return r.view.isTask && r.view.taskDoneAt === null;
+          if (kind === "tasks_done") return r.view.isTask && r.view.taskDoneAt !== null;
+          return r.view.isTask;
+        })
+        .sort((a, b) => {
+          if (kind === "favorites") return (b.view.favoriteAt ?? 0) - (a.view.favoriteAt ?? 0);
+          if (kind === "tasks_done") return (b.view.taskDoneAt ?? 0) - (a.view.taskDoneAt ?? 0);
+          if (kind === "tasks_all") {
+            const doneDiff = Number(a.view.taskDoneAt !== null) - Number(b.view.taskDoneAt !== null);
+            if (doneDiff !== 0) return doneDiff;
+          }
+          return compareFeed(b.view, a.view);
+        });
+      const hasMore = filtered.length > clamped;
+      const items: SmartEntry[] = filtered.slice(0, clamped).map((r) => {
+        const chat = chatById.get(r.view.chatId)!;
+        return {
+          message: r.view,
+          chatTitle: chat.title,
+          chatIcon: chat.icon,
+          chatIsInbox: chat.isInbox,
+          chatColor: chat.color,
+        };
+      });
+      return { items, favoritesCount, openTasksCount, hasMore };
+    });
+  }
+
+  listPinnedMessages(chatId: string): Promise<MessageView[]> {
+    return this.s.run("feedExtras", `pinned ${chatId}`, () => {
+      if (!this.s.chats.some((c) => c.id === chatId)) throw new KinigeApiError("chat_not_found");
+      return this.s.rows
+        .filter((r) => r.deletedAt === null && r.view.chatId === chatId && (r.view.pinnedAt ?? null) !== null)
+        .map((r) => r.view)
+        .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0))
+        .slice(0, 50);
+    });
+  }
+
+  recordForestReread(date: string): Promise<void> {
+    return this.s.run("feedExtras", `reread ${date}`, () => {
+      if (!isRealDate(date)) throw new KinigeApiError("invalid_date");
+      this.rereadDays.add(date);
+    });
+  }
+
+  checkForUpdate(): Promise<UpdateInfo | null> {
+    return this.s.run("feedExtras", "check update", () => this.mockUpdate);
+  }
+
+  installUpdate(): Promise<void> {
+    return this.s.run("feedExtras", "install update", () => {
+      this.installCalls += 1;
+    });
+  }
+
+  onUpdateDownloadProgress(): Promise<() => void> {
+    return Promise.resolve(() => undefined);
   }
 }

@@ -44,6 +44,7 @@ export const Message = memo(function Message({
   isTask = false,
   taskDone = false,
   favorite = false,
+  pinned = false,
   byAgent = false,
   readOnly = false,
   quote,
@@ -68,6 +69,7 @@ export const Message = memo(function Message({
   onToggleTask,
   onToggleDone,
   onToggleFavorite,
+  onTogglePin,
   onChangeDate,
   onReply,
   onSelect,
@@ -187,7 +189,7 @@ export const Message = memo(function Message({
   // The look of the bubble: the plain one, KINIG-132's picture bubble that the album fills edge to edge, or a sticker's frameless one (messageClasses.ts).
   const textless = markdown.trim() === "";
   const { className, stickerFrame } = messageClasses({ hasAttachments: Boolean(attachments), imagesOnly, sticker, mode, failed, isTask, taskDone, textless, captioned, reacted, hasQuote: Boolean(quote), highlighted, timeBelow, favorite, byAgent });
-  const meta = <MessageMeta sentAt={sentAt} timeZone={timeZone} mode={mode} favorite={favorite} byAgent={byAgent} onRestore={onRestore} />;
+  const meta = <MessageMeta sentAt={sentAt} timeZone={timeZone} mode={mode} favorite={favorite} pinned={pinned} byAgent={byAgent} onRestore={onRestore} />;
 
   return (
     <>
@@ -296,12 +298,14 @@ export const Message = memo(function Message({
           position={menu.position}
           isTask={isTask}
           favorite={favorite}
+          pinned={pinned}
           readOnly={readOnly}
           onEdit={sticker ? undefined : onEdit}
           noEdit={sticker}
           noCopy={sticker}
           onToggleTask={toggle(onToggleTask, isTask)}
           onToggleFavorite={toggle(onToggleFavorite, favorite)}
+          onTogglePin={toggle(onTogglePin, pinned)}
           onChangeDate={onChangeDate}
           onReply={onReply}
           onSelect={onSelect}

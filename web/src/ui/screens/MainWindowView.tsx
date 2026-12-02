@@ -14,7 +14,7 @@ import type { FeedMessage } from "../feed/buildFeed";
 import { ChatTopBar } from "./ChatTopBar";
 import type { MoveTarget } from "../message/moveTargets";
 import { displayName } from "../sidebar/chats";
-import { type ChatAction, type ChatTint, Sidebar, type SidebarChat, type SidebarSearch } from "../sidebar/Sidebar";
+import { type ChatAction, type ChatTint, Sidebar, type SidebarChat, type SidebarSearch, type SidebarSmartNav } from "../sidebar/Sidebar";
 import { RevealProvider } from "../attachments/reveal";
 import { ReactionChoicesProvider, type ReactionChoices } from "../reactions/ReactionsContext";
 import { TagFilterBar } from "../tag/TagFilterBar";
@@ -32,6 +32,7 @@ export interface SidebarControls {
   onChatColor?: (chatId: string, color: ChatTint) => void;
   trashCount: number;
   onOpenTrash: () => void;
+  smartNav?: SidebarSmartNav;
 }
 
 /** The trash in place of the feed. */
@@ -127,6 +128,9 @@ interface MainWindowViewProps {
   selectionBar?: ReactNode;
   onFeedDayClick?: (journalDate: string) => void;
   onRandomEntry?: () => void;
+  /** Slice 15: pinned message banner above the feed, and cross-chat Smart View pane (Favorites / Tasks). */
+  pinnedBar?: ReactNode;
+  smartView?: ReactNode;
 }
 
 /** What the window gives the feed and the composer for attachments (slice 7). */
@@ -215,6 +219,8 @@ function MainWindowBody({
   selectionBar,
   onFeedDayClick,
   onRandomEntry,
+  pinnedBar,
+  smartView,
 }: MainWindowViewProps) {
   const language = useLanguage();
   const { t } = useTranslation();
@@ -239,11 +245,14 @@ function MainWindowBody({
         onChatColor={sidebar?.onChatColor}
         trashCount={sidebar?.trashCount}
         onOpenTrash={sidebar?.onOpenTrash}
+        smartNav={sidebar?.smartNav}
         dropTargetId={drag?.dropTargetId}
       />
       <main className="main-window__chat">
         {searchResults ? (
           searchResults
+        ) : smartView ? (
+          smartView
         ) : selectedChatId === null && trash ? (
           <TrashView
             items={trash.items}
@@ -259,6 +268,7 @@ function MainWindowBody({
         ) : (
           <>
             <ChatTopBar title={openChat ? displayName(openChat, t) : ""} forestMenu={forestMenu} />
+            {pinnedBar}
             {forest}
             {tagFilter ? <TagFilterBar tag={tagFilter.tag} onClear={tagFilter.onClear} /> : null}
             <Feed

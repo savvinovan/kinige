@@ -59,7 +59,7 @@ export class MockApi implements KinigeApi {
   private readonly attachments: MockAttachments;
   private readonly voice: MockVoice;
   private readonly stickers: MockStickers;
-  readonly feedExtras: KinigeApi["feedExtras"];
+  readonly feedExtras: MockFeedExtras;
 
   constructor(options: MockApiOptions = {}) {
     const state = new MockState(options);

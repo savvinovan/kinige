@@ -253,6 +253,9 @@ pub fn args_for(command: &str) -> Value {
         "list_message_revisions" => json!({"id": "нет-такой"}),
         "get_date_jump_target" => json!({"chatId": inbox, "date": "2026-10-21"}),
         "get_random_entry" => json!({}),
+        "list_smart_entries" => json!({"kind": "favorites"}),
+        "list_pinned_messages" => json!({"chatId": inbox}),
+        "record_forest_reread" => json!({"date": "2026-10-21"}),
         "edit_message" => json!({"id": "нет-такой", "body": "правка"}),
         "toggle_task_item" => json!({"id": "нет-такой", "index": 0, "checked": true}),
         "move_message" => json!({"id": "нет-такой", "chatId": inbox}),
@@ -316,4 +319,7 @@ pub const NEEDS_NATIVE_UI: &[&str] = &[
     // Opens the system settings page of the microphone: never from a test (slice 7a).
     "open_microphone_settings",
     "capture_open_microphone_settings",
+    // Outbound network / process restart in the built-in updater (slice 15): never hit GitHub from unit tests.
+    "check_for_update",
+    "install_update",
 ];

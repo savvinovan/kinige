@@ -74,6 +74,11 @@ pub const MAIN_COMMANDS: &[&str] = &[
     "list_message_revisions",
     "get_date_jump_target",
     "get_random_entry",
+    "list_smart_entries",
+    "list_pinned_messages",
+    "record_forest_reread",
+    "check_for_update",
+    "install_update",
 ];
 
 /// Commands of the settings window (capability `settings`, slice 4b, ADR-0022): settings, shortcuts, AI agent access and
@@ -205,6 +210,11 @@ pub const COMMANDS: &[&str] = &[
     "list_message_revisions",
     "get_date_jump_target",
     "get_random_entry",
+    "list_smart_entries",
+    "list_pinned_messages",
+    "record_forest_reread",
+    "check_for_update",
+    "install_update",
     "set_text_size",
     "set_theme",
     "set_font",

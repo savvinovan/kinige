@@ -62,15 +62,16 @@ export function voicesText(t: TFunction, voices: number): string {
   return t("forest.voices", { count: voices });
 }
 
-/** The day's extras, each with the separator in front: " · 3 photos · 1 voice note" (empty when there are none). */
-function extras(t: TFunction, day: { photos?: number; voices?: number }, separator: string): string {
+/** The day's extras, each with the separator in front: " · 3 photos · 1 voice note · revisited" (empty when there are none). */
+function extras(t: TFunction, day: { photos?: number; voices?: number; undergrowth?: number }, separator: string): string {
   const photos = (day.photos ?? 0) > 0 ? `${separator}${photosText(t, day.photos ?? 0)}` : "";
   const voices = (day.voices ?? 0) > 0 ? `${separator}${voicesText(t, day.voices ?? 0)}` : "";
-  return `${photos}${voices}`;
+  const revisited = (day.undergrowth ?? 0) > 0 ? `${separator}${t("forestExtra.revisited")}` : "";
+  return `${photos}${voices}${revisited}`;
 }
 
-/** "5 notes · 3 photos · 1 voice note · a large tree" (photos and voice notes only when there are some), or "No notes" for an empty day. */
-export function daySummary(t: TFunction, day: Pick<ForestDay, "notes" | "stage"> & { photos?: number; voices?: number }): string {
+/** "5 notes · 3 photos · 1 voice note · a large tree" (extras only when present), or "No notes" for an empty day. */
+export function daySummary(t: TFunction, day: Pick<ForestDay, "notes" | "stage"> & { photos?: number; voices?: number; undergrowth?: number }): string {
   if (day.notes === 0) return t("forest.noNotes");
   return `${notesText(t, day.notes)}${extras(t, day, " · ")} · ${stageName(t, day.stage)}`;
 }
@@ -79,7 +80,7 @@ export function daySummary(t: TFunction, day: Pick<ForestDay, "notes" | "stage">
 export function dayAnnouncement(
   t: TFunction,
   language: Language,
-  day: Pick<ForestDay, "date" | "notes" | "stage"> & { photos?: number; voices?: number },
+  day: Pick<ForestDay, "date" | "notes" | "stage"> & { photos?: number; voices?: number; undergrowth?: number },
 ): string {
   const summary = day.notes > 0 ? `${notesText(t, day.notes)}${extras(t, day, ", ")}, ${stageName(t, day.stage)}` : t("forest.noNotes");
   return t("forest.announce", { date: shortDay(day.date, language), summary });

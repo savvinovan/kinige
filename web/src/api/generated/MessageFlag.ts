@@ -3,4 +3,4 @@
 /**
  * Which entry flag the `set_message_flag` command changes.
  */
-export type MessageFlag = "task" | "task_done" | "favorite";
+export type MessageFlag = "task" | "task_done" | "favorite" | "pinned";

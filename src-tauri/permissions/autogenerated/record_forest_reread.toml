@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-record-forest-reread"
+description = "Enables the record_forest_reread command without any pre-configured scope."
+commands.allow = ["record_forest_reread"]
+
+[[permission]]
+identifier = "deny-record-forest-reread"
+description = "Denies the record_forest_reread command without any pre-configured scope."
+commands.deny = ["record_forest_reread"]
