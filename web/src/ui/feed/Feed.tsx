@@ -31,6 +31,17 @@ export interface FeedActions {
   onTagClick(tag: string): void;
   /** "Move to chat" (the entry menu and dragging onto a chat). */
   onMoveTo(id: string, chatId: string): void;
+  /** Slice 14: reply to any live entry in the feed, enter multi-select, or open version history. */
+  onReply?(id: string): void;
+  onSelect?(id: string): void;
+  onHistory?(id: string): void;
+}
+
+/** Multi-select feed controls (slice 14). */
+export interface FeedSelection {
+  active: boolean;
+  selectedIds: ReadonlySet<string>;
+  onToggle: (id: string, shiftKey: boolean) => void;
 }
 
 /** Entry UI state: which one is being edited, which are deleted (they stay muted in place until the person leaves the chat). */
@@ -112,6 +123,9 @@ interface FeedProps {
   /** KINIG-136: the details dialog on an attachment (the context menus), and the spoiler alone ("Hide as spoiler"). */
   onAttachmentDetails?: (entryAttachments: readonly AttachmentView[], attachmentId: string) => void;
   onAttachmentSpoiler?: (attachmentId: string, spoiler: boolean) => void;
+  /** Slice 14: multi-select state and clickable day pill ("Jump to date"). */
+  selection?: FeedSelection;
+  onDayClick?: (journalDate: string) => void;
 }
 
 /**
@@ -142,6 +156,8 @@ export function Feed({
   onOpenFile,
   onAttachmentDetails,
   onAttachmentSpoiler,
+  selection,
+  onDayClick,
 }: FeedProps) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -327,7 +343,20 @@ export function Feed({
             {items.map((item) =>
               item.kind === "day" ? (
                 <li className="feed__item feed__item--day" key={item.key} data-journal-date={item.journalDate}>
-                  <h2 className="day-label">{formatDayLabel(item.journalDate, today, language, labels)}</h2>
+                  {onDayClick ? (
+                    <h2 className="day-label-heading">
+                      <button
+                        type="button"
+                        className="day-label day-label--button"
+                        aria-label={t("jumpDate.dayButton", { label: formatDayLabel(item.journalDate, today, language, labels) })}
+                        onClick={() => onDayClick(item.journalDate)}
+                      >
+                        {formatDayLabel(item.journalDate, today, language, labels)}
+                      </button>
+                    </h2>
+                  ) : (
+                    <h2 className="day-label">{formatDayLabel(item.journalDate, today, language, labels)}</h2>
+                  )}
                 </li>
               ) : item.kind === "card" ? (
                 <li className="feed__item feed__item--card" key={item.key}>
@@ -352,6 +381,9 @@ export function Feed({
                   actions={actions}
                   moveTargets={moveTargets}
                   onDragStart={onDragStart}
+                  selectionActive={selection?.active ?? false}
+                  selected={selection?.selectedIds.has(item.message.id) ?? false}
+                  onToggleSelect={selection?.onToggle}
                 />
               ),
             )}

@@ -1,10 +1,11 @@
-import { memo, useContext, useMemo, type PointerEvent } from "react";
+import { memo, useContext, useMemo, type MouseEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttachmentView } from "../../api/generated/AttachmentView";
 import type { ReplyTo } from "../../api/generated/ReplyTo";
 import { MessageAttachments } from "../attachments/MessageAttachments";
 import { useReveal } from "../attachments/reveal";
 import { stickerOf } from "../attachments/stickerRule";
+import { Icon } from "../icons/Icon";
 import { StickerImage } from "../stickers/StickerImage";
 import { Message } from "../message/Message";
 import type { MoveTarget } from "../message/moveTargets";
@@ -35,6 +36,10 @@ interface FeedRowProps {
   actions?: FeedActions;
   moveTargets?: readonly MoveTarget[];
   onDragStart?: (messageId: string) => (event: PointerEvent<HTMLElement>, plate: HTMLElement) => void;
+  /** Slice 14: multi-select state for this row. */
+  selectionActive?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string, shiftKey: boolean) => void;
 }
 
 /**
@@ -58,6 +63,9 @@ export const FeedRow = memo(function FeedRow({
   actions,
   moveTargets,
   onDragStart,
+  selectionActive = false,
+  selected = false,
+  onToggleSelect,
 }: FeedRowProps) {
   const { t } = useTranslation();
   const { isRevealed } = useReveal();
@@ -69,7 +77,25 @@ export const FeedRow = memo(function FeedRow({
   );
   const sentAt = useMemo(() => new Date(message.createdAt), [message.createdAt]);
   const retry = useMemo(() => (onRetry ? () => onRetry(id) : undefined), [onRetry, id]);
-  const handlers = useMemo(() => (actions ? messageHandlers(actions, id) : undefined), [actions, id]);
+  const handlers = useMemo(
+    () => (actions ? messageHandlers(actions, id, message.hasRevisions === true) : undefined),
+    [actions, id, message.hasRevisions],
+  );
+  const selectable = onToggleSelect !== undefined && mode === "view";
+  const handleRowClick = (event: MouseEvent<HTMLLIElement>) => {
+    if (!selectable) return;
+    if (selectionActive) {
+      event.preventDefault();
+      event.stopPropagation();
+      onToggleSelect(id, event.shiftKey);
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.target instanceof Element && !event.target.closest("a, button, input, textarea")) {
+      event.preventDefault();
+      event.stopPropagation();
+      onToggleSelect(id, false);
+    }
+  };
   const dragStart = useMemo(() => onDragStart?.(id), [onDragStart, id]);
   const { reactionKeyCount = 0, reactionLiveCount = 0 } = message;
   const reactionCounts = useMemo(() => ({ key: reactionKeyCount, live: reactionLiveCount }), [reactionKeyCount, reactionLiveCount]);
@@ -117,9 +143,17 @@ export const FeedRow = memo(function FeedRow({
 
   return (
     <li
-      className={`feed__item${inSeries ? " feed__item--series" : ""}`}
+      className={[
+        "feed__item",
+        inSeries ? "feed__item--series" : "",
+        selectionActive && selectable ? "feed__item--selecting" : "",
+        selected ? "feed__item--selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       data-message-id={id}
       data-journal-date={message.journalDate}
+      onClick={handleRowClick}
     >
       <Message
         markdown={message.bodyMd}
@@ -129,7 +163,7 @@ export const FeedRow = memo(function FeedRow({
         highlighted={message.highlighted || marked}
         markTerms={marked ? markTerms : undefined}
         onRetry={retry}
-        onOpenLink={onOpenLink}
+        onOpenLink={selectionActive ? undefined : onOpenLink}
         isTask={message.isTask}
         taskDone={message.taskDoneAt != null}
         favorite={message.favoriteAt != null}
@@ -150,15 +184,31 @@ export const FeedRow = memo(function FeedRow({
         mode={mode}
         editError={mode === "editing" ? editError : undefined}
         moveTargets={moveTargets}
-        onDragStart={dragStart}
+        onDragStart={selectionActive ? undefined : dragStart}
+        selectionMode={selectionActive}
         {...handlers}
       />
+      {selectionActive && selectable ? (
+        <button
+          type="button"
+          role="checkbox"
+          className={`feed-select__check${selected ? " feed-select__check--checked" : ""}`}
+          aria-checked={selected}
+          aria-label={t("selection.toggle")}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSelect(id, event.shiftKey);
+          }}
+        >
+          {selected ? <Icon name="done" /> : null}
+        </button>
+      ) : null}
     </li>
   );
 });
 
 /** Bubble handlers by entry id. */
-function messageHandlers(actions: FeedActions, id: string) {
+function messageHandlers(actions: FeedActions, id: string, hasRevisions: boolean) {
   return {
     onEdit: () => actions.onEdit(id),
     onSaveEdit: (text: string) => actions.onSaveEdit(id, text),
@@ -168,6 +218,9 @@ function messageHandlers(actions: FeedActions, id: string) {
     onToggleFavorite: (on: boolean) => actions.onToggleFavorite(id, on),
     onReact: actions.onReact ? (emoji: string, on: boolean) => actions.onReact?.(id, emoji, on) : undefined,
     onChangeDate: () => actions.onChangeDate(id),
+    onReply: actions.onReply ? () => actions.onReply?.(id) : undefined,
+    onSelect: actions.onSelect ? () => actions.onSelect?.(id) : undefined,
+    onHistory: hasRevisions && actions.onHistory ? () => actions.onHistory?.(id) : undefined,
     onDelete: () => actions.onDelete(id),
     onRestore: () => actions.onRestore(id),
     onToggleTaskItem: (index: number, checked: boolean) => actions.onToggleTaskItem(id, index, checked),

@@ -95,9 +95,15 @@
 }
 
 /* Day label: a small "pill" in the center, one per day. */
+.day-label-heading {
+  margin: 0;
+  font: inherit;
+}
+
 .day-label {
   margin: 0;
   padding: var(--space-1) var(--space-4);
+  border: 0;
   border-radius: var(--radius-round);
   background: var(--color-surface-day);
   color: var(--color-text-secondary);
@@ -105,6 +111,68 @@
   font-size: var(--type-day-size);
   font-weight: var(--type-day-weight);
   line-height: var(--type-day-line-height);
+}
+
+.day-label--button {
+  cursor: pointer;
+  transition: background-color var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.day-label--button:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+/* Slice 14: Telegram-style multi-select row highlight and circular checkbox at the right edge. */
+.feed__item--selecting {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-message);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.feed__item--selecting:hover {
+  background: var(--color-surface-hover);
+}
+
+.feed__item--selected,
+.feed__item--selected:hover {
+  background: var(--color-highlight-row);
+}
+
+.feed-select__check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--layout-tile-size);
+  height: var(--layout-tile-size);
+  margin: 0;
+  padding: 0;
+  border: var(--border-width-hairline) solid var(--color-text-tertiary);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-on-chip);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-short) var(--motion-easing-standard),
+    border-color var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.feed-select__check--checked {
+  border-color: var(--color-surface-chip);
+  background: var(--color-surface-chip);
+}
+
+.feed-select__check .icon {
+  width: var(--icon-size-small);
+  height: var(--icon-size-small);
 }
 
 .feed__empty {

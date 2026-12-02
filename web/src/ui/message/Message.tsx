@@ -69,6 +69,10 @@ export const Message = memo(function Message({
   onToggleDone,
   onToggleFavorite,
   onChangeDate,
+  onReply,
+  onSelect,
+  onHistory,
+  selectionMode = false,
   onDelete,
   onRestore,
   onToggleTaskItem,
@@ -79,7 +83,7 @@ export const Message = memo(function Message({
 }: MessageProps) {
   const { t } = useTranslation();
   const failed = status === "failed";
-  const viewing = mode === "view";
+  const viewing = mode === "view" && !selectionMode;
   const labelDone = t("message.taskDone");
   const labelTodo = t("message.taskTodo");
   const labelItem = t("message.taskItem");
@@ -278,6 +282,7 @@ export const Message = memo(function Message({
             noCopy={sticker}
             onToggleTask={toggle(onToggleTask, isTask)}
             onToggleFavorite={toggle(onToggleFavorite, favorite)}
+            onReply={onReply}
             onMore={openMenu}
             menuOpen={menu !== null}
             reactions={reaction.bar}
@@ -298,6 +303,9 @@ export const Message = memo(function Message({
           onToggleTask={toggle(onToggleTask, isTask)}
           onToggleFavorite={toggle(onToggleFavorite, favorite)}
           onChangeDate={onChangeDate}
+          onReply={onReply}
+          onSelect={onSelect}
+          onHistory={onHistory}
           onDelete={onDelete}
           onAttachmentDetails={onAttachmentDetails}
           onAddReaction={reaction.openFromMenu && menu ? () => reaction.openFromMenu?.(menu.position) : undefined}

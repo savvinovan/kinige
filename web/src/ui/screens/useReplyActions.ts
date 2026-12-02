@@ -7,6 +7,7 @@ import type { ReplyTo } from "../../api/generated/ReplyTo";
 import type { DraftText } from "../../draft/draftText";
 import type { DraftSaver } from "../../draft/useDraftSaver";
 import { summaryOf } from "../attachments/summaryText";
+import type { FeedMessage } from "../feed/buildFeed";
 import { focusComposer } from "./mainWindowParts";
 import type { FocusTarget } from "./useFeed";
 
@@ -120,18 +121,41 @@ export function useReplyActions(options: UseReplyActionsOptions) {
   );
 
   /** "Reply" on a card entry: the strip above the composer and the cursor in the composer. */
-  const startReply = (entry: OnThisDayEntry) => {
-    changeReply({
-      id: entry.message.id,
-      chatId: entry.message.chatId,
-      journalDate: entry.message.journalDate,
-      excerpt: entry.text,
-      state: "live",
-      yearsLater: 0,
-      attachments: summaryOf(entry.message.attachments),
-    });
-    focusComposer();
-  };
+  const startReply = useCallback(
+    (entry: OnThisDayEntry) => {
+      changeReply({
+        id: entry.message.id,
+        chatId: entry.message.chatId,
+        journalDate: entry.message.journalDate,
+        excerpt: entry.text,
+        state: "live",
+        yearsLater: 0,
+        attachments: summaryOf(entry.message.attachments),
+      });
+      focusComposer();
+    },
+    [changeReply],
+  );
+
+  /** "Reply" on any live entry in the open feed (slice 14). */
+  const startReplyToMessage = useCallback(
+    (message: FeedMessage) => {
+      const chatId = message.chatId ?? selectedRef.current;
+      if (!chatId) return;
+      const firstLine = message.bodyMd.replace(/\s+/g, " ").trim().slice(0, 120);
+      changeReply({
+        id: message.id,
+        chatId,
+        journalDate: message.journalDate,
+        excerpt: firstLine,
+        state: "live",
+        yearsLater: 0,
+        attachments: summaryOf(message.attachments ?? []),
+      });
+      focusComposer();
+    },
+    [changeReply],
+  );
 
   const hideCard = () => {
     void dismissCard().then((hidden) => {
@@ -144,5 +168,5 @@ export function useReplyActions(options: UseReplyActionsOptions) {
   /** An entry is on its way to Rust: input is not accepted until the reply. */
   const isSending = useCallback(() => sending.current, []);
 
-  return { isSending, submit, openEntry, startReply, hideCard };
+  return { isSending, submit, openEntry, startReply, startReplyToMessage, hideCard };
 }
