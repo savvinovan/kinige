@@ -16,6 +16,7 @@ use kinige_sync::{
     AccountError, Accounts, HttpError, NativeVault, Rejection, SavedAccount, SecretVault, Session,
     SyncCycle, SyncError, SyncHttp, SyncRunner, claim_device_identity,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -30,6 +31,7 @@ pub(crate) struct DesktopSync {
     runtime: AsyncMutex<SyncRuntime>,
     /// Abort handle mirrored behind a sync mutex so `RunEvent::Exit` can stop the sync worker without awaiting.
     worker_abort: Mutex<Option<AbortHandle>>,
+    stopped: AtomicBool,
     view: Arc<Mutex<SyncView>>,
     wake: Arc<Notify>,
 }
@@ -76,6 +78,9 @@ impl DesktopSync {
         runner: SyncRunner,
         next: SyncView,
     ) {
+        if self.stopped.load(Ordering::Acquire) {
+            return;
+        }
         if let Some(previous) = worker.take() {
             previous.abort();
         }
@@ -88,14 +93,21 @@ impl DesktopSync {
                 () = download::fetch(&app, &runner, &view) => {}
             }
         });
-        *self
+        let mut slot = self
             .worker_abort
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(handle.abort_handle());
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.stopped.load(Ordering::Acquire) {
+            handle.abort();
+            return;
+        }
+        *slot = Some(handle.abort_handle());
+        drop(slot);
         *worker = Some(handle);
     }
 
     fn abort_worker(&self) {
+        self.stopped.store(true, Ordering::Release);
         if let Some(handle) = self
             .worker_abort
             .lock()

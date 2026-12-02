@@ -205,7 +205,6 @@ export function AppearancePage({
                 type="button"
                 role="radio"
                 className="appearance-card appearance-font-card"
-                data-font={id}
                 aria-checked={selected}
                 tabIndex={selected ? 0 : -1}
                 ref={(element) => {
@@ -213,7 +212,7 @@ export function AppearancePage({
                 }}
                 onClick={() => onFontChange(id)}
               >
-                <span className="appearance-font-card__sample" aria-hidden="true">
+                <span className="appearance-font-card__sample" data-font={id} aria-hidden="true">
                   {t("prefs.appearance.fontSample")}
                 </span>
                 <span className="appearance-card__label">

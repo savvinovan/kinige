@@ -155,12 +155,13 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
   const focusNonce = focus?.nonce ?? 0;
   useEffect(() => {
     if (chatId === null) return;
-    restarts.current += 1;
+    const started = (restarts.current += 1);
     let live = true;
+    const stale = () => !live || restarts.current !== started;
     const target = focus && focus.chatId === chatId && focus.nonce > usedFocus.current ? focus : null;
     if (target) usedFocus.current = target.nonce;
     const show = (page: MessagePage, to: FocusTarget | null) => {
-      if (!live) return;
+      if (stale()) return;
       setMessages((shown) => withDeleted(shown, page.messages, deleted.current, tag));
       setCursor("older", page.older);
       setCursor("newer", page.newer);
@@ -172,13 +173,13 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
         setScrollTo({ id: to.messageId, nonce: to.nonce });
       }
     };
-    const failed = (reason: unknown) => live && setLoadError(errorCode(reason));
+    const failed = (reason: unknown) => !stale() && setLoadError(errorCode(reason));
     const options = { limit: PAGE_SIZE, tag: tag ?? undefined };
     api
       .listMessages(chatId, { ...options, around: target?.messageId })
       .then((page) => show(page, target))
       .catch((reason: unknown) => {
-        if (!live) return;
+        if (stale()) return;
         if (!target) return failed(reason);
         current.current.onError(errorCode(reason));
         if (current.current.loaded) {

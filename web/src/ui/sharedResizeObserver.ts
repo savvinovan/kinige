@@ -12,6 +12,7 @@ let listeners = new Map<Element, Set<Listener>>();
 function ensureObserver(): ResizeObserver | null {
   if (typeof ResizeObserver === "undefined") return null;
   if (shared && activeCtor === ResizeObserver) return shared;
+  shared?.disconnect();
   activeCtor = ResizeObserver;
   listeners = new Map();
   shared = new ResizeObserver((entries) => {

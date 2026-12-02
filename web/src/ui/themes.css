@@ -145,6 +145,13 @@
   --color-tile-pink: #d484aa;
   --color-tile-violet: #aa91d8;
   --color-tile-grey: #9d9d9d;
+  --color-forest-void: var(--color-surface-background);
+  --color-forest-strip-empty: var(--color-surface-hover);
+  --color-forest-label: var(--color-text-primary);
+  --color-forest-label-halo: var(--color-surface-paper);
+  --color-forest-outline: var(--color-accent-default);
+  --color-forest-outline-today: var(--color-text-primary);
+  --color-forest-outline-hover: var(--color-text-primary);
 }
 
 :root[data-theme="catppuccin-macchiato"],
@@ -432,6 +439,13 @@
   --color-tile-pink: #d484aa;
   --color-tile-violet: #aa91d8;
   --color-tile-grey: #9d9d9d;
+  --color-forest-void: var(--color-surface-background);
+  --color-forest-strip-empty: var(--color-surface-hover);
+  --color-forest-label: var(--color-text-primary);
+  --color-forest-label-halo: var(--color-surface-paper);
+  --color-forest-outline: var(--color-accent-default);
+  --color-forest-outline-today: var(--color-text-primary);
+  --color-forest-outline-hover: var(--color-text-primary);
 }
 
 :root[data-theme="monokai"],
@@ -637,6 +651,13 @@
   --color-tile-pink: #d484aa;
   --color-tile-violet: #aa91d8;
   --color-tile-grey: #9d9d9d;
+  --color-forest-void: var(--color-surface-background);
+  --color-forest-strip-empty: var(--color-surface-hover);
+  --color-forest-label: var(--color-text-primary);
+  --color-forest-label-halo: var(--color-surface-paper);
+  --color-forest-outline: var(--color-accent-default);
+  --color-forest-outline-today: var(--color-text-primary);
+  --color-forest-outline-hover: var(--color-text-primary);
 }
 
 :root[data-theme="solarized-dark"],
@@ -719,6 +740,13 @@
   --color-tile-pink: #d484aa;
   --color-tile-violet: #aa91d8;
   --color-tile-grey: #9d9d9d;
+  --color-forest-void: var(--color-surface-background);
+  --color-forest-strip-empty: var(--color-surface-hover);
+  --color-forest-label: var(--color-text-primary);
+  --color-forest-label-halo: var(--color-surface-paper);
+  --color-forest-outline: var(--color-accent-default);
+  --color-forest-outline-today: var(--color-text-primary);
+  --color-forest-outline-hover: var(--color-text-primary);
 }
 
 :root[data-theme="tokyo-night"],
@@ -767,30 +795,85 @@
 [data-font="ibm-plex"] {
   --font-family-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-family-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-day-family: var(--font-family-sans);
+  --type-h1-family: var(--font-family-sans);
+  --type-h2-family: var(--font-family-sans);
+  --type-h3-family: var(--font-family-sans);
+  --type-body-family: var(--font-family-sans);
+  --type-small-family: var(--font-family-sans);
+  --type-nav-family: var(--font-family-sans);
+  --type-section-family: var(--font-family-sans);
+  --type-title-family: var(--font-family-sans);
+  --type-code-family: var(--font-family-mono);
+  --type-meta-family: var(--font-family-sans);
 }
 
 :root[data-font="inter"],
 [data-font="inter"] {
   --font-family-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-family-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-day-family: var(--font-family-sans);
+  --type-h1-family: var(--font-family-sans);
+  --type-h2-family: var(--font-family-sans);
+  --type-h3-family: var(--font-family-sans);
+  --type-body-family: var(--font-family-sans);
+  --type-small-family: var(--font-family-sans);
+  --type-nav-family: var(--font-family-sans);
+  --type-section-family: var(--font-family-sans);
+  --type-title-family: var(--font-family-sans);
+  --type-code-family: var(--font-family-mono);
+  --type-meta-family: var(--font-family-sans);
 }
 
 :root[data-font="jetbrains-mono"],
 [data-font="jetbrains-mono"] {
   --font-family-sans: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-family-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-day-family: var(--font-family-sans);
+  --type-h1-family: var(--font-family-sans);
+  --type-h2-family: var(--font-family-sans);
+  --type-h3-family: var(--font-family-sans);
+  --type-body-family: var(--font-family-sans);
+  --type-small-family: var(--font-family-sans);
+  --type-nav-family: var(--font-family-sans);
+  --type-section-family: var(--font-family-sans);
+  --type-title-family: var(--font-family-sans);
+  --type-code-family: var(--font-family-mono);
+  --type-meta-family: var(--font-family-sans);
 }
 
 :root[data-font="literata"],
 [data-font="literata"] {
   --font-family-sans: Literata, Georgia, 'Times New Roman', serif;
   --font-family-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-day-family: var(--font-family-sans);
+  --type-h1-family: var(--font-family-sans);
+  --type-h2-family: var(--font-family-sans);
+  --type-h3-family: var(--font-family-sans);
+  --type-body-family: var(--font-family-sans);
+  --type-small-family: var(--font-family-sans);
+  --type-nav-family: var(--font-family-sans);
+  --type-section-family: var(--font-family-sans);
+  --type-title-family: var(--font-family-sans);
+  --type-code-family: var(--font-family-mono);
+  --type-meta-family: var(--font-family-sans);
 }
 
 :root[data-font="source-serif"],
 [data-font="source-serif"] {
   --font-family-sans: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-family-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --type-day-family: var(--font-family-sans);
+  --type-h1-family: var(--font-family-sans);
+  --type-h2-family: var(--font-family-sans);
+  --type-h3-family: var(--font-family-sans);
+  --type-body-family: var(--font-family-sans);
+  --type-small-family: var(--font-family-sans);
+  --type-nav-family: var(--font-family-sans);
+  --type-section-family: var(--font-family-sans);
+  --type-title-family: var(--font-family-sans);
+  --type-code-family: var(--font-family-mono);
+  --type-meta-family: var(--font-family-sans);
 }
 
 /* Reduce Motion: the OS setting or the data-reduce-motion attribute on any element (the switch in Storybook and in the settings). */

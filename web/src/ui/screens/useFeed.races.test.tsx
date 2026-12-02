@@ -136,4 +136,53 @@ describe("useFeed races (KINIG-48)", () => {
     });
     expect(result.current.messages.map((m) => m.id)).toEqual(["fresh"]);
   });
+
+  it("drops a stale background refreshLoaded reply when a restart happens while it is in flight", async () => {
+    const api = new MockApi();
+    const staleRefresh = deferred<MessagePage>();
+    const freshRestart = deferred<MessagePage>();
+    let call = 0;
+
+    vi.spyOn(api, "listMessages").mockImplementation(() => {
+      call += 1;
+      if (call === 1) {
+        return Promise.resolve({ messages: [msg("m0", 10)], older: null, newer: null, today: "2026-10-21" });
+      }
+      if (call === 2) return staleRefresh.promise;
+      return freshRestart.promise;
+    });
+
+    const { result } = renderHook(() =>
+      useFeed({
+        api,
+        chatId: INBOX_ID,
+        tag: null,
+        refreshChats: async () => undefined,
+        onError: vi.fn(),
+        onTag: vi.fn(),
+      }),
+    );
+
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    // Trigger background reload(), then restart() before reload() settles.
+    let reloadDone!: Promise<void>;
+    let restartDone!: Promise<void>;
+    act(() => {
+      reloadDone = result.current.reload();
+      restartDone = result.current.restart();
+    });
+
+    await act(async () => {
+      freshRestart.resolve({ messages: [msg("fresh", 40)], older: null, newer: null, today: "2026-10-21" });
+      await restartDone;
+    });
+    expect(result.current.messages.map((m) => m.id)).toEqual(["fresh"]);
+
+    await act(async () => {
+      staleRefresh.resolve({ messages: [msg("stale-refresh", 25)], older: null, newer: null, today: "2026-10-21" });
+      await reloadDone;
+    });
+    expect(result.current.messages.map((m) => m.id)).toEqual(["fresh"]);
+  });
 });

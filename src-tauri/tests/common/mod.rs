@@ -226,7 +226,7 @@ pub fn args_for(command: &str) -> Value {
         "set_theme" => json!({"theme": "graphite"}),
         "set_font" => json!({"font": "inter"}),
         "log_frontend_event" | "capture_log_frontend_event" => {
-            json!({"category": "render_error", "code": "test"})
+            json!({"category": "render_crash"})
         }
         "settings_open_entry" => json!({"id": "нет-такой"}),
         "open_external_url" => json!({"url": "file:///etc/passwd"}),

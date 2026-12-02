@@ -323,3 +323,51 @@ fn no_settings_window_is_created_while_the_journal_is_not_open() {
     let _ = call(&main, "open_settings", json!({}));
     assert!(fixture.app.get_webview_window("settings").is_none());
 }
+
+#[test]
+fn appearance_and_frontend_event_commands_accept_valid_inputs_and_reject_garbage() {
+    let fixture = fixture();
+    let main = window(&fixture, "main");
+    let settings = window(&fixture, "settings");
+    let capture = window(&fixture, "capture");
+
+    // Valid calls succeed on each window's allowed command.
+    call(
+        &main,
+        "log_frontend_event",
+        json!({"category": "render_crash"}),
+    )
+    .unwrap();
+    call(
+        &settings,
+        "log_frontend_event",
+        json!({"category": "settings_sync_failed"}),
+    )
+    .unwrap();
+    call(
+        &capture,
+        "capture_log_frontend_event",
+        json!({"category": "render_crash"}),
+    )
+    .unwrap();
+    call(&settings, "set_theme", json!({"theme": "catppuccin-latte"})).unwrap();
+    call(&settings, "set_font", json!({"font": "jetbrains-mono"})).unwrap();
+
+    // Garbage arguments are rejected cleanly without mutating saved appearance.
+    for bad in [json!("unknown"), json!(""), json!(123), Value::Null] {
+        assert!(call(&main, "log_frontend_event", json!({"category": bad})).is_err());
+        assert!(
+            call(
+                &capture,
+                "capture_log_frontend_event",
+                json!({"category": bad})
+            )
+            .is_err()
+        );
+        assert!(call(&settings, "set_theme", json!({"theme": bad})).is_err());
+        assert!(call(&settings, "set_font", json!({"font": bad})).is_err());
+    }
+    let current = call(&main, "get_settings", json!({})).unwrap();
+    assert_eq!(current["theme"], "catppuccin-latte");
+    assert_eq!(current["font"], "jetbrains-mono");
+}

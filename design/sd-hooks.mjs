@@ -76,10 +76,23 @@ export function candidatesFormat({ dictionary }) {
     for (const token of paletteTokens) {
       pairs.push([`color-${token.path.slice(2).join("-")}`, token.$value]);
     }
+    if (scheme === "light") {
+      // Keep Forest canvas/strip chrome legible on light paper (forest.json defaults target dark graphite).
+      pairs.push(
+        ["color-forest-void", "var(--color-surface-background)"],
+        ["color-forest-strip-empty", "var(--color-surface-hover)"],
+        ["color-forest-label", "var(--color-text-primary)"],
+        ["color-forest-label-halo", "var(--color-surface-paper)"],
+        ["color-forest-outline", "var(--color-accent-default)"],
+        ["color-forest-outline-today", "var(--color-text-primary)"],
+        ["color-forest-outline-hover", "var(--color-text-primary)"],
+      );
+    }
     out.push(`:root[data-theme="${name}"],`, `[data-theme="${name}"] {`, declarations(pairs), "}", "");
   }
 
   out.push("/* Font sets (KINIG-187): applied via data-font on html or preview cards; inter is also the :root default in tokens.css. */");
+  const typeFamilyTokens = tokens.filter((t) => t.path[0] === "type" && t.path[2] === "family");
   const fontsetNames = Object.keys(dictionary.tokens.fontset ?? {}).sort();
   for (const name of fontsetNames) {
     const pairs = [];
@@ -87,6 +100,12 @@ export function candidatesFormat({ dictionary }) {
       const role = token.path[3];
       if (role === "emoji") continue;
       pairs.push([`font-family-${role}`, formatFontFamily(token.$value)]);
+    }
+    // Re-bind --type-*-family inside [data-font] so non-:root subtrees (e.g. Storybook frames) pick up the font too.
+    for (const token of typeFamilyTokens) {
+      const role = token.path[1];
+      const ref = role === "code" ? "var(--font-family-mono)" : "var(--font-family-sans)";
+      pairs.push([`type-${role}-family`, ref]);
     }
     out.push(`:root[data-font="${name}"],`, `[data-font="${name}"] {`, declarations(pairs), "}", "");
   }

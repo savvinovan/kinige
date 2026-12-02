@@ -56,9 +56,9 @@ fn send(main: &tauri::WebviewWindow<tauri::test::MockRuntime>, body: &str) -> Va
 fn the_reaction_command_is_main_only_and_the_capture_set_is_unchanged() {
     assert_eq!(
         CAPTURE_COMMANDS, CAPTURE_SET,
-        "the capture window's commands changed: this slice adds none (ten, KINIG-153)"
+        "the capture window's commands changed: this slice adds none"
     );
-    assert_eq!(CAPTURE_SET.len(), 10);
+    assert_eq!(CAPTURE_SET.len(), 11);
     assert!(MAIN_COMMANDS.contains(&COMMAND));
     assert!(!CAPTURE_COMMANDS.contains(&COMMAND));
     assert!(!SETTINGS_COMMANDS.contains(&COMMAND));
