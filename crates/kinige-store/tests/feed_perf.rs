@@ -20,7 +20,11 @@ fn opening_a_2000_entry_chat_page_is_fast() {
     let messages: String = (0..2000)
         .map(|i| {
             let ts = 1_700_000_000 + i * 60;
-            format!(r#"{{"id":{},"date_unixtime":"{ts}","text":"Journal entry #{i} with #tag{}"}}"#, i + 1, i % 10)
+            format!(
+                r#"{{"id":{},"date_unixtime":"{ts}","text":"Journal entry #{i} with #tag{}"}}"#,
+                i + 1,
+                i % 10
+            )
         })
         .collect::<Vec<_>>()
         .join(",");
@@ -42,7 +46,13 @@ fn opening_a_2000_entry_chat_page_is_fast() {
 
     let started = Instant::now();
     let page = store
-        .list_messages_page(INBOX_ID, PageAt::Latest, 200, None, &Now::at(1_800_000_000_000, "UTC"))
+        .list_messages_page(
+            INBOX_ID,
+            PageAt::Latest,
+            200,
+            None,
+            &Now::at(1_800_000_000_000, "UTC"),
+        )
         .unwrap();
     let elapsed = started.elapsed();
 
@@ -67,7 +77,11 @@ fn deferred_mirror_waits_for_begin_maintenance_then_flushes_and_shuts_down_clean
         opts.start_maintenance = false;
         let store = Store::open_at(opts, &Now::at(1_700_000_000_000, "UTC")).unwrap();
         store
-            .send_message(INBOX_ID, "deferred startup", &Now::at(1_700_000_000_000, "UTC"))
+            .send_message(
+                INBOX_ID,
+                "deferred startup",
+                &Now::at(1_700_000_000_000, "UTC"),
+            )
             .unwrap();
     }
 
@@ -86,7 +100,10 @@ fn deferred_mirror_waits_for_begin_maintenance_then_flushes_and_shuts_down_clean
     store.begin_maintenance();
     let deadline = Instant::now() + Duration::from_secs(5);
     while !mirror.join("Inbox/2023/2023-11-14.md").exists() {
-        assert!(Instant::now() < deadline, "mirror did not flush after begin_maintenance");
+        assert!(
+            Instant::now() < deadline,
+            "mirror did not flush after begin_maintenance"
+        );
         std::thread::sleep(Duration::from_millis(15));
     }
 

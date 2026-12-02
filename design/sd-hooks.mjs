@@ -1,6 +1,7 @@
-// Style Dictionary hooks for the Kinige design system: choosing the active candidates, the core filter, the themes.css format.
+// Style Dictionary hooks for the Kinige design system: choosing the active defaults, the core filter, and the themes.css format
+// (which emits deduplicated @font-face declarations, [data-theme="..."] palette blocks, [data-font="..."] fontset blocks, and Reduce Motion).
 
-/** Copies the active palette and font candidates into the color.* and font.family.* roles. */
+/** Copies the active default palette and fontset into the color.* and font.family.* roles (:root in tokens.css). */
 export function selectActive(tokens) {
   const next = structuredClone(tokens);
   const pick = (group, key) => {
@@ -28,14 +29,23 @@ export function coreFilter(token) {
 
 const declarations = (pairs, indent = "  ") => pairs.map(([name, value]) => `${indent}--${name}: ${value};`).join("\n");
 
-/** themes.css: @font-face, Reduce Motion. */
+const formatFontFamily = (families) =>
+  Array.isArray(families) ? families.map((f) => (/\s/.test(f) ? `'${f}'` : f)).join(", ") : String(families);
+
+/** themes.css: @font-face, [data-theme] palette overrides, [data-font] fontset overrides, Reduce Motion. */
 export function candidatesFormat({ dictionary }) {
   const tokens = dictionary.allTokens;
+  const activePalette = dictionary.tokens.active?.palette?.$value;
+  const activeFontset = dictionary.tokens.active?.fontset?.$value;
   const out = ["/* Generated from design/tokens (npm run tokens). Do not edit by hand. */", ""];
 
-  out.push("/* Font faces: paths are relative to this file. */");
+  out.push("/* Font faces: paths are relative to this file (deduplicated across fontsets). */");
+  const seenFaces = new Set();
   for (const face of tokens.filter((t) => t.path[0] === "fontset" && t.path[2] === "face")) {
     const { family, style, weight, file } = face.$value;
+    const key = `${family}|${style}|${weight}|${file}`;
+    if (seenFaces.has(key)) continue;
+    seenFaces.add(key);
     out.push(
       "@font-face {",
       `  font-family: "${family}";`,
@@ -46,6 +56,32 @@ export function candidatesFormat({ dictionary }) {
       "}",
       "",
     );
+  }
+
+  out.push("/* Color themes (KINIG-187): applied via data-theme on html; graphite is the :root default in tokens.css. */");
+  const paletteNames = Object.keys(dictionary.tokens.palette ?? {}).sort();
+  for (const name of paletteNames) {
+    if (name === activePalette) continue;
+    const node = dictionary.tokens.palette[name];
+    const scheme = node?.$extensions?.kinige?.scheme === "light" ? "light" : "dark";
+    const pairs = [["color-scheme", scheme]];
+    for (const token of tokens.filter((t) => t.path[0] === "palette" && t.path[1] === name)) {
+      pairs.push([`color-${token.path.slice(2).join("-")}`, token.$value]);
+    }
+    out.push(`:root[data-theme="${name}"],`, `[data-theme="${name}"] {`, declarations(pairs), "}", "");
+  }
+
+  out.push("/* Font sets (KINIG-187): applied via data-font on html; inter is the :root default in tokens.css. */");
+  const fontsetNames = Object.keys(dictionary.tokens.fontset ?? {}).sort();
+  for (const name of fontsetNames) {
+    if (name === activeFontset) continue;
+    const pairs = [];
+    for (const token of tokens.filter((t) => t.path[0] === "fontset" && t.path[1] === name && t.path[2] === "family")) {
+      const role = token.path[3];
+      if (role === "emoji") continue;
+      pairs.push([`font-family-${role}`, formatFontFamily(token.$value)]);
+    }
+    out.push(`:root[data-font="${name}"],`, `[data-font="${name}"] {`, declarations(pairs), "}", "");
   }
 
   const reduced = tokens

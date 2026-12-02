@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "gruvbox-dark": {
+      "$type": "color",
+      "$description": "Gruvbox Dark (dark, MIT, https://github.com/morhetz/gruvbox). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/morhetz/gruvbox",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#181616",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#211e1d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "message": {
+          "$value": "#312e2d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "code": {
+          "$value": "#1b1a19",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "day": {
+          "$value": "#312e2d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#373432",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#282524",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "card": {
+          "$value": "#312e2d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "field": {
+          "$value": "#312e2d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#3b3735",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#c0983c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#d6ad50",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9e9e9d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#fcf3d0",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#ebdbb2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#ebdbb2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#181616",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#fabd2f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#363331",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#45413f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "row": {
+          "$value": "#4f4947",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#5d5753",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#fabd2f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#fc9486",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#fb5b48",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5e5e5d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#433e3c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Gruvbox Dark (https://github.com/morhetz/gruvbox)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "catppuccin-latte": {
+      "$type": "color",
+      "$description": "Catppuccin Latte (light, MIT, https://github.com/catppuccin/palette (v1.7.1)). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "light",
+          "source": "https://github.com/catppuccin/palette (v1.7.1)",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#d5dae3",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#dfe2ea",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "message": {
+          "$value": "#f7f8fc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "code": {
+          "$value": "#dde0e8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "day": {
+          "$value": "#f7f8fc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#acb6c8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#c1c8d7",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "card": {
+          "$value": "#f7f8fc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "field": {
+          "$value": "#f7f8fc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#edeff7",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#2857b7",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#18459d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#5b5c5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#1f2233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#303448",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#35394f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#f7f8fc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#073ca6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#b8c1d1",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#c5cbd9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "row": {
+          "$value": "#acb6c9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#93a0b8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#073ca6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#8d0a26",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#ba0d33",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#a1a2a6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#bdc5d4",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#76a0cf",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#3cada5",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "green": {
+          "$value": "#3eb264",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#cc8e6c",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#d484aa",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#aa91d8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#9d9d9d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Catppuccin Latte (https://github.com/catppuccin/palette (v1.7.1))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

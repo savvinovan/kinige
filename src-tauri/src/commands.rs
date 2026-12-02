@@ -30,10 +30,7 @@ pub fn app_info() -> AppInfo {
 
 /// Logs a closed-category frontend failure without accepting any free-form text (KINIG-48, rule 11).
 #[tauri::command]
-pub fn log_frontend_event<R: Runtime>(
-    window: tauri::Window<R>,
-    category: FrontendEventCategory,
-) {
+pub fn log_frontend_event<R: Runtime>(window: tauri::Window<R>, category: FrontendEventCategory) {
     log::warn!(
         "frontend event: window={} category={}",
         window.label(),

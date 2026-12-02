@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "one-dark": {
+      "$type": "color",
+      "$description": "One Dark (dark, MIT, https://github.com/atom/one-dark-syntax). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/atom/one-dark-syntax",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#15171b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#1c1f24",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "message": {
+          "$value": "#2a2e37",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "code": {
+          "$value": "#181b1f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "day": {
+          "$value": "#2a2e37",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#30353e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#23272e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "card": {
+          "$value": "#2a2e37",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "field": {
+          "$value": "#2a2e37",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#323842",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#72a2ca",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#8cb8dc",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9d9e9f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#eff2f8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#cdd4e0",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#cdd4e0",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#15171b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#77bbf2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#2f343d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#3c424e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "row": {
+          "$value": "#444b59",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#505869",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#77bbf2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#ee999f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#e06e77",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5d5f61",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#393f4b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from One Dark (https://github.com/atom/one-dark-syntax)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

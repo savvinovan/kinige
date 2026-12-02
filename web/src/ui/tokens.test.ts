@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { contrastRatio, relativeLuminance } from "./contrast";
 import { CONTRAST_PAIRS, MESSAGE_TARGETS, MIN_RATIO } from "./contrastPairs";
-import { PALETTE_ROLES, active, palettes } from "./tokenSource";
+import { PALETTE_ROLES, active, fontsets, palettes } from "./tokenSource";
 
 const css = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
 
@@ -26,9 +26,11 @@ describe("палитры", () => {
     console.log(`\nPair contrast (WCAG 2.x; threshold: text 4.5, ui 3, decorative 1.2, hover 1.15)\n${rows.join("\n")}`);
   });
 
-  it("палитра одна: graphite, она же активная (ADR-0004)", () => {
-    expect(Object.keys(palettes)).toEqual(["graphite"]);
+  it("палитр 16 (12 тёмных + 4 светлые), graphite — активная по умолчанию (KINIG-187)", () => {
+    expect(Object.keys(palettes).length).toBe(16);
     expect(active.palette).toBe("graphite");
+    expect(Object.values(palettes).filter((p) => p.scheme === "dark").length).toBe(12);
+    expect(Object.values(palettes).filter((p) => p.scheme === "light").length).toBe(4);
   });
 
   for (const [name, palette] of Object.entries(palettes)) {
@@ -69,8 +71,13 @@ describe("палитры", () => {
         expect(lum("surface.background")).toBeLessThan(lum("surface.paper"));
         expect(lum("surface.paper")).toBeLessThan(lum("surface.message"));
         expect(lum("surface.code")).toBeLessThan(lum("surface.message"));
-        expect(lum("highlight.background")).toBeGreaterThan(lum("surface.message"));
-        expect(lum("surface.field-active")).toBeGreaterThan(lum("surface.field"));
+        if (palette.scheme === "dark") {
+          expect(lum("highlight.background")).toBeGreaterThan(lum("surface.message"));
+          expect(lum("surface.field-active")).toBeGreaterThan(lum("surface.field"));
+        } else {
+          expect(lum("highlight.background")).toBeLessThan(lum("surface.message"));
+          expect(lum("surface.field-active")).toBeLessThan(lum("surface.field"));
+        }
       });
     });
   }
@@ -87,10 +94,16 @@ describe("сгенерированный CSS не отстал от токено
     }
   });
 
-  it("themes.css: переключателей палитры и шрифтов нет", () => {
+  it("themes.css: содержит переключатели data-theme и data-font для всех не-дефолтных палитр и шрифтов", () => {
     const themes = css("themes.css");
-    expect(themes).not.toContain("data-palette");
-    expect(themes).not.toContain("data-fontset");
+    for (const name of Object.keys(palettes)) {
+      if (name === active.palette) continue;
+      expect(themes, name).toContain(`[data-theme="${name}"]`);
+    }
+    for (const name of Object.keys(fontsets)) {
+      if (name === active.fontset) continue;
+      expect(themes, name).toContain(`[data-font="${name}"]`);
+    }
   });
 });
 

@@ -276,11 +276,7 @@ export function useFeed({ api, chatId, tag, refreshChats, onError, onTag, focus 
     }
   }, [api, reload]);
 
-  /**
-   * The feed from scratch: the last page replaces everything loaded, both cursors are recomputed. Needed when entries
-   * landed in the middle of the already loaded history (import): the "older" cursor of the previous feed would point past
-   * the new entries, and the pages between them would stay unloaded. Deleted plates that have not left the chat stay in place.
-   */
+  // The feed from scratch: the last page replaces everything loaded and recomputes both cursors (import / jump-to-latest).
   const restart = useCallback(async () => {
     const { chatId: id, tag: filter } = current.current;
     if (id === null) return;

@@ -1,0 +1,323 @@
+{
+  "palette": {
+    "dracula": {
+      "$type": "color",
+      "$description": "Dracula (dark, MIT, https://github.com/dracula/dracula-theme (SPECIFICATION.md)). Contrast-verified for Kinige.",
+      "$extensions": {
+        "kinige": {
+          "scheme": "dark",
+          "source": "https://github.com/dracula/dracula-theme (SPECIFICATION.md)",
+          "license": "MIT"
+        }
+      },
+      "surface": {
+        "background": {
+          "$value": "#15171d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "paper": {
+          "$value": "#1d1e27",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "message": {
+          "$value": "#2c2e3b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "code": {
+          "$value": "#191a21",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "day": {
+          "$value": "#2c2e3b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "selected": {
+          "$value": "#313442",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "hover": {
+          "$value": "#242530",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "card": {
+          "$value": "#2c2e3b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "field": {
+          "$value": "#2c2e3b",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "field-active": {
+          "$value": "#343746",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "chip": {
+          "$value": "#ae90d9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "chip-hover": {
+          "$value": "#c2a7e8",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "chip-static": {
+          "$value": "#9d9d9f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "#f8f8f2",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "secondary": {
+          "$value": "#d8d8e6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "#d8d8e6",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "on-chip": {
+          "$value": "#15171d",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "accent": {
+        "default": {
+          "$value": "#c7a4fa",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "border": {
+        "divider": {
+          "$value": "#303341",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "highlight": {
+        "background": {
+          "$value": "#3d4153",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "row": {
+          "$value": "#46495e",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "mark": {
+          "$value": "#52576f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "#c7a4fa",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "#ff9191",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "recording": {
+          "$value": "#ff5555",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "voice": {
+        "unplayed": {
+          "$value": "#5d5e61",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "attachment": {
+        "pill-background": {
+          "$value": "#000000",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "pill-text": {
+          "$value": "#ffffff",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "cover": {
+          "$value": "#3b3e4f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      },
+      "tile": {
+        "blue": {
+          "$value": "#376292",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "teal": {
+          "$value": "#286a65",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "green": {
+          "$value": "#296b3f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "orange": {
+          "$value": "#875233",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "pink": {
+          "$value": "#9e3c69",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "violet": {
+          "$value": "#7147b9",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        },
+        "grey": {
+          "$value": "#5f5f5f",
+          "$extensions": {
+            "kinige": {
+              "origin": "derived from Dracula (https://github.com/dracula/dracula-theme (SPECIFICATION.md))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

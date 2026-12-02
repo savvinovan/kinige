@@ -1,0 +1,65 @@
+{
+  "fontset": {
+    "literata": {
+      "$description": "Literata (book serif designed for long-form reading) for entry text and interface, JetBrains Mono for code. SIL OFL 1.1 with full Cyrillic coverage.",
+      "family": {
+        "$type": "fontFamily",
+        "sans": {
+          "$value": [
+            "Literata",
+            "Georgia",
+            "Times New Roman",
+            "serif"
+          ]
+        },
+        "mono": {
+          "$value": [
+            "JetBrains Mono",
+            "ui-monospace",
+            "SF Mono",
+            "Menlo",
+            "Consolas",
+            "monospace"
+          ]
+        },
+        "emoji": {
+          "$value": [
+            "Apple Color Emoji",
+            "Segoe UI Emoji",
+            "Noto Color Emoji",
+            "sans-serif"
+          ]
+        }
+      },
+      "face": {
+        "sans-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "Literata",
+            "style": "normal",
+            "weight": "200 900",
+            "file": "fonts/literata/Literata-Variable.woff2"
+          }
+        },
+        "sans-italic-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "Literata",
+            "style": "italic",
+            "weight": "200 900",
+            "file": "fonts/literata/Literata-Italic-Variable.woff2"
+          }
+        },
+        "mono-variable": {
+          "$type": "fontFace",
+          "$value": {
+            "family": "JetBrains Mono",
+            "style": "normal",
+            "weight": "100 800",
+            "file": "fonts/jetbrains-mono/JetBrainsMono-Variable.woff2"
+          }
+        }
+      }
+    }
+  }
+}

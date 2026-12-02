@@ -18,7 +18,7 @@ const OFFICIAL = JSON.parse(readFileSync(join(import.meta.dirname, "../../../des
 const FITTED = "подгонка";
 const OWN = "авторский";
 const nord = Object.entries(OFFICIAL.nord?.colors ?? {});
-const [name, palette] = Object.entries(palettes)[0] ?? [];
+const graphite = palettes.graphite;
 
 /** Roles that must come from Nord: accent, focus ring and error. The rest is our own. */
 const FROM_NORD = ["accent.default", "focus.ring", "status.error"];
@@ -26,19 +26,25 @@ const FROM_NORD = ["accent.default", "focus.ring", "status.error"];
 const TINTED = ["status.recording", "surface.chip", "surface.chip-hover"];
 
 describe("происхождение цветов палитры graphite", () => {
-  it("палитра одна, у неё есть первоисточник Nord для акцента и ошибки", () => {
-    expect(name).toBe("graphite");
+  it("у graphite есть первоисточник Nord для акцента и ошибки", () => {
+    expect(graphite).toBeDefined();
     expect(OFFICIAL.nord?.source).toMatch(/^https:\/\//);
-    expect(nord.map(([key]) => key).sort()).toEqual(["nord11", "nord8"]);
+    expect(OFFICIAL.nord?.colors.nord8).toBeTruthy();
+    expect(OFFICIAL.nord?.colors.nord11).toBeTruthy();
   });
 
-  it("происхождение указано у каждой роли", () => {
-    for (const role of PALETTE_ROLES) expect(palette?.origins[role], role).toBeTruthy();
+  it("происхождение указано у каждой роли каждой палитры и у каждой палитры есть первоисточник", () => {
+    for (const [id, pal] of Object.entries(palettes)) {
+      for (const role of PALETTE_ROLES) expect(pal.origins[role], `${id}.${role}`).toBeTruthy();
+      if (id !== "graphite") {
+        expect(OFFICIAL[id]?.source, id).toMatch(/^https:\/\//);
+      }
+    }
   });
 
   for (const role of PALETTE_ROLES) {
-    const origin = palette?.origins[role] ?? "";
-    const hex = (palette?.colors[role] ?? "").toLowerCase();
+    const origin = graphite?.origins[role] ?? "";
+    const hex = (graphite?.colors[role] ?? "").toLowerCase();
 
     if (FROM_NORD.includes(role)) {
       if (origin.startsWith(FITTED)) {
