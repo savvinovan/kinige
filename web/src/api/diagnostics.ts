@@ -13,6 +13,10 @@ export interface KinigeDiagnosticsApi {
   setTheme(theme: ColorTheme): Promise<void>;
   /** Changes the device-local embedded font set (settings window only). */
   setFont(font: FontFamily): Promise<void>;
+  /** Turns opt-in client-side link previews on or off (settings window only, PRD §2.3). */
+  setLinkPreviews(enabled: boolean): Promise<void>;
+  /** Clears the local link preview cache file (settings window only). */
+  clearLinkPreviewCache(): Promise<void>;
 }
 
 export async function logFrontendEvent(category: FrontendEventCategory): Promise<void> {
@@ -37,4 +41,12 @@ export async function setTheme(theme: ColorTheme): Promise<void> {
 
 export async function setFont(font: FontFamily): Promise<void> {
   await call("set_font", { font });
+}
+
+export async function setLinkPreviews(enabled: boolean): Promise<void> {
+  await call("set_link_previews", { enabled });
+}
+
+export async function clearLinkPreviewCache(): Promise<void> {
+  await call("clear_link_preview_cache");
 }

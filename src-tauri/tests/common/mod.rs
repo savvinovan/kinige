@@ -256,6 +256,13 @@ pub fn args_for(command: &str) -> Value {
         "list_smart_entries" => json!({"kind": "favorites"}),
         "list_pinned_messages" => json!({"chatId": inbox}),
         "record_forest_reread" => json!({"date": "2026-10-21"}),
+        "import_journal_export" => json!({"mode": "copy"}),
+        "list_shared_media" => json!({"kind": "media"}),
+        "list_tags" => json!({}),
+        "rename_tag" => json!({"fromTag": "old", "toTag": "new"}),
+        "fetch_link_preview" => json!({"url": "https://example.com"}),
+        "set_link_previews" => json!({"enabled": false}),
+        "clear_link_preview_cache" => json!({}),
         "edit_message" => json!({"id": "нет-такой", "body": "правка"}),
         "toggle_task_item" => json!({"id": "нет-такой", "index": 0, "checked": true}),
         "move_message" => json!({"id": "нет-такой", "chatId": inbox}),
@@ -322,4 +329,7 @@ pub const NEEDS_NATIVE_UI: &[&str] = &[
     // Outbound network / process restart in the built-in updater (slice 15): never hit GitHub from unit tests.
     "check_for_update",
     "install_update",
+    // Native folder picker dialogs in full export/import (slice 16).
+    "export_journal",
+    "inspect_journal_export",
 ];

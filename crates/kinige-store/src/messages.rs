@@ -3,6 +3,7 @@
 //! tags, the revision and the Markdown copy mark. No optimistic display: on error nothing is written.
 
 mod batch;
+mod media;
 mod revisions;
 mod smart;
 

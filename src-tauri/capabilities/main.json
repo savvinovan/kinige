@@ -82,6 +82,13 @@
     "allow-record-forest-reread",
     "allow-check-for-update",
     "allow-install-update",
+    "allow-export-journal",
+    "allow-inspect-journal-export",
+    "allow-import-journal-export",
+    "allow-list-shared-media",
+    "allow-list-tags",
+    "allow-rename-tag",
+    "allow-fetch-link-preview",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -29,6 +29,7 @@ pub mod jcs;
 pub mod journal;
 pub mod lang;
 pub mod link;
+pub mod link_preview;
 pub mod message_ops;
 pub mod mirror;
 pub mod on_this_day;
@@ -37,10 +38,12 @@ pub mod reply;
 pub mod rewrite;
 pub mod search;
 pub mod shortcuts;
+pub mod slice16;
 pub mod stickers;
 pub mod sync;
 pub mod sync_credentials;
 pub mod sync_ui;
+pub mod tag_rename;
 pub mod tags;
 pub mod tasks;
 pub mod telegram;
@@ -85,10 +88,16 @@ pub use import::{
     ImportChatKind, ImportChatPreview, ImportOpened, ImportPreview, ImportProgress, ImportReport,
 };
 pub use lang::Language;
+pub use link_preview::LinkPreview;
 pub use on_this_day::{OnThisDay, OnThisDayEntry, OnThisDayYear};
 pub use reactions::present::ReactionView;
 pub use reply::{ReplyState, ReplyTo};
 pub use shortcuts::{ShortcutKind, ShortcutState, ShortcutStatus};
+pub use slice16::{
+    EXPORT_FORMAT_VERSION, ExportImportMode, ExportImportReport, ExportInspectReport, ExportReport,
+    MAX_SHARED_MEDIA_LIMIT, SharedMediaCounts, SharedMediaItem, SharedMediaKind, SharedMediaPage,
+    TagRenameReport, TagSummary,
+};
 
 /// App information that the frontend receives through `KinigeApi`.
 ///

@@ -18,6 +18,8 @@ mod feed_commands;
 pub mod guard;
 pub mod hotkeys;
 pub mod import;
+pub mod link_preview;
+mod link_preview_cache;
 pub mod logging;
 pub mod main_window;
 pub mod media_protocol;
@@ -37,6 +39,7 @@ pub mod recovery;
 #[cfg(feature = "screens-driver")]
 pub mod screens_driver;
 pub mod settings_window;
+mod slice16_commands;
 pub mod startup;
 pub mod stickers;
 pub mod tray;
@@ -77,6 +80,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         .manage(voice::MicrophoneClaim::default()) // which recording window has the microphone (KINIG-153)
         .manage(desktop_sync::DesktopSync::default())
         .manage(updater::UpdaterState::default())
+        .manage(link_preview::LinkPreviewCache::default())
+        .manage(slice16_commands::ExportImportSession::default())
         .plugin(guard::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -149,6 +154,15 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             feed_commands::record_forest_reread,
             updater::check_for_update,
             updater::install_update,
+            slice16_commands::export_journal,
+            slice16_commands::inspect_journal_export,
+            slice16_commands::import_journal_export,
+            slice16_commands::list_shared_media,
+            slice16_commands::list_tags,
+            slice16_commands::rename_tag,
+            link_preview::fetch_link_preview,
+            slice16_commands::set_link_previews,
+            slice16_commands::clear_link_preview_cache,
             actions::edit_message,
             actions::toggle_task_item,
             actions::set_message_flag,

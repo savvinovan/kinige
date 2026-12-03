@@ -3,7 +3,7 @@
 mod clock_repair;
 mod conflicts;
 mod page;
-mod projection;
+pub(crate) mod projection;
 mod purge;
 pub(crate) use purge::apply_purged_refusal;
 mod reactions;

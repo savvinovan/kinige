@@ -235,6 +235,15 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial, init
         .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
         .finally(() => void refresh());
     },
+    onLinkPreviewsChange: (enabled: boolean) => {
+      setSettings((old) => ({ ...old, linkPreviews: enabled }));
+      api
+        .setLinkPreviews(enabled)
+        .then(() => setAppearanceError(null))
+        .catch((reason: unknown) => setAppearanceError(errorCode(reason)))
+        .finally(() => void refresh());
+    },
+    onClearLinkPreviewCache: () => api.clearLinkPreviewCache(),
     onChooseFolder: () => {
       setChoosing(true);
       setPickError(null);

@@ -79,6 +79,13 @@ pub const MAIN_COMMANDS: &[&str] = &[
     "record_forest_reread",
     "check_for_update",
     "install_update",
+    "export_journal",
+    "inspect_journal_export",
+    "import_journal_export",
+    "list_shared_media",
+    "list_tags",
+    "rename_tag",
+    "fetch_link_preview",
 ];
 
 /// Commands of the settings window (capability `settings`, slice 4b, ADR-0022): settings, shortcuts, AI agent access and
@@ -119,6 +126,8 @@ pub const SETTINGS_COMMANDS: &[&str] = &[
     "sync_cancel_reissue",
     "sync_credentials_status",
     "sync_credentials_action",
+    "set_link_previews",
+    "clear_link_preview_cache",
 ];
 
 /// Commands of the capture window (capability `capture`): only Inbox, without `chat_id` (§12.3).
@@ -215,6 +224,13 @@ pub const COMMANDS: &[&str] = &[
     "record_forest_reread",
     "check_for_update",
     "install_update",
+    "export_journal",
+    "inspect_journal_export",
+    "import_journal_export",
+    "list_shared_media",
+    "list_tags",
+    "rename_tag",
+    "fetch_link_preview",
     "set_text_size",
     "set_theme",
     "set_font",
@@ -246,6 +262,8 @@ pub const COMMANDS: &[&str] = &[
     "sync_cancel_reissue",
     "sync_credentials_status",
     "sync_credentials_action",
+    "set_link_previews",
+    "clear_link_preview_cache",
     "capture_state",
     "capture_send",
     "capture_append",

@@ -48,6 +48,8 @@ export interface SettingsWindowViewProps {
   onTextSizeChange: (size: TextSize) => void;
   onThemeChange: (theme: ColorTheme) => void;
   onFontChange: (font: FontFamily) => void;
+  onLinkPreviewsChange?: (enabled: boolean) => void;
+  onClearLinkPreviewCache?: () => Promise<void>;
   onChooseFolder: () => void;
   onShortcutChange: (kind: ShortcutKind, accelerator: string) => void;
   onShortcutReset: (kind: ShortcutKind) => void;
@@ -91,10 +93,13 @@ export function SettingsWindowView(props: SettingsWindowViewProps) {
               textSize={props.settings.textSize}
               theme={props.settings.theme}
               font={props.settings.font}
+              linkPreviews={props.settings.linkPreviews ?? false}
               error={props.appearanceError}
               onTextSizeChange={props.onTextSizeChange}
               onThemeChange={props.onThemeChange}
               onFontChange={props.onFontChange}
+              onLinkPreviewsChange={props.onLinkPreviewsChange}
+              onClearLinkPreviewCache={props.onClearLinkPreviewCache}
             />
           ) : null}
           {route === "shortcuts" ? (

@@ -21,15 +21,15 @@ shortcuts: Array<ShortcutStatus>,
  */
 sidebarCollapsed: boolean, 
 /**
- * The picker's recent emoji, the freshest first (slice 3).
+ * The picker's recent emoji, freshest first (slice 3).
  */
 recentEmoji: Array<string>, 
 /**
- * The three emoji of the hover bar and the reaction popover: the recent reactions, then the fixed set (slice 5a). Local to the device.
+ * Three quick-reaction emoji for the hover bar and popover (slice 5a); device-local.
  */
 quickReactions: Array<string>, 
 /**
- * The reactions put on this device, the freshest first, at most 8: the picker's "Recent" section in reaction mode (slice 5a).
+ * Recent reactions on this device, freshest first, max 8 (slice 5a).
  */
 recentReactions: Array<string>, 
 /**
@@ -41,11 +41,6 @@ backup: BackupStatus,
  */
 forestView: ForestView, 
 /**
- * The view "Show forest" brings back: the last shown one, the strip or the board, never `hidden` (KINIG-150); local,
- * not synced, not readable by agents (ADR-0022).
+ * Last shown forest view (`strip` or `board`, never `hidden`).
  */
-forestShownView: ForestView, 
-/**
- * What an expanded forest shows: the board or the calendar (slice 6).
- */
-forestMode: ForestMode, };
+forestShownView: ForestView, forestMode: ForestMode, linkPreviews?: boolean, };

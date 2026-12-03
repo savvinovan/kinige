@@ -34,6 +34,7 @@ import { useReplyActions } from "./useReplyActions";
 import { useStickers } from "./useStickers";
 import { useVoice } from "./useVoice";
 import { useSettingsState } from "./useSettingsState";
+import { useSlice16 } from "./useSlice16";
 import { useChangeCounter, useForestPane } from "./useForestPane";
 import { useTrash } from "./useTrash";
 
@@ -43,23 +44,16 @@ interface MainWindowProps {
   initialSettings: Settings;
 }
 
-/**
- * Main window on the real `KinigeApi`: chats (selecting, creating, name, emoji, pinning, archive), the feed paged from Rust,
- * entry actions, the trash, a composer with a per-chat draft, settings. No optimistic display (§5): an entry appears
- * after Rust replies; on an error the text stays in the composer with the error above it.
- */
+/** Main window on `KinigeApi`: chats, paged feed, entry actions, trash, drafts, settings (no optimistic display, §5). */
 export function MainWindow({ api, initialSettings }: MainWindowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const [list, setList] = useState<ChatList>(EMPTY_LIST);
-  /** The open chat; `null` means the trash. */
   const [selected, setSelected] = useState<string | null>(INBOX_ID);
   const [tag, setTag] = useState<string | null>(null);
   const [composerError, setComposerError] = useState<ErrorCode | null>(null);
   const [dateError, setDateError] = useState<ErrorCode | null>(null);
-  // "About": the build string from Rust ("Kinige 0.5.0"); `null` means the window is closed.
   const [about, setAbout] = useState<string | null>(null);
-  // The number of the "to the bottom edge of the feed" request: grows after the "On this day" card is hidden.
   const [toBottom, setToBottom] = useState(0);
   const { text: draftText, reply, tiles, addTiles, updateTile, dropTile, changeReply, refreshReply, clear: clearDraft, plan: planDraft, saver: draftSaver, switchChat, type: typeDraft } =
     useComposerDraft(api, selected);
@@ -207,6 +201,15 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     onOpenEntry: openEntry, onFocus: focusOn, onError: setComposerError,
   });
   const voice = useVoice({ api, selected, composerHidden: search.open || selected === null, reply, appendSent: feed.appendSent, refreshChats, changeReply });
+  const slice16 = useSlice16({
+    api, selectedChatId: selected, mutations,
+    linkPreviewsEnabled: settings.linkPreviews ?? false, searchOpen: search.open,
+    smartActive: comfort.smartNav?.active !== null, closeSmartView: comfort.closeSmartView,
+    onJumpToEntry: (chatId, messageId, date) => { comfort.recordReread(date); openEntry(chatId, messageId); },
+    onSelectTagFilter: (chosen) => sidebarSearch.onChange(`#${chosen}`),
+    onOpenImage: attachments.controls.onOpenImage, onOpenLink: openLink,
+    onJournalMutated: () => { void refreshChats(); void restartFeed(); bumpMutations(); },
+  });
   const stickers = useStickers({ api, selected, reply, appendSent: feed.appendSent, refreshChats, changeReply, onError: setComposerError, onChooseGif: attachments.controls.onAttach });
   const forest = useForestPane({
     api,
@@ -223,23 +226,8 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
 
   const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError });
 
-  // The handlers below go down to the feed's plates; they stay the same between renders so that the plates are not redrawn.
-  const openReply = useCallback(
-    (quote: ReplyTo) => {
-      if (quote.chatId !== null) openEntry(quote.chatId, quote.id);
-    },
-    [openEntry],
-  );
-
-  // Typing: the text goes to the composer pane (not to this component's state), the error above the field is cleared.
-  const changeDraft = useCallback(
-    (value: string) => {
-      if (isSending()) return;
-      typeDraft(value);
-      setComposerError(null);
-    },
-    [isSending, typeDraft],
-  );
+  const openReply = useCallback((quote: ReplyTo) => { if (quote.chatId !== null) openEntry(quote.chatId, quote.id); }, [openEntry]);
+  const changeDraft = useCallback((value: string) => { if (isSending()) return; typeDraft(value); setComposerError(null); }, [isSending, typeDraft]);
 
   if (feed.loadError) return <p role="alert">{`${t("error.loadFailed")}: ${t(`error.${feed.loadError}`)}`}</p>;
 
@@ -265,7 +253,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
         ) : undefined
       }
       onOpenImport={importer.start}
-      // The version was not received: the window opens anyway, with a dash instead of the version (the window has no separate channel to the log).
+      onOpenExport={slice16.openExport}
       onOpenAbout={() => void api.appInfo().then((info) => setAbout(info.title), () => setAbout(t("about.unknown")))}
       composerButtons={{ attach: true, emoji: true, voice: true }}
       voice={voice}
@@ -275,7 +263,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       moveTargets={moveTargets}
       drag={{ onDragStart: drag.begin, dropTargetId: drag.overChatId, ghost: drag.ghost }}
       selectedChatId={selected}
-      onSelectChat={(id) => { comfort.closeSmartView(); void select(id); }}
+      onSelectChat={(id) => { comfort.closeSmartView(); slice16.closeTags(); void select(id); }}
       sidebar={{
         collapsed: settings.sidebarCollapsed,
         onToggleCollapsed: prefs.toggleCollapsed,
@@ -283,11 +271,21 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
         onChatAction: chatMenu.chatAction,
         onChatColor: chatMenu.chatColor,
         trashCount: list.trashCount,
-        onOpenTrash: () => { comfort.closeSmartView(); void select(null); },
-        smartNav: comfort.smartNav,
+        onOpenTrash: () => { comfort.closeSmartView(); slice16.closeTags(); void select(null); },
+        smartNav: comfort.smartNav ? {
+          ...comfort.smartNav,
+          active: slice16.tagsOpen ? "tags" : comfort.smartNav.active,
+          tagsCount: slice16.tagsCount,
+          onOpenTags: slice16.openTags,
+          onOpenFavorites: () => { slice16.closeTags(); comfort.smartNav?.onOpenFavorites(); },
+          onOpenTasks: () => { slice16.closeTags(); comfort.smartNav?.onOpenTasks(); },
+        } : undefined,
       }}
       pinnedBar={comfort.pinnedBar}
-      smartView={comfort.smartView}
+      smartView={slice16.tagsPane ?? comfort.smartView}
+      sharedMediaButton={slice16.sharedMediaButton}
+      sharedMediaDrawer={slice16.sharedMediaDrawer}
+      linkPreview={slice16.linkPreview}
       messages={feed.messages}
       today={feed.today}
       feedUi={feed.ui}
@@ -389,6 +387,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
             onCloseEntryDate={() => { setDateError(null); feed.closeDate(); }}
           />
           {power.overlays}
+          {slice16.exportOverlay}
         </>
       }
     />

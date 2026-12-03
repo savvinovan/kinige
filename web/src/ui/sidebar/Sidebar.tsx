@@ -31,13 +31,15 @@ export interface SidebarSearch {
   onRailClick?: () => void;
 }
 
-/** Cross-chat Smart View navigation (slice 15): Favorites and Tasks rows above Trash. */
+/** Cross-chat Smart View & Tag Explorer navigation (slices 15–16): Tasks, Favorites, and Tags rows above Trash. */
 export interface SidebarSmartNav {
-  active: "favorites" | "tasks" | null;
+  active: "favorites" | "tasks" | "tags" | null;
   favoritesCount: number;
   openTasksCount: number;
+  tagsCount?: number;
   onOpenFavorites: () => void;
   onOpenTasks: () => void;
+  onOpenTags?: () => void;
 }
 
 interface SidebarProps {
@@ -73,6 +75,8 @@ interface SidebarProps {
   search?: SidebarSearch;
   /** "Import from Telegram..." in the profile menu (slice 4). */
   onOpenImport?: () => void;
+  /** "Export..." in the profile menu (slice 16). */
+  onOpenExport?: () => void;
   /** "About" in the profile menu (KINIG-54). */
   onOpenAbout?: () => void;
   /** "Show forest" / "Hide forest" in the profile menu (slice 6); the switch in the top bar does the same (KINIG-134). */
@@ -116,6 +120,7 @@ export function Sidebar({
   showSearch = true,
   search,
   onOpenImport,
+  onOpenExport,
   onOpenAbout,
   forestMenu,
   onRandomEntry,
@@ -140,6 +145,7 @@ export function Sidebar({
   const trashCounter = formatCount(trashCount, language);
   const favCounter = formatCount(smartNav?.favoritesCount ?? 0, language);
   const taskCounter = formatCount(smartNav?.openTasksCount ?? 0, language);
+  const tagCounter = formatCount(smartNav?.tagsCount ?? 0, language);
   const chatSelectedId = smartNav?.active ? "__smart__" : selectedId;
 
   const rows = (list: readonly SidebarChat[]) =>
@@ -171,6 +177,7 @@ export function Sidebar({
           profile={profile}
           onOpenSettings={onOpenSettings}
           onOpenImport={onOpenImport}
+          onOpenExport={onOpenExport}
           onOpenAbout={onOpenAbout}
           forestMenu={forestMenu}
           onRandomEntry={onRandomEntry}
@@ -270,6 +277,24 @@ export function Sidebar({
                     </span>
                   ) : null}
                 </button>
+                {smartNav.onOpenTags ? (
+                  <button
+                    type="button"
+                    className={`chat-row${smartNav.active === "tags" ? " chat-row--selected" : ""}`}
+                    aria-current={smartNav.active === "tags" ? "true" : undefined}
+                    onClick={smartNav.onOpenTags}
+                  >
+                    <NavSlot>
+                      <Icon name="hash" />
+                    </NavSlot>
+                    <span className="chat-row__name">{t("tagExplorer.nav")}</span>
+                    {tagCounter ? (
+                      <span className="chat-row__count">
+                        <span className="visually-hidden">{t("sidebar.entriesLabel")}</span> {tagCounter}
+                      </span>
+                    ) : null}
+                  </button>
+                ) : null}
               </>
             ) : null}
             {onOpenTrash ? (
@@ -290,7 +315,7 @@ export function Sidebar({
                 ) : null}
               </button>
             ) : null}
-            <ProfileMenu name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenAbout={onOpenAbout} forestMenu={forestMenu} onRandomEntry={onRandomEntry} />
+            <ProfileMenu name={profile?.name} statusDot={profile?.statusDot} onOpenSettings={onOpenSettings} onOpenImport={onOpenImport} onOpenExport={onOpenExport} onOpenAbout={onOpenAbout} forestMenu={forestMenu} onRandomEntry={onRandomEntry} />
           </div>
         </>
       )}

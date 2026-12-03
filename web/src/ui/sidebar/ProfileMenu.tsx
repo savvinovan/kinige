@@ -33,6 +33,8 @@ interface ProfileMenuProps {
   onOpenSettings?: () => void;
   /** "Import from Telegram..." (slice 4). Without a handler the item is drawn and announced as unavailable. */
   onOpenImport?: () => void;
+  /** "Export..." (PRD §16, slice 16). Without a handler the item is drawn and announced as unavailable. */
+  onOpenExport?: () => void;
   /** "About" (KINIG-54): the build version. Without a handler the item is drawn and announced as unavailable. */
   onOpenAbout?: () => void;
   /** The forest above the feed (slice 6): without it the menu has no forest item; `hidden` decides "Show" or "Hide". */
@@ -45,8 +47,8 @@ interface ProfileMenuProps {
 
 /**
  * The profile row at the bottom of the sidebar, as in Notion: avatar with initials, name, chevron and a menu with
- * "Settings", "Import from Telegram...", "Export", "About". "Settings", "Import" and "About" work (if handlers are
- * passed); "Export" is announced as unavailable (`aria-disabled`, "Coming later"), but the menu is real: it opens with
+ * "Settings", "Import from Telegram...", "Export", "About". Each works when its handler is passed (otherwise
+ * announced as unavailable with `aria-disabled`), and the menu is real: it opens with
  * a click, Enter, Space or an arrow; arrows, Home and End move between items, Esc closes it and returns focus to the
  * button, a click outside the menu and Tab close it.
  * In the collapsed sidebar (`compact`) only the avatar stays; the name is read from the button label.
@@ -57,6 +59,7 @@ export function ProfileMenu({
   defaultOpen = false,
   onOpenSettings,
   onOpenImport,
+  onOpenExport,
   onOpenAbout,
   forestMenu,
   onRandomEntry,
@@ -144,6 +147,7 @@ export function ProfileMenu({
     forest: forestMenu?.onToggle,
     random: onRandomEntry,
     import: onOpenImport,
+    export: onOpenExport,
     about: onOpenAbout,
   };
   const itemAvailable = (item: Item) => handlers[item] !== undefined;

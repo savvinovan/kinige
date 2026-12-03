@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../controls/Button";
 import { positionBelow, type MenuPosition } from "../menu/ContextMenu";
 import { renderMarkdown } from "./markdown";
+import { LinkPreviewCard } from "./LinkPreviewCard";
 import { MessageActions } from "./MessageActions";
 import { MessageCaption } from "./MessageCaption";
 import { MessageEditor } from "./MessageEditor";
@@ -252,6 +253,7 @@ export const Message = memo(function Message({
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             )}
+            {mode === "view" ? <LinkPreviewCard markdown={markdown} onOpenLink={onOpenLink} /> : null}
             {mode === "editing" && editError ? (
               <p className="message__error" role="alert">
                 {editError}

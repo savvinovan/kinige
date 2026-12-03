@@ -16,10 +16,14 @@ import {
   Database,
   Download,
   Ellipsis,
+  ExternalLink,
   EyeOff,
   File,
+  Hash,
   History,
+  Images,
   Info,
+  Link2,
   Maximize2,
   Mic,
   Minimize2,
@@ -120,6 +124,11 @@ const GLYPHS = {
   select: CircleCheck,
   history: History,
   random: Shuffle,
+  // Slice 16: tag explorer, shared media panel, and link previews.
+  hash: Hash,
+  media: Images,
+  link: Link2,
+  externalLink: ExternalLink,
 } as const;
 
 export type IconName = keyof typeof GLYPHS;

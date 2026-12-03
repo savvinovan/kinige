@@ -22,6 +22,7 @@ pub(crate) const KEY_THEME: &str = "theme";
 pub(crate) const KEY_FONT: &str = "font";
 const KEY_SIDEBAR_COLLAPSED: &str = "sidebar_collapsed";
 const KEY_RECENT_EMOJI: &str = "recent_emoji";
+pub(crate) const KEY_LINK_PREVIEWS: &str = "link_previews";
 /// How many recent emoji the picker remembers.
 pub const MAX_RECENT_EMOJI: usize = 24;
 
@@ -125,6 +126,7 @@ impl Store {
             recent,
             forest,
             recent_reactions,
+            link_previews,
         ) = self.read(|conn| {
             let text_size = get_setting(conn, KEY_TEXT_SIZE).map_err(read_err)?;
             let theme = get_setting(conn, KEY_THEME).map_err(read_err)?;
@@ -138,9 +140,19 @@ impl Store {
             let recent = recent_emoji(conn).map_err(read_err)?;
             let forest = stored_view(conn).map_err(read_err)?;
             let reactions = get_setting(conn, RECENT_KEY).map_err(read_err)?;
+            let link_previews = get_setting(conn, KEY_LINK_PREVIEWS).map_err(read_err)?;
             Ok((
-                text_size, theme, font, folder, pending, shortcuts, collapsed, recent, forest,
+                text_size,
+                theme,
+                font,
+                folder,
+                pending,
+                shortcuts,
+                collapsed,
+                recent,
+                forest,
                 reactions,
+                link_previews,
             ))
         })?;
         let recent_reactions = parse_recent(recent_reactions.as_deref());
@@ -150,6 +162,7 @@ impl Store {
             forest_view: forest.0,
             forest_shown_view: forest.1,
             forest_mode: forest.2,
+            link_previews: Some(link_previews.as_deref() == Some("1")),
             sidebar_collapsed: collapsed.as_deref() == Some("1"),
             recent_emoji: recent,
             backup: self.inner.backup.status(&self.inner.db_path),
@@ -229,6 +242,23 @@ impl Store {
 
     pub fn set_font(&self, font: FontFamily) -> Result<(), StoreError> {
         self.write(move |conn| put_font(conn, font))
+    }
+
+    /// Opt-in client-side link previews (PRD §2.3): off by default, device-local.
+    pub fn link_previews_enabled(&self) -> Result<bool, StoreError> {
+        self.read(|conn| {
+            Ok(get_setting(conn, KEY_LINK_PREVIEWS)
+                .map_err(read_err)?
+                .as_deref()
+                == Some("1"))
+        })
+    }
+
+    /// Turns opt-in client-side link previews on or off.
+    pub fn set_link_previews(&self, enabled: bool) -> Result<(), StoreError> {
+        self.write(move |conn| {
+            set_setting(conn, KEY_LINK_PREVIEWS, if enabled { "1" } else { "0" }).map_err(write_err)
+        })
     }
 
     /// The sidebar is collapsed to an emoji strip or expanded: stored, survives a restart.

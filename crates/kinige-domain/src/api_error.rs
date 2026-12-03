@@ -151,6 +151,18 @@ pub enum ErrorCode {
     UpdateCheckFailed,
     /// Downloading, verifying, or installing an app update failed.
     UpdateInstallFailed,
+    /// Full journal export failed (slice 16).
+    ExportWriteFailed,
+    /// Export folder format version is unsupported or manifest is missing.
+    ExportFormatUnsupported,
+    /// Export folder failed SHA-256 verification or contains invalid paths/records.
+    ExportCorrupted,
+    /// Restore mode requires an empty journal (no entries and no custom chats).
+    ExportRestoreNotEmpty,
+    /// Invalid tag name for rename/merge.
+    TagInvalid,
+    /// Link previews are disabled in Settings.
+    LinkPreviewDisabled,
     Internal,
 }
 

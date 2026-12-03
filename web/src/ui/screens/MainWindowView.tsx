@@ -12,6 +12,7 @@ import { ComposerPane } from "../composer/ComposerPane";
 import { Feed, type FeedActions, type FeedPaging, type FeedSelection, type FeedUiState, type ScrollRequest } from "../feed/Feed";
 import type { FeedMessage } from "../feed/buildFeed";
 import { ChatTopBar } from "./ChatTopBar";
+import { LinkPreviewContext, type LinkPreviewContextValue } from "../message/LinkPreviewContext";
 import type { MoveTarget } from "../message/moveTargets";
 import { displayName } from "../sidebar/chats";
 import { type ChatAction, type ChatTint, Sidebar, type SidebarChat, type SidebarSearch, type SidebarSmartNav } from "../sidebar/Sidebar";
@@ -82,6 +83,8 @@ interface MainWindowViewProps {
   searchResults?: ReactNode;
   /** "Import from Telegram..." in the profile menu. */
   onOpenImport?: () => void;
+  /** "Export..." in the profile menu (slice 16). */
+  onOpenExport?: () => void;
   /** "About" in the profile menu. */
   onOpenAbout?: () => void;
   sidebar?: SidebarControls;
@@ -131,6 +134,10 @@ interface MainWindowViewProps {
   /** Slice 15: pinned message banner above the feed, and cross-chat Smart View pane (Favorites / Tasks). */
   pinnedBar?: ReactNode;
   smartView?: ReactNode;
+  /** Slice 16: Shared Media drawer & toggle button, plus opt-in link preview context. */
+  sharedMediaButton?: { open: boolean; onToggle: () => void };
+  sharedMediaDrawer?: ReactNode;
+  linkPreview?: LinkPreviewContextValue;
 }
 
 /** What the window gives the feed and the composer for attachments (slice 7). */
@@ -154,6 +161,7 @@ export interface AttachmentControls {
 }
 
 const NO_CHOICES: ReactionChoices = { quick: [], recent: [] };
+const NO_LINK_PREVIEW: LinkPreviewContextValue = { enabled: false, fetchPreview: () => Promise.resolve(null) };
 
 /**
  * Main window: sidebar + feed (or trash) + composer. Above the feed (not in the trash or in search results) is the thin bar
@@ -166,7 +174,9 @@ export function MainWindowView(props: MainWindowViewProps) {
   return (
     <RevealProvider viewKey={props.selectedChatId}>
       <ReactionChoicesProvider value={props.reactionChoices ?? NO_CHOICES}>
-        <MainWindowBody {...props} />
+        <LinkPreviewContext.Provider value={props.linkPreview ?? NO_LINK_PREVIEW}>
+          <MainWindowBody {...props} />
+        </LinkPreviewContext.Provider>
       </ReactionChoicesProvider>
     </RevealProvider>
   );
@@ -193,6 +203,7 @@ function MainWindowBody({
   search,
   searchResults,
   onOpenImport,
+  onOpenExport,
   onOpenAbout,
   sidebar,
   feedUi,
@@ -221,6 +232,8 @@ function MainWindowBody({
   onRandomEntry,
   pinnedBar,
   smartView,
+  sharedMediaButton,
+  sharedMediaDrawer,
 }: MainWindowViewProps) {
   const language = useLanguage();
   const { t } = useTranslation();
@@ -233,6 +246,7 @@ function MainWindowBody({
         onSelect={onSelectChat}
         onOpenSettings={onOpenSettings}
         onOpenImport={onOpenImport}
+        onOpenExport={onOpenExport}
         onOpenAbout={onOpenAbout}
         forestMenu={forestMenu}
         onRandomEntry={onRandomEntry}
@@ -267,7 +281,7 @@ function MainWindowBody({
           />
         ) : (
           <>
-            <ChatTopBar title={openChat ? displayName(openChat, t) : ""} forestMenu={forestMenu} />
+            <ChatTopBar title={openChat ? displayName(openChat, t) : ""} forestMenu={forestMenu} sharedMedia={sharedMediaButton} />
             {pinnedBar}
             {forest}
             {tagFilter ? <TagFilterBar tag={tagFilter.tag} onClear={tagFilter.onClear} /> : null}
@@ -324,6 +338,7 @@ function MainWindowBody({
           </>
         )}
       </main>
+      {sharedMediaDrawer}
       {drag?.ghost}
       {overlay}
     </div>

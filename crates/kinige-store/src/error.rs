@@ -77,6 +77,18 @@ pub enum StoreError {
     UpgradeRequired,
     /// The pre-migration backup failed and the database was not migrated.
     MigrationBackupFailed,
+    /// Full journal export failed (slice 16).
+    ExportWriteFailed,
+    /// Export folder format version is unsupported or manifest is missing.
+    ExportFormatUnsupported,
+    /// Export folder failed SHA-256 verification or contains invalid paths/records.
+    ExportCorrupted,
+    /// Restore mode requires an empty journal.
+    ExportRestoreNotEmpty,
+    /// Invalid tag name for rename/merge.
+    TagInvalid,
+    /// Link previews are disabled in Settings.
+    LinkPreviewDisabled,
     /// Writing to the database failed: nothing was written (the transaction rolled back).
     Write(String),
     /// Reading failed.
@@ -125,6 +137,12 @@ impl StoreError {
             StoreError::TooNew(_) => ErrorCode::DatabaseTooNew,
             StoreError::UpgradeRequired => ErrorCode::Internal,
             StoreError::MigrationBackupFailed => ErrorCode::MigrationBackupFailed,
+            StoreError::ExportWriteFailed => ErrorCode::ExportWriteFailed,
+            StoreError::ExportFormatUnsupported => ErrorCode::ExportFormatUnsupported,
+            StoreError::ExportCorrupted => ErrorCode::ExportCorrupted,
+            StoreError::ExportRestoreNotEmpty => ErrorCode::ExportRestoreNotEmpty,
+            StoreError::TagInvalid => ErrorCode::TagInvalid,
+            StoreError::LinkPreviewDisabled => ErrorCode::LinkPreviewDisabled,
             StoreError::Write(_) => ErrorCode::StoreWriteFailed,
             StoreError::Read(_) => ErrorCode::StoreReadFailed,
             StoreError::Internal(_) => ErrorCode::Internal,
@@ -172,6 +190,12 @@ impl StoreError {
             StoreError::TooNew(_) => "too_new",
             StoreError::UpgradeRequired => "upgrade_required",
             StoreError::MigrationBackupFailed => "migration_backup_failed",
+            StoreError::ExportWriteFailed => "export_write_failed",
+            StoreError::ExportFormatUnsupported => "export_format_unsupported",
+            StoreError::ExportCorrupted => "export_corrupted",
+            StoreError::ExportRestoreNotEmpty => "export_restore_not_empty",
+            StoreError::TagInvalid => "tag_invalid",
+            StoreError::LinkPreviewDisabled => "link_preview_disabled",
             StoreError::Write(_) => "write",
             StoreError::Read(_) => "read",
             StoreError::Internal(_) => "internal",
@@ -225,6 +249,12 @@ impl fmt::Display for StoreError {
             StoreError::Write(why) => write!(f, "writing to the database failed: {why}"),
             StoreError::UpgradeRequired => f.write_str("upgrade confirmation is required"),
             StoreError::MigrationBackupFailed => f.write_str("backup before the upgrade failed"),
+            StoreError::ExportWriteFailed => f.write_str("exporting the journal failed"),
+            StoreError::ExportFormatUnsupported => f.write_str("unsupported export format"),
+            StoreError::ExportCorrupted => f.write_str("export archive failed verification"),
+            StoreError::ExportRestoreNotEmpty => f.write_str("restore requires an empty journal"),
+            StoreError::TagInvalid => f.write_str("invalid tag name"),
+            StoreError::LinkPreviewDisabled => f.write_str("link previews are disabled"),
             StoreError::Read(why) => write!(f, "reading the database failed: {why}"),
             StoreError::Internal(why) => write!(f, "internal error: {why}"),
         }

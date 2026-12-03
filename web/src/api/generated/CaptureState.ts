@@ -21,16 +21,4 @@ context: Array<MessageView>,
 /**
  * The id of the entry that ⌘Enter appends the text to; `null` -- ⌘Enter creates a new entry.
  */
-appendTarget: string | null, 
-/**
- * The capture window's draft.
- */
-draft: string, 
-/**
- * The error the window was opened with (a failure writing from the clipboard): shown once.
- */
-error: ErrorCode | null, 
-/**
- * The picker's "Recent" emoji (a list shared with the main window), the freshest first.
- */
-recentEmoji: Array<string>, };
+appendTarget: string | null, draft: string, error: ErrorCode | null, recentEmoji: Array<string>, };

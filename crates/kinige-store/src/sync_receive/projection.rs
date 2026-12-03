@@ -18,7 +18,7 @@ use kinige_domain::sync::Versioned;
 use rusqlite::{OptionalExtension, Transaction};
 use serde_json::Value;
 
-pub(super) enum ProjectionError {
+pub(crate) enum ProjectionError {
     /// An authenticated peer sent a malformed record. This must be detected before updating any rows for it.
     Invalid,
     Store(StoreError),
@@ -36,7 +36,7 @@ impl From<GroupError> for ProjectionError {
     }
 }
 
-pub(super) fn load_record(
+pub(crate) fn load_record(
     tx: &Transaction<'_>,
     entity: Entity,
     id: &str,
@@ -64,6 +64,29 @@ pub(super) fn project(
     record: &Versioned,
     now_ms: i64,
 ) -> Result<(), ProjectionError> {
+    project_with_known(tx, entity, id, record, now_ms, true).map(|_| ())
+}
+
+/// Projects a validated record locally (`server_known = 0`) for export Restore/Merge/Copy.
+/// Returns `true` when the row was inserted/updated (`false` only for duplicate ignored revisions).
+pub(crate) fn project_local(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    id: &str,
+    record: &Versioned,
+    now_ms: i64,
+) -> Result<bool, ProjectionError> {
+    project_with_known(tx, entity, id, record, now_ms, false)
+}
+
+fn project_with_known(
+    tx: &Transaction<'_>,
+    entity: Entity,
+    id: &str,
+    record: &Versioned,
+    now_ms: i64,
+    server_known: bool,
+) -> Result<bool, ProjectionError> {
     let (raw, hlcs) = record.to_columns().map_err(|_| ProjectionError::Invalid)?;
     let version = record.schema_version();
     match entity {
@@ -75,14 +98,19 @@ pub(super) fn project(
                 .max()
                 .and_then(|ms| i64::try_from(ms).ok())
                 .unwrap_or(now_ms);
-            chat(tx, id, raw, hlcs, version, updated_at)
+            chat(tx, id, raw, hlcs, version, updated_at, server_known)?;
+            Ok(true)
         }
-        Entity::Message if hlc::is_uuid_v4(id) => message(tx, id, raw, hlcs, version),
+        Entity::Message if hlc::is_uuid_v4(id) => {
+            message(tx, id, raw, hlcs, version, server_known)?;
+            Ok(true)
+        }
         Entity::Revision if hlc::is_uuid_v4(id) => {
-            revision(tx, id, &raw, &hlcs, version, true).map(|_| ())
+            revision(tx, id, &raw, &hlcs, version, server_known)
         }
         Entity::Attachment if hlc::is_uuid_v4(id) => {
-            media::attachment(tx, id, &raw, &hlcs, version)
+            media::attachment(tx, id, &raw, &hlcs, version)?;
+            Ok(true)
         }
         _ => Err(ProjectionError::Invalid),
     }
@@ -95,6 +123,7 @@ fn chat(
     hlc_json: String,
     schema_version: u32,
     updated_at: i64,
+    server_known: bool,
 ) -> Result<(), ProjectionError> {
     let columns = chat_columns(&groups_raw)?;
     let before = crate::chats::folder_map(tx)?;
@@ -115,7 +144,7 @@ fn chat(
         schema_version,
         groups_raw,
     };
-    write_chat(tx, &row, true).map_err(write_err)?;
+    write_chat(tx, &row, server_known).map_err(write_err)?;
     crate::chats::mark_folder_changes(tx, &before, &crate::chats::folder_map(tx)?)?;
     Ok(())
 }
@@ -126,6 +155,7 @@ fn message(
     groups_raw: String,
     hlc_json: String,
     schema_version: u32,
+    server_known: bool,
 ) -> Result<(), ProjectionError> {
     let c = message_columns(&groups_raw)?;
     if !is_chat_id(&c.chat_id) || !is_valid_journal_date(&c.journal_date) {
@@ -161,7 +191,7 @@ fn message(
         schema_version,
         groups_raw,
     };
-    write_message(tx, &row, true).map_err(write_err)?;
+    write_message(tx, &row, server_known).map_err(write_err)?;
     if previous.as_ref().and_then(|(_, _, ext)| ext.as_ref()) != row.ext_json.as_ref() {
         crate::ext::remove(tx, id).map_err(write_err)?;
         if let Some(ext) = row
@@ -187,7 +217,7 @@ fn message(
     Ok(())
 }
 
-pub(super) fn store_conflict(
+pub(crate) fn store_conflict(
     tx: &Transaction<'_>,
     id: &str,
     record: &Versioned,

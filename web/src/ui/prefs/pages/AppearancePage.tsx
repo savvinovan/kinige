@@ -1,8 +1,10 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ColorTheme } from "../../../api/generated/ColorTheme";
 import type { FontFamily } from "../../../api/generated/FontFamily";
 import type { TextSize } from "../../../api/generated/TextSize";
+import { Button } from "../../controls/Button";
+import { Checkbox } from "../../controls/Checkbox";
 import { SegmentedChoice } from "../../settings/SegmentedChoice";
 import { StatusNote } from "../../settings/StatusNote";
 import "../../settings/settings.css";
@@ -44,10 +46,13 @@ interface AppearancePageProps {
   textSize: TextSize;
   theme: ColorTheme;
   font: FontFamily;
+  linkPreviews?: boolean;
   error?: string;
   onTextSizeChange: (size: TextSize) => void;
   onThemeChange: (theme: ColorTheme) => void;
   onFontChange: (font: FontFamily) => void;
+  onLinkPreviewsChange?: (enabled: boolean) => void;
+  onClearLinkPreviewCache?: () => Promise<void>;
 }
 
 function handleRadioKeyDown<T extends string>(
@@ -89,13 +94,17 @@ export function AppearancePage({
   textSize,
   theme,
   font,
+  linkPreviews = false,
   error,
   onTextSizeChange,
   onThemeChange,
   onFontChange,
+  onLinkPreviewsChange,
+  onClearLinkPreviewCache,
 }: AppearancePageProps) {
   const { t } = useTranslation();
   const titleId = useId();
+  const [cacheCleared, setCacheCleared] = useState(false);
   const themeButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const fontButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -225,6 +234,35 @@ export function AppearancePage({
           })}
         </div>
       </div>
+
+      {onLinkPreviewsChange ? (
+        <div className="prefs-block">
+          <h3 className="settings__heading">{t("linkPreviews.sectionTitle")}</h3>
+          <Checkbox
+            className="checkbox--wrap"
+            checked={linkPreviews}
+            description={t("linkPreviews.privacyNote")}
+            onChange={(event) => {
+              setCacheCleared(false);
+              onLinkPreviewsChange(event.target.checked);
+            }}
+          >
+            {t("linkPreviews.toggleLabel")}
+          </Checkbox>
+          {onClearLinkPreviewCache ? (
+            <div className="settings__row">
+              <Button
+                onClick={() => {
+                  void onClearLinkPreviewCache().then(() => setCacheCleared(true));
+                }}
+              >
+                {t("linkPreviews.clearCache")}
+              </Button>
+              {cacheCleared ? <StatusNote tone="quiet" icon="done">{t("linkPreviews.cacheCleared")}</StatusNote> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
