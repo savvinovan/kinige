@@ -2730,7 +2730,7 @@ name = "kinige-sync"
 version = "0.17.0"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "kinige-crypto",
  "kinige-domain",
  "kinige-server",
