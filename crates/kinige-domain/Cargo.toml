@@ -21,4 +21,4 @@ rust-stemmers = "1.2"
 # Whole years between days (slice 5): `NaiveDate::years_since`; without `clock`, so it builds for wasm32.
 # Calendar arithmetic for journal_date, forest and years_later (ADR-0023); std only, no tzdb, builds for wasm32.
 # Pinned to 1.0.0 (released 15.11.2026, >= 14 days old); newer 1.0.x patches are held by the two-week rule.
-jiff = { version = "=1.0.0", default-features = false, features = ["std"] }
+jiff = { version = "=1.0.3", default-features = false, features = ["std"] }
