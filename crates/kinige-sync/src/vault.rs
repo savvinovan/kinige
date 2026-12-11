@@ -93,6 +93,7 @@ fn slot_name(slot: SecretSlot) -> &'static str {
         SecretSlot::Session => "session",
         SecretSlot::PendingCredentials => "pending-credentials",
         SecretSlot::DeviceIdentity => "device-identity",
+        SecretSlot::OpenRouterKey => "openrouter-api-key",
     }
 }
 
@@ -102,12 +103,18 @@ impl SecretVault for NativeVault {
         let result = native::load(&self.service, slot_name(slot));
         #[cfg(target_os = "linux")]
         return match (slot, result) {
-            (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(Some(secret))) => {
+            (
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
+                Ok(Some(secret)),
+            ) => {
                 let _ = self.fallback.remove(slot_name(slot));
                 self.show_fallback(slot, false);
                 Ok(Some(secret))
             }
-            (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(None)) => {
+            (
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
+                Ok(None),
+            ) => {
                 let Some(secret) = self.fallback.read(slot_name(slot))? else {
                     self.show_fallback(slot, false);
                     return Ok(None);
@@ -117,7 +124,10 @@ impl SecretVault for NativeVault {
                 self.show_fallback(slot, false);
                 Ok(Some(secret))
             }
-            (SecretSlot::Session | SecretSlot::DeviceIdentity, Err(VaultError::Unsupported)) => {
+            (
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
+                Err(VaultError::Unsupported),
+            ) => {
                 let found = self.fallback.read(slot_name(slot))?;
                 self.show_fallback(slot, found.is_some());
                 Ok(found)
@@ -137,12 +147,18 @@ impl SecretVault for NativeVault {
         let result = native::replace(&self.service, slot_name(slot), bytes);
         #[cfg(target_os = "linux")]
         return match (slot, result) {
-            (SecretSlot::Session | SecretSlot::DeviceIdentity, Ok(())) => {
+            (
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
+                Ok(()),
+            ) => {
                 let _ = self.fallback.remove(slot_name(slot));
                 self.show_fallback(slot, false);
                 Ok(())
             }
-            (SecretSlot::Session | SecretSlot::DeviceIdentity, Err(VaultError::Unsupported)) => {
+            (
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
+                Err(VaultError::Unsupported),
+            ) => {
                 self.fallback.replace(slot_name(slot), bytes)?;
                 self.show_fallback(slot, true);
                 Ok(())
@@ -159,7 +175,7 @@ impl SecretVault for NativeVault {
         #[cfg(target_os = "linux")]
         return match (slot, result) {
             (
-                SecretSlot::Session | SecretSlot::DeviceIdentity,
+                SecretSlot::Session | SecretSlot::DeviceIdentity | SecretSlot::OpenRouterKey,
                 Ok(()) | Err(VaultError::Unsupported),
             ) => {
                 let removed = self.fallback.remove(slot_name(slot));
@@ -178,7 +194,7 @@ impl SecretVault for NativeVault {
 #[cfg(target_os = "linux")]
 impl NativeVault {
     fn show_fallback(&self, slot: SecretSlot, used: bool) {
-        if slot == SecretSlot::Session {
+        if matches!(slot, SecretSlot::Session | SecretSlot::OpenRouterKey) {
             self.used_file.store(used, Ordering::Relaxed);
         }
     }

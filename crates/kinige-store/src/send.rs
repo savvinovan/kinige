@@ -349,12 +349,13 @@ impl Store {
     }
 }
 
-/// Marks all days that have entries (except the trash): the copy in a new folder is written in full.
-pub(crate) fn mark_all_dirty(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+/// Marks all days that have entries in live chats (except the trash): the copy in a new folder is written in full.
+pub(crate) fn mark_all_dirty(tx: &rusqlite::Connection) -> rusqlite::Result<()> {
     tx.execute(
         "INSERT INTO mirror_dirty (chat_id, journal_date, seq) \
-         SELECT DISTINCT chat_id, journal_date, (SELECT COALESCE(MAX(seq), 0) + 1 FROM mirror_dirty) \
-         FROM message WHERE deleted_at IS NULL \
+         SELECT DISTINCT m.chat_id, m.journal_date, (SELECT COALESCE(MAX(seq), 0) + 1 FROM mirror_dirty) \
+         FROM message m JOIN chat c ON c.id = m.chat_id \
+         WHERE m.deleted_at IS NULL AND c.deleted_at IS NULL \
          ON CONFLICT(chat_id, journal_date) DO UPDATE SET seq = excluded.seq",
         [],
     )?;

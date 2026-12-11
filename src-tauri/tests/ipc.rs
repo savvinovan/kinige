@@ -261,8 +261,7 @@ fn main_window_cannot_call_unlisted_commands_or_plugin_commands() {
         "no_such_command",
         // Cancelling a send was removed in slice 1 (a user decision); the command no longer exists.
         "undo_send",
-        // There is no chat deletion (PRD §2.1: archive); "empty the trash" is absent too (user decision 4).
-        "delete_chat",
+        // "empty the trash" / bulk purge are absent (user decision 4); custom chats use 30-day trash (slice 17).
         "purge_all",
         "empty_trash",
     ] {

@@ -9,7 +9,7 @@ use crate::view::{VIEW_COLUMNS, load_view, view_from_row};
 use crate::{Now, Store, StoreError};
 use kinige_domain::journal::{DAY_BOUNDARY_MINUTES, journal_date};
 use kinige_domain::{FeedCursor, MessagePage, MessageView};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 /// Where to take the page from.
 #[derive(Debug, Clone, Copy)]
@@ -118,6 +118,17 @@ impl Store {
         let limit = limit.clamp(1, MAX_PAGE);
         let today = journal_date(now.ms, now.utc_offset_secs, DAY_BOUNDARY_MINUTES);
         self.read(|conn| {
+            let chat_live: Option<bool> = conn
+                .query_row(
+                    "SELECT deleted_at IS NULL FROM chat WHERE id = ?1",
+                    [chat_id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(read_err)?;
+            if chat_live == Some(false) {
+                return Err(StoreError::ChatNotFound);
+            }
             let mut messages: Vec<MessageView>;
             let (older, newer);
             match at {

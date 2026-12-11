@@ -203,7 +203,7 @@ impl Store {
 
     /// After the commit of a purge: the files of its attachments and their thumbnails go. A deletion that fails or is cut short by
     /// a crash is finished by the sweep (the ids have tombstones), not left for 30 days in `.orphans/`.
-    fn finish_purge(&self, files: &[PurgedFile]) {
+    pub(crate) fn finish_purge(&self, files: &[PurgedFile]) {
         let list: Vec<(String, Option<String>)> = files
             .iter()
             .map(|file| (file.id.clone(), file.file_name.clone()))
@@ -307,6 +307,75 @@ impl Store {
                 break;
             }
         }
+        let (chats_purged, chat_err) = self.purge_expired_chats(border, now_ms);
+        purged += chats_purged;
+        if chat_err.is_some() {
+            last_error = chat_err;
+        }
         (purged, last_error)
+    }
+
+    fn purge_expired_chats(&self, border: i64, now_ms: i64) -> (usize, Option<StoreError>) {
+        let outcome = self.write(move |conn| {
+            let mut tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(write_err)?;
+            if get_state(&tx, "bound").map_err(write_err)?.as_deref() == Some("1") {
+                return Ok((0usize, None, Vec::new()));
+            }
+            let rows: Vec<(String, String)> = {
+                let mut stmt = tx
+                    .prepare(
+                        "SELECT id, hlc_json FROM chat \
+                         WHERE id != ?1 AND deleted_at IS NOT NULL AND deleted_at <= ?2 \
+                         ORDER BY deleted_at, id",
+                    )
+                    .map_err(write_err)?;
+                let mapped = stmt
+                    .query_map(rusqlite::params![INBOX_ID, border], |r| {
+                        Ok((r.get(0)?, r.get(1)?))
+                    })
+                    .map_err(write_err)?;
+                mapped.collect::<Result<_, _>>().map_err(write_err)?
+            };
+            let mut done = 0usize;
+            let mut error = None;
+            let mut files = Vec::new();
+            for (chat_id, hlc_json) in rows {
+                if !deleted_group_supported(&hlc_json) {
+                    continue;
+                }
+                let step = tx.savepoint().map_err(write_err)?;
+                let res = kinige_domain::history::purged_of_best_effort(&hlc_json)
+                    .map_err(StoreError::from)
+                    .and_then(|snap| {
+                        crate::chat_trash::purge_chat_local(&step, &chat_id, &snap, now_ms)
+                    });
+                match res {
+                    Ok(chat_files) => {
+                        step.commit().map_err(write_err)?;
+                        files.extend(chat_files);
+                        done += 1;
+                    }
+                    Err(StoreError::ReadOnly) => drop(step),
+                    Err(e) => {
+                        drop(step);
+                        error = Some(e);
+                    }
+                }
+            }
+            tx.commit().map_err(write_err)?;
+            Ok((done, error, files))
+        });
+        match outcome {
+            Ok((done, err, files)) => {
+                self.finish_purge(&files);
+                if done > 0 {
+                    self.wake_mirror();
+                }
+                (done, err)
+            }
+            Err(err) => (0, Some(err)),
+        }
     }
 }

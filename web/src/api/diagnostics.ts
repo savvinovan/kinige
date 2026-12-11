@@ -1,9 +1,10 @@
 import type { ColorTheme } from "./generated/ColorTheme";
 import type { FontFamily } from "./generated/FontFamily";
 import type { FrontendEventCategory } from "./generated/FrontendEventCategory";
+import { type SemanticSettingsApi, tauriSemanticSettings } from "./semantic";
 import { call } from "./tauriCall";
 
-/** Closed-category frontend diagnostic logging (KINIG-48) and Appearance theme/font setters (KINIG-187). */
+/** Closed-category frontend diagnostic logging (KINIG-48) and Settings window extensions (slices 13–17). */
 export interface KinigeDiagnosticsApi {
   /** Logs an unexpected frontend failure from the main or settings window. */
   logFrontendEvent(category: FrontendEventCategory): Promise<void>;
@@ -17,6 +18,8 @@ export interface KinigeDiagnosticsApi {
   setLinkPreviews(enabled: boolean): Promise<void>;
   /** Clears the local link preview cache file (settings window only). */
   clearLinkPreviewCache(): Promise<void>;
+  /** Opt-in semantic search settings & OpenRouter key commands (settings window only, slice 17). */
+  readonly semanticSettings?: SemanticSettingsApi;
 }
 
 export async function logFrontendEvent(category: FrontendEventCategory): Promise<void> {
@@ -50,3 +53,5 @@ export async function setLinkPreviews(enabled: boolean): Promise<void> {
 export async function clearLinkPreviewCache(): Promise<void> {
   await call("clear_link_preview_cache");
 }
+
+export const semanticSettings: SemanticSettingsApi = tauriSemanticSettings;

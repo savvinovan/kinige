@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type KinigeApi, errorCode } from "../../api/KinigeApi";
 import type { ErrorCode } from "../../api/generated/ErrorCode";
 import type { TrashItem } from "../../api/generated/TrashItem";
+import type { TrashedChat } from "../../api/generated/TrashedChat";
 
 interface UseTrashOptions {
   api: KinigeApi;
@@ -16,16 +17,25 @@ interface UseTrashOptions {
 /** Trash (slice 3): the list of entries kept for 30 days, "Restore" and "Delete forever" (confirmation is in `TrashView`). */
 export function useTrash({ api, open, refreshChats, onRestored }: UseTrashOptions) {
   const [items, setItems] = useState<TrashItem[]>([]);
+  const [trashedChats, setTrashedChats] = useState<TrashedChat[]>([]);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const busyRef = useRef<Set<string>>(new Set());
+  const [busyChatIds, setBusyChatIds] = useState<ReadonlySet<string>>(() => new Set());
+  const busyChatRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState<ErrorCode | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let live = true;
-    api
-      .listTrash()
-      .then((list) => live && setItems(list))
+    void Promise.all([
+      api.listTrash(),
+      api.feedExtras ? api.feedExtras.listTrashedChats() : Promise.resolve<TrashedChat[]>([]),
+    ])
+      .then(([list, chats]) => {
+        if (!live) return;
+        setItems(list);
+        setTrashedChats(chats);
+      })
       .catch((reason: unknown) => live && setError(errorCode(reason)));
     return () => {
       live = false;
@@ -56,8 +66,37 @@ export function useTrash({ api, open, refreshChats, onRestored }: UseTrashOption
     [api, remove, onRestored],
   );
   const purge = useCallback((id: string) => remove(() => api.purgeMessage(id), id), [api, remove]);
+
+  const removeChat = useCallback(
+    (run: () => Promise<void>, id: string) => {
+      if (busyChatRef.current.has(id)) return;
+      busyChatRef.current.add(id);
+      setBusyChatIds(new Set(busyChatRef.current));
+      run()
+        .then(() => {
+          setTrashedChats((list) => list.filter((chat) => chat.id !== id));
+          return refreshChats();
+        })
+        .catch((reason: unknown) => setError(errorCode(reason)))
+        .finally(() => {
+          busyChatRef.current.delete(id);
+          setBusyChatIds(new Set(busyChatRef.current));
+        });
+    },
+    [refreshChats],
+  );
+
+  const restoreChat = useCallback(
+    (id: string) => removeChat(() => api.feedExtras.restoreChat(id).then(() => onRestored?.()), id),
+    [api, removeChat, onRestored],
+  );
+  const purgeChat = useCallback(
+    (id: string) => removeChat(() => api.feedExtras.purgeChat(id).then(() => onRestored?.()), id),
+    [api, removeChat, onRestored],
+  );
+
   const clearError = useCallback(() => setError(null), []);
   const busyId = busyIds.values().next().value ?? null;
 
-  return { items, busyId, busyIds, error, restore, purge, clearError };
+  return { items, trashedChats, busyId, busyIds, busyChatIds, error, restore, purge, restoreChat, purgeChat, clearError };
 }

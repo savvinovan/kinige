@@ -1,3 +1,4 @@
+import type { ChatSummary } from "./generated/ChatSummary";
 import type { ExportImportMode } from "./generated/ExportImportMode";
 import type { ExportImportReport } from "./generated/ExportImportReport";
 import type { ExportInspectReport } from "./generated/ExportInspectReport";
@@ -6,12 +7,15 @@ import type { ForestTarget } from "./generated/ForestTarget";
 import type { LinkPreview } from "./generated/LinkPreview";
 import type { MessageRevisionView } from "./generated/MessageRevisionView";
 import type { MessageView } from "./generated/MessageView";
+import type { SearchFilters } from "./generated/SearchFilters";
+import type { SemanticSearchPage } from "./generated/SemanticSearchPage";
 import type { SharedMediaKind } from "./generated/SharedMediaKind";
 import type { SharedMediaPage } from "./generated/SharedMediaPage";
 import type { SmartViewKind } from "./generated/SmartViewKind";
 import type { SmartViewPage } from "./generated/SmartViewPage";
 import type { TagRenameReport } from "./generated/TagRenameReport";
 import type { TagSummary } from "./generated/TagSummary";
+import type { TrashedChat } from "./generated/TrashedChat";
 import type { UpdateInfo } from "./generated/UpdateInfo";
 import { call, listenWindow } from "./tauriCall";
 
@@ -45,6 +49,11 @@ export interface FeedExtrasApi {
   listTags(chatId?: string | null): Promise<TagSummary[]>;
   renameTag(fromTag: string, toTag: string): Promise<TagRenameReport>;
   fetchLinkPreview(url: string): Promise<LinkPreview | null>;
+  deleteChat(id: string): Promise<void>;
+  restoreChat(id: string): Promise<ChatSummary>;
+  listTrashedChats(): Promise<TrashedChat[]>;
+  purgeChat(id: string): Promise<void>;
+  searchSemantic(query: string, filters: SearchFilters, limit?: number): Promise<SemanticSearchPage>;
 }
 
 export const tauriFeedExtras: FeedExtrasApi = {
@@ -68,4 +77,9 @@ export const tauriFeedExtras: FeedExtrasApi = {
   listTags: (chatId = null) => call("list_tags", { chatId }),
   renameTag: (fromTag, toTag) => call("rename_tag", { fromTag, toTag }),
   fetchLinkPreview: (url) => call("fetch_link_preview", { url }),
+  deleteChat: (id) => call<void>("delete_chat", { id }).then(() => undefined),
+  restoreChat: (id) => call("restore_chat", { id }),
+  listTrashedChats: () => call("list_trashed_chats"),
+  purgeChat: (id) => call<void>("purge_chat", { id }).then(() => undefined),
+  searchSemantic: (query, filters, limit = 30) => call("search_semantic", { query, filters, limit }),
 };

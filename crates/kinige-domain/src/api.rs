@@ -311,6 +311,9 @@ pub struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub link_previews: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub semantic_search: Option<bool>,
 }
 
 /// What the quick capture did.
@@ -318,9 +321,7 @@ pub struct Settings {
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "CaptureAction.ts")]
 pub enum CaptureAction {
-    /// A new entry was created.
     Created,
-    /// The text was appended to the last entry.
     Appended,
 }
 

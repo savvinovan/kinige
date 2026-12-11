@@ -17,13 +17,13 @@ describe("Окно «Настройки»: дерево разделов", () =>
       .getAllByRole("button")
       .map((button) => button.textContent);
     // Groups are collapsed by default: nested items are not visible until "Доступ ИИ-агентов" (AI agent access) is open or the chevron is pressed.
-    expect(names).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Аккаунт и синхронизация", "Стикеры", "Доступ ИИ-агентов"]);
+    expect(names).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Аккаунт и синхронизация", "Стикеры", "Умный поиск", "Доступ ИИ-агентов"]);
     fireEvent.click(within(tree()).getByRole("button", { name: "Доступ ИИ-агентов" }));
     expect(
       within(tree())
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Аккаунт и синхронизация", "Стикеры", "Доступ ИИ-агентов", "Видимые чаты", "Журнал обращений"]);
+    ).toEqual(["Оформление", "Сочетания клавиш", "Копии", "Аккаунт и синхронизация", "Стикеры", "Умный поиск", "Доступ ИИ-агентов", "Видимые чаты", "Журнал обращений"]);
     fireEvent.click(within(tree()).getByRole("button", { name: "Оформление" }));
     expect(current()).toHaveTextContent("Оформление");
     expect(within(tree()).getAllByRole("button", { current: "page" })).toHaveLength(1);
@@ -195,7 +195,7 @@ describe("Окно «Настройки»: английский", () => {
       .getAllByRole("button")
       .map((button) => button.textContent);
     // The group is collapsed by default; the chevron expands it.
-    expect(names).toEqual(["Appearance", "Keyboard shortcuts", "Copies", "Account and sync", "Stickers", "AI agent access"]);
+    expect(names).toEqual(["Appearance", "Keyboard shortcuts", "Copies", "Account and sync", "Stickers", "Semantic search", "AI agent access"]);
     fireEvent.click(screen.getByTestId("tree-chevron-access"));
     expect(screen.getByRole("button", { name: "Visible chats" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Access log" })).toBeInTheDocument();

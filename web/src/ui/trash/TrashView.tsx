@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "../../api/generated/Language";
 import type { TrashItem } from "../../api/generated/TrashItem";
+import type { TrashedChat } from "../../api/generated/TrashedChat";
 import { MessageAttachments } from "../attachments/MessageAttachments";
 import { stickerOf } from "../attachments/stickerRule";
 import { StickerImage } from "../stickers/StickerImage";
@@ -31,6 +32,11 @@ interface TrashViewProps {
   onPurge: (id: string) => void;
   /** A click on a photo or a file card of a trashed entry (slice 7): it opens in the system app. Without it they are only shown. */
   onOpenAttachment?: (attachmentId: string) => void;
+  /** Slice 17: chats moved to Trash (restorable for 30 days, or permanently purged). */
+  trashedChats?: readonly TrashedChat[];
+  busyChatIds?: ReadonlySet<string>;
+  onRestoreChat?: (id: string) => void;
+  onPurgeChat?: (id: string) => void;
 }
 
 /**
@@ -39,11 +45,27 @@ interface TrashViewProps {
  * asks for confirmation (the only confirmation in the app: the action is irreversible; the default focus is on "Cancel").
  * There is no "Empty trash" button. There is no heading above the list, as above the feed; an empty trash is a quiet line.
  */
-export function TrashView({ items, language, today, busyId = null, busyIds, error, onRestore, onPurge, onOpenAttachment }: TrashViewProps) {
+export function TrashView({
+  items,
+  language,
+  today,
+  busyId = null,
+  busyIds,
+  error,
+  onRestore,
+  onPurge,
+  onOpenAttachment,
+  trashedChats = [],
+  busyChatIds,
+  onRestoreChat,
+  onPurgeChat,
+}: TrashViewProps) {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<TrashItem | null>(null);
+  const [confirmingChat, setConfirmingChat] = useState<TrashedChat | null>(null);
   const labels = { today: t("feed.today"), yesterday: t("feed.yesterday") };
   const taskLabels = { done: t("message.taskDone"), todo: t("message.taskTodo") };
+  const isEmpty = items.length === 0 && trashedChats.length === 0;
 
   return (
     // The scrollable area takes keyboard focus, like the feed.
@@ -54,9 +76,57 @@ export function TrashView({ items, language, today, busyId = null, busyIds, erro
             {error}
           </StatusNote>
         ) : null}
-        {items.length === 0 ? (
+        {trashedChats.length > 0 ? (
+          <div className="trash__section">
+            <h2 className="trash__section-title">{t("chatTrash.sectionTitle")}</h2>
+            <ol className="trash__list">
+              {trashedChats.map((chat) => {
+                const busy = busyChatIds?.has(chat.id) ?? false;
+                const left = chat.daysLeft <= 0 ? t("trash.deletesToday") : t("trash.daysLeft", { count: chat.daysLeft });
+                return (
+                  <li key={chat.id}>
+                    <article className="trash-entry" aria-busy={busy || undefined}>
+                      <header className="trash-entry__head">
+                        <span className="trash-entry__chat" title={chat.title}>
+                          <ChatTile chat={{ emoji: chat.icon ?? "", tint: chat.color }} name={chat.title} size="small" />
+                          <span className="trash-entry__name">{chat.title}</span>
+                        </span>
+                        <span className="trash-entry__when">
+                          {t("chatTrash.entriesCount", { count: chat.messageCount })} · {left}
+                        </span>
+                      </header>
+                      <footer className="trash-entry__actions">
+                        <Button
+                          variant="secondary"
+                          aria-label={t("chatTrash.restoreLabel", { name: chat.title })}
+                          aria-disabled={busy || undefined}
+                          onClick={() => {
+                            if (!busy) onRestoreChat?.(chat.id);
+                          }}
+                        >
+                          {t("trash.restore")}
+                        </Button>
+                        <Button
+                          className="trash__danger"
+                          aria-label={t("chatTrash.purgeLabel", { name: chat.title })}
+                          aria-disabled={busy || undefined}
+                          onClick={() => {
+                            if (!busy) setConfirmingChat(chat);
+                          }}
+                        >
+                          {t("trash.purge")}
+                        </Button>
+                      </footer>
+                    </article>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ) : null}
+        {isEmpty ? (
           <p className="trash__empty">{t("trash.empty")}</p>
-        ) : (
+        ) : items.length > 0 ? (
           <ol className="trash__list">
             {items.map((item) => {
               const { message } = item;
@@ -121,10 +191,12 @@ export function TrashView({ items, language, today, busyId = null, busyIds, erro
               );
             })}
           </ol>
-        )}
+        ) : null}
       </div>
       {confirming ? (
         <PurgeConfirm
+          title={t("trash.confirm.title")}
+          text={t("trash.confirm.text")}
           onCancel={() => setConfirming(null)}
           onConfirm={() => {
             const { id } = confirming.message;
@@ -133,12 +205,24 @@ export function TrashView({ items, language, today, busyId = null, busyIds, erro
           }}
         />
       ) : null}
+      {confirmingChat ? (
+        <PurgeConfirm
+          title={t("chatTrash.purgeConfirmTitle", { name: confirmingChat.title })}
+          text={t("chatTrash.purgeConfirmText")}
+          onCancel={() => setConfirmingChat(null)}
+          onConfirm={() => {
+            const { id } = confirmingChat;
+            setConfirmingChat(null);
+            onPurgeChat?.(id);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
 
 /** The "Delete forever?" confirmation: the default focus is on "Cancel", Esc and the backdrop cancel. */
-function PurgeConfirm({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+function PurgeConfirm({ title, text, onCancel, onConfirm }: { title: string; text: string; onCancel: () => void; onConfirm: () => void }) {
   const { t } = useTranslation();
   const actions = useRef<HTMLDivElement>(null);
   // Modal puts focus on the close button in its own effect, which runs after the effects of its descendants: the move to "Cancel" (the first
@@ -147,15 +231,49 @@ function PurgeConfirm({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
     queueMicrotask(() => actions.current?.querySelector("button")?.focus());
   }, []);
   return (
-    <Modal title={t("trash.confirm.title")} closeLabel={t("common.close")} onClose={onCancel}>
+    <Modal title={title} closeLabel={t("common.close")} onClose={onCancel}>
       <div className="trash-confirm">
-        <p className="trash-confirm__text">{t("trash.confirm.text")}</p>
+        <p className="trash-confirm__text">{text}</p>
         <div className="trash-confirm__actions" ref={actions}>
           <Button variant="secondary" onClick={onCancel}>
             {t("trash.confirm.cancel")}
           </Button>
           <Button className="trash__danger" onClick={onConfirm}>
             {t("trash.confirm.purge")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Confirmation modal when deleting a chat to Trash from the sidebar menu (slice 17). */
+export function DeleteChatConfirm({
+  name,
+  count,
+  onCancel,
+  onConfirm,
+}: {
+  name: string;
+  count: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    queueMicrotask(() => actions.current?.querySelector("button")?.focus());
+  }, []);
+  return (
+    <Modal title={t("chatTrash.deleteConfirmTitle", { name })} closeLabel={t("common.close")} onClose={onCancel}>
+      <div className="trash-confirm">
+        <p className="trash-confirm__text">{t("chatTrash.deleteConfirmText", { count })}</p>
+        <div className="trash-confirm__actions" ref={actions}>
+          <Button variant="secondary" onClick={onCancel}>
+            {t("trash.confirm.cancel")}
+          </Button>
+          <Button className="trash__danger" onClick={onConfirm}>
+            {t("chatTrash.deleteConfirmAction")}
           </Button>
         </div>
       </div>

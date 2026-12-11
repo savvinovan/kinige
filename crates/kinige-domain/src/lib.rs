@@ -39,6 +39,7 @@ pub mod rewrite;
 pub mod search;
 pub mod shortcuts;
 pub mod slice16;
+pub mod slice17;
 pub mod stickers;
 pub mod sync;
 pub mod sync_credentials;
@@ -97,6 +98,9 @@ pub use slice16::{
     EXPORT_FORMAT_VERSION, ExportImportMode, ExportImportReport, ExportInspectReport, ExportReport,
     MAX_SHARED_MEDIA_LIMIT, SharedMediaCounts, SharedMediaItem, SharedMediaKind, SharedMediaPage,
     TagRenameReport, TagSummary,
+};
+pub use slice17::{
+    SemanticIndexReport, SemanticModel, SemanticSearchPage, SemanticStatus, TrashedChat,
 };
 
 /// App information that the frontend receives through `KinigeApi`.

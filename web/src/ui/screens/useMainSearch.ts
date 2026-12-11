@@ -19,6 +19,8 @@ interface UseMainSearchOptions {
   onReread?: () => void;
   /** Inbox and its translated name for the "Chats" row. */
   inbox: { chat: ChatSummary | undefined; name: string };
+  /** Slice 17: opt-in semantic search enabled in Settings. */
+  semanticEnabled?: boolean;
 }
 
 /** Mac: search is on Cmd+F there, on other systems on Ctrl+F. */
@@ -28,7 +30,7 @@ const isMac = () => typeof navigator !== "undefined" && /Mac/i.test(navigator.pl
  * Search in the main window (slice 4): the sidebar field, results in place of the feed, Cmd+F, the search icon in the
  * collapsed sidebar and the filter date picking. Picking a result opens the chat at the entry (`focus` for the feed) and closes search.
  */
-export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleCollapsed, onFocus, onReread, inbox }: UseMainSearchOptions) {
+export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleCollapsed, onFocus, onReread, inbox, semanticEnabled }: UseMainSearchOptions) {
   const input = useRef<HTMLInputElement>(null);
   const wantFocus = useRef(false);
   const counter = useRef(0);
@@ -57,7 +59,7 @@ export function useMainSearch({ api, selected, select, sidebarCollapsed, toggleC
     },
     [select],
   );
-  const search = useSearch({ api, chatId: selected, onOpenHit: openHit, onOpenChat: openChat, inbox });
+  const search = useSearch({ api, chatId: selected, onOpenHit: openHit, onOpenChat: openChat, inbox, semanticEnabled });
   const { clear } = search;
   useEffect(() => {
     clearSearch.current = clear;

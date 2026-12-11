@@ -53,8 +53,9 @@ pub(crate) fn day_attachments(
          CASE WHEN typeof(a.duration_ms) = 'integer' THEN a.duration_ms END, \
          CASE WHEN typeof(a.description) = 'text' THEN a.description END \
          FROM attachment a JOIN message m ON m.id = a.message_id \
+         JOIN chat c ON c.id = m.chat_id \
          LEFT JOIN attachment_local l ON l.attachment_id = a.id \
-         WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL AND a.deleted_at IS NULL \
+         WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL AND c.deleted_at IS NULL AND a.deleted_at IS NULL \
            AND typeof(a.message_id) = 'text' AND typeof(a.id) = 'text' AND typeof(a.kind) = 'text' \
            AND typeof(COALESCE(a.display_name, a.filename)) = 'text' \
          ORDER BY m.created_at, m.id, a.sort_index",

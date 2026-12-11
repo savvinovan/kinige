@@ -60,11 +60,13 @@ export class MockApi implements KinigeApi {
   private readonly voice: MockVoice;
   private readonly stickers: MockStickers;
   readonly feedExtras: MockFeedExtras;
+  readonly semanticSettings: MockFeedExtras["slice17"];
 
   constructor(options: MockApiOptions = {}) {
     const state = new MockState(options);
     this.state = state;
     this.feedExtras = new MockFeedExtras(state);
+    this.semanticSettings = this.feedExtras.slice17;
     this.app = new MockApp(state);
     this.chats = new MockChats(state);
     this.entries = new MockEntries(state);
@@ -114,7 +116,11 @@ export class MockApi implements KinigeApi {
   onMainWindowHiding: KinigeApi["onMainWindowHiding"] = (handler) => this.app.onMainWindowHiding(handler);
 
   // ---- chats ----
-  listChats: KinigeApi["listChats"] = () => this.chats.listChats();
+  listChats: KinigeApi["listChats"] = () =>
+    this.chats.listChats().then((list) => ({
+      ...list,
+      trashCount: list.trashCount + this.feedExtras.slice17.trashedChatCount(),
+    }));
   createChat: KinigeApi["createChat"] = (title, icon) => this.chats.createChat(title, icon);
   renameChat: KinigeApi["renameChat"] = (id, title) => this.chats.renameChat(id, title);
   setChatIcon: KinigeApi["setChatIcon"] = (id, icon) => this.chats.setChatIcon(id, icon);

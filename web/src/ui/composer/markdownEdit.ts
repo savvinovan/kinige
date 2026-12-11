@@ -156,3 +156,102 @@ export function applyTextareaEdit(
     }
   });
 }
+
+export type FormatCommand =
+  | "bold"
+  | "italic"
+  | "strike"
+  | "code"
+  | "codeBlock"
+  | "link"
+  | "bullet"
+  | "checklist"
+  | "quote";
+
+function prefixLines(value: string, start: number, end: number, prefix: string): TextEdit {
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const lineEndIdx = value.indexOf("\n", end);
+  const blockEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
+  const block = value.slice(lineStart, blockEnd);
+  const lines = block.split("\n");
+  const allHave = lines.every((line) => line.startsWith(prefix));
+  const updated = lines
+    .map((line) => (allHave ? line.slice(prefix.length) : prefix + line))
+    .join("\n");
+  const nextValue = value.slice(0, lineStart) + updated + value.slice(blockEnd);
+  const delta = allHave ? -prefix.length : prefix.length;
+  const nextStart = Math.max(lineStart, start + delta);
+  const nextEnd = Math.max(nextStart, end + delta * lines.length);
+  return { value: nextValue, start: nextStart, end: nextEnd };
+}
+
+function wrapCodeBlock(value: string, start: number, end: number): TextEdit {
+  const before = value.slice(0, start);
+  const selected = value.slice(start, end);
+  const after = value.slice(end);
+  const lead = before.length > 0 && !before.endsWith("\n") ? "\n" : "";
+  const trail = after.length > 0 && !after.startsWith("\n") ? "\n" : "";
+  const inserted = `${lead}\`\`\`\n${selected}\n\`\`\`${trail}`;
+  const caretStart = start + lead.length + 4;
+  return { value: before + inserted + after, start: caretStart, end: caretStart + selected.length };
+}
+
+/** Applies a toolbar Markdown formatting command to `[start, end]`. */
+export function applyFormatCommand(value: string, start: number, end: number, command: FormatCommand): TextEdit {
+  switch (command) {
+    case "bold":
+      return toggleWrap(value, start, end, "**");
+    case "italic":
+      return toggleWrap(value, start, end, "*");
+    case "strike":
+      return toggleWrap(value, start, end, "~~");
+    case "code":
+      return toggleWrap(value, start, end, "`");
+    case "codeBlock":
+      return wrapCodeBlock(value, start, end);
+    case "link":
+      return applyLink(value, start, end);
+    case "bullet":
+      return prefixLines(value, start, end, "- ");
+    case "checklist":
+      return prefixLines(value, start, end, "- [ ] ");
+    case "quote":
+      return prefixLines(value, start, end, "> ");
+  }
+}
+
+export interface TagTokenMatch {
+  start: number;
+  query: string;
+}
+
+const TAG_QUERY_RE = /(^|[\s([{"'«])#([^\s#`[\]().,;:!?<>]*)$/;
+
+/** Detects an active `#tag` being typed at `caret` outside open code fences. */
+export function activeTagQuery(value: string, caret: number): TagTokenMatch | null {
+  if (caret < 1 || insideCodeFence(value, caret)) return null;
+  const before = value.slice(0, caret);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  const linePart = before.slice(lineStart);
+  const match = TAG_QUERY_RE.exec(linePart);
+  if (!match) return null;
+  const prefixLen = match[1]?.length ?? 0;
+  const query = match[2] ?? "";
+  if (query.length > 64) return null;
+  return { start: lineStart + match.index + prefixLen, query };
+}
+
+const TAG_TAIL_RE = /^[^\s#`[\]().,;:!?<>]+/;
+
+/** Replaces the active `#query` token (including any trailing tag chars if caret is mid-word) with `#tag `. */
+export function applyTagSuggestion(value: string, tokenStart: number, caret: number, tag: string): TextEdit {
+  const clean = tag.replace(/^#+/, "");
+  const before = value.slice(0, tokenStart);
+  const rawAfter = value.slice(caret);
+  const tailLen = TAG_TAIL_RE.exec(rawAfter)?.[0].length ?? 0;
+  const after = rawAfter.slice(tailLen);
+  const suffix = after.startsWith(" ") || after.startsWith("\n") ? "" : " ";
+  const inserted = `#${clean}${suffix}`;
+  const nextCaret = tokenStart + inserted.length;
+  return { value: before + inserted + after, start: nextCaret, end: nextCaret };
+}

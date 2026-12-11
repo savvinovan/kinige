@@ -43,6 +43,13 @@
     "allow-sync-credentials-action",
     "allow-set-link-previews",
     "allow-clear-link-preview-cache",
+    "allow-get-semantic-status",
+    "allow-set-semantic-search",
+    "allow-set-semantic-model",
+    "allow-set-openrouter-key",
+    "allow-clear-openrouter-key",
+    "allow-rebuild-semantic-index",
+    "allow-clear-semantic-index",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

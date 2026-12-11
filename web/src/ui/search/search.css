@@ -143,6 +143,24 @@
   line-height: var(--type-meta-line-height);
 }
 
+.search-hit__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.search-hit__badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-inline);
+  background: var(--color-surface-selected);
+  color: var(--color-accent-default);
+  font-family: var(--type-meta-family);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line-height);
+  white-space: nowrap;
+}
+
 .search-hit__when {
   flex: none;
 }

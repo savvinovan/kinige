@@ -2,7 +2,9 @@ import type { PointerEvent, ReactNode } from "react";
 import type { AttachmentView } from "../../api/generated/AttachmentView";
 import { useTranslation } from "react-i18next";
 import type { ReplyTo } from "../../api/generated/ReplyTo";
+import type { TagSummary } from "../../api/generated/TagSummary";
 import type { TrashItem } from "../../api/generated/TrashItem";
+import type { TrashedChat } from "../../api/generated/TrashedChat";
 import { useLanguage } from "../../i18n/I18n";
 import { DropOverlay } from "../attachments/DropOverlay";
 import { PendingTiles } from "../attachments/PendingTiles";
@@ -39,12 +41,16 @@ export interface SidebarControls {
 /** The trash in place of the feed. */
 export interface TrashControls {
   items: readonly TrashItem[];
+  trashedChats?: readonly TrashedChat[];
   today: string;
   busyId?: string | null;
   busyIds?: ReadonlySet<string>;
+  busyChatIds?: ReadonlySet<string>;
   error?: string;
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
+  onRestoreChat?: (id: string) => void;
+  onPurgeChat?: (id: string) => void;
 }
 
 interface MainWindowViewProps {
@@ -138,6 +144,13 @@ interface MainWindowViewProps {
   sharedMediaButton?: { open: boolean; onToggle: () => void };
   sharedMediaDrawer?: ReactNode;
   linkPreview?: LinkPreviewContextValue;
+  /** Slice 17: rich Markdown toolbar, inline preview, and `#tag` autocomplete in the composer. */
+  composerRich?: {
+    enabled?: boolean;
+    defaultFormatOpen?: boolean;
+    defaultPreview?: boolean;
+    tagSuggestions?: readonly TagSummary[];
+  };
 }
 
 /** What the window gives the feed and the composer for attachments (slice 7). */
@@ -234,6 +247,7 @@ function MainWindowBody({
   smartView,
   sharedMediaButton,
   sharedMediaDrawer,
+  composerRich,
 }: MainWindowViewProps) {
   const language = useLanguage();
   const { t } = useTranslation();
@@ -270,13 +284,17 @@ function MainWindowBody({
         ) : selectedChatId === null && trash ? (
           <TrashView
             items={trash.items}
+            trashedChats={trash.trashedChats}
             language={language}
             today={trash.today}
             busyId={trash.busyId}
             busyIds={trash.busyIds}
+            busyChatIds={trash.busyChatIds}
             error={trash.error}
             onRestore={trash.onRestore}
             onPurge={trash.onPurge}
+            onRestoreChat={trash.onRestoreChat}
+            onPurgeChat={trash.onPurgeChat}
             onOpenAttachment={attachments?.onOpenFile}
           />
         ) : (
@@ -333,6 +351,10 @@ function MainWindowBody({
                 onAttach={attachments?.onAttach}
                 onPasteFiles={attachments?.onPasteFiles}
                 voice={voice}
+                richMarkdown={composerRich?.enabled}
+                defaultFormatOpen={composerRich?.defaultFormatOpen}
+                defaultPreview={composerRich?.defaultPreview}
+                tagSuggestions={composerRich?.tagSuggestions}
               />
             )}
           </>

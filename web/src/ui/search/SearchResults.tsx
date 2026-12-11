@@ -56,6 +56,12 @@ interface SearchResultsProps {
   onOpenChat: (chat: ChatSummary) => void;
   onOpenHit: (hit: SearchHit) => void;
   onLoadMore: () => void;
+  /** Slice 17: opt-in semantic search mode switcher, semantic hit badges, and degraded fallback notice. */
+  semanticEnabled?: boolean;
+  semanticMode?: boolean;
+  onSemanticModeChange?: (on: boolean) => void;
+  semanticIds?: ReadonlySet<string>;
+  semanticDegraded?: boolean;
 }
 
 /**
@@ -112,6 +118,17 @@ export function SearchResults(props: SearchResultsProps) {
             ]}
             onChange={(scope) => props.onFiltersChange({ ...filters, scope })}
           />
+          {props.semanticEnabled && props.onSemanticModeChange ? (
+            <SegmentedChoice
+              label={t("semantic.title")}
+              value={props.semanticMode ? "smart" : "exact"}
+              options={[
+                { value: "exact", label: t("semantic.modeExact") },
+                { value: "smart", label: t("semantic.modeSmart") },
+              ]}
+              onChange={(mode) => props.onSemanticModeChange?.(mode === "smart")}
+            />
+          ) : null}
           <Checkbox checked={filters.favorite} onChange={(e) => props.onFiltersChange({ ...filters, favorite: e.target.checked })}>
             {t("search.favorite")}
           </Checkbox>
@@ -137,6 +154,11 @@ export function SearchResults(props: SearchResultsProps) {
         {error ? (
           <StatusNote tone="error" icon="alert" role="alert">
             {t(`error.${error}`)}
+          </StatusNote>
+        ) : null}
+        {props.semanticDegraded ? (
+          <StatusNote tone="quiet" icon="info" role="status">
+            {t("semantic.degradedNotice")}
           </StatusNote>
         ) : null}
         {props.query.trim() === "" ? <p className="search__empty">{t("search.hint")}</p> : null}
@@ -182,7 +204,12 @@ export function SearchResults(props: SearchResultsProps) {
                     <ChatTile chat={{ emoji: hit.chatIcon ?? "", tint: hit.chatColor }} name={chat} size="small" />
                     <span className="search-row__name">{chat}</span>
                   </span>
-                  <span className="search-hit__when">{formatDayLabel(hit.message.journalDate, today, language, labels)}</span>
+                  <span className="search-hit__meta">
+                    {props.semanticIds?.has(hit.message.id) ? (
+                      <span className="search-hit__badge">{t("semantic.badgeMeaning")}</span>
+                    ) : null}
+                    <span className="search-hit__when">{formatDayLabel(hit.message.journalDate, today, language, labels)}</span>
+                  </span>
                 </div>
                 <p className="search-hit__snippet">
                   {/* An entry with no text is described by what it holds, and the file name can be the found word (slice 7). */}

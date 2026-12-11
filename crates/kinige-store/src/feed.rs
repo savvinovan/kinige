@@ -76,8 +76,9 @@ pub(crate) fn chat_list(conn: &Connection) -> Result<ChatList, StoreError> {
     });
     let trash_count: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM message WHERE deleted_at IS NOT NULL",
-            [],
+            "SELECT (SELECT COUNT(*) FROM message WHERE deleted_at IS NOT NULL) + \
+                    (SELECT COUNT(*) FROM chat WHERE id != ?1 AND deleted_at IS NOT NULL)",
+            [INBOX_ID],
             |row| row.get(0),
         )
         .map_err(read_err)?;
