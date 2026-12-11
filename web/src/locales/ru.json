@@ -146,6 +146,7 @@
     "unpin": "Открепить",
     "archive": "В архив",
     "unarchive": "Из архива",
+    "delete": "Удалить в корзину",
     "color": "Цвет",
     "colorBack": "Назад",
     "colorMenu": "Цвет чата: выберите цвет"
@@ -795,6 +796,12 @@
     "export_restore_not_empty": "Восстановление возможно только в пустой журнал. Используйте «Слить» или «Как копию».",
     "tag_invalid": "Введите корректный тег (буквы, цифры, подчёркивания; не только цифры).",
     "link_preview_disabled": "Превью ссылок выключены в настройках.",
+    "open_router_key_invalid": "Не похоже на корректный API-ключ OpenRouter.",
+    "open_router_key_missing": "Сначала сохраните API-ключ OpenRouter.",
+    "semantic_disabled": "Умный поиск выключен в настройках.",
+    "semantic_request_failed": "Не удалось получить эмбеддинги от OpenRouter.",
+    "semantic_rate_limited": "Превышен лимит запросов OpenRouter. Попробуйте позже.",
+    "semantic_busy": "Индекс умного поиска уже обновляется.",
     "internal": "Что-то пошло не так.",
     "loadFailed": "Не удалось загрузить Kinige"
   },
@@ -900,7 +907,8 @@
       "stickers": "Стикеры",
       "access": "Доступ ИИ-агентов",
       "accessChats": "Видимые чаты",
-      "accessLog": "Журнал обращений"
+      "accessLog": "Журнал обращений",
+      "semantic": "Умный поиск"
     },
     "appearance": {
       "description": "Насколько крупный текст во всём Kinige.",
@@ -1131,5 +1139,59 @@
     "privacyNote": "По умолчанию выключено. При включении Kinige сам запрашивает заголовок и описание у страниц по ссылкам из открытых записей; сайт видит ваш IP. Картинки не загружаются.",
     "clearCache": "Очистить кеш превью",
     "cacheCleared": "Кеш превью очищен."
+  },
+  "chatTrash": {
+    "sectionTitle": "Удалённые чаты",
+    "entriesCount": "Записей: {{count}}",
+    "deleteConfirmTitle": "Удалить чат «{{name}}» в корзину?",
+    "deleteConfirmText": "Чат и все его записи ({{count}}) останутся в корзине 30 дней — их можно будет восстановить.",
+    "deleteConfirmAction": "В корзину",
+    "purgeConfirmTitle": "Удалить чат «{{name}}» навсегда?",
+    "purgeConfirmText": "Чат и все его записи будут безвозвратно удалены.",
+    "restoreLabel": "Восстановить чат {{name}}",
+    "purgeLabel": "Удалить чат {{name}} навсегда"
+  },
+  "semantic": {
+    "title": "Умный поиск",
+    "lead": "Поиск записей по смыслу через эмбеддинги OpenRouter в дополнение к точному поиску по словам.",
+    "privacyNote": "По умолчанию выключено. Записи из обычных чатов отправляются в OpenRouter для построения векторов. Чаты, исключённые из ИИ, и корзина никогда не отправляются и не индексируются.",
+    "fileFallbackNote": "Системное хранилище ключей не найдено: API-ключ сохранён локально в файле с правами 0600.",
+    "toggleLabel": "Включить умный поиск",
+    "apiKeyLabel": "API-ключ OpenRouter",
+    "apiKeyPlaceholder": "sk-or-v1-…",
+    "apiKeySaved": "API-ключ сохранён в системном хранилище секретов.",
+    "saveKey": "Сохранить ключ",
+    "clearKey": "Удалить ключ",
+    "modelLabel": "Модель эмбеддингов",
+    "modelSmall": "OpenAI text-embedding-3-small (быстрая, сбалансированная)",
+    "modelBge": "BAAI bge-m3 (мультиязычная / русский)",
+    "modelQwen": "Qwen3 Embedding 8B (высокая точность)",
+    "indexSection": "Локальный векторный индекс",
+    "indexStats": "Проиндексировано {{indexed}} из {{total}} доступных записей.",
+    "rebuild": "Обновить индекс",
+    "rebuilding": "Индексируем…",
+    "clearIndex": "Очистить индекс",
+    "rebuildDone": "Проиндексировано новых записей: {{indexed}} (без изменений: {{skipped}}, удалено: {{removed}}).",
+    "indexCleared": "Локальный индекс умного поиска очищен.",
+    "modeExact": "Точный",
+    "modeSmart": "По смыслу",
+    "badgeMeaning": "По смыслу",
+    "degradedNotice": "OpenRouter недоступен — показаны точные совпадения."
+  },
+  "composerFormat": {
+    "toggle": "Панель форматирования",
+    "toolbar": "Форматирование Markdown",
+    "bold": "Жирный (⌘B)",
+    "italic": "Курсив (⌘I)",
+    "strike": "Зачёркнутый (⌘⇧X)",
+    "code": "Код в строке (⌘E)",
+    "codeBlock": "Блок кода",
+    "link": "Ссылка (⌘K)",
+    "bullet": "Маркированный список",
+    "checklist": "Чеклист",
+    "quote": "Цитата",
+    "preview": "Предпросмотр Markdown (⌘⇧P)",
+    "previewEmpty": "Пока нечего показывать в предпросмотре.",
+    "tagSuggestions": "Подсказки тегов"
   }
 }

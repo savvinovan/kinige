@@ -21,6 +21,8 @@ interface UseSearchOptions {
   onOpenChat: (chat: ChatSummary) => void;
   /** Inbox and its translated name: Rust does not return Inbox among the "Chats", the interface adds the row (task 4.9). */
   inbox?: { chat: ChatSummary | undefined; name: string };
+  /** Slice 17: opt-in semantic search enabled in Settings. */
+  semanticEnabled?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ interface UseSearchOptions {
  * Esc clears the field and brings the feed back. Focus stays in the field: the selected row is passed to the screen
  * reader through `aria-activedescendant`.
  */
-export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSearchOptions) {
+export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox, semanticEnabled = false }: UseSearchOptions) {
   const listId = useId();
   // Inbox is read when the reply arrives: a change of the chat counter must not restart the search.
   const inboxRef = useRef(inbox);
@@ -38,8 +40,11 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
   });
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<SearchUiFilters>(NO_FILTERS);
+  const [semanticMode, setSemanticMode] = useState(true);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [semanticIds, setSemanticIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [semanticDegraded, setSemanticDegraded] = useState(false);
   const [older, setOlder] = useState<FeedCursor | null>(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -52,10 +57,11 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
   const dateFrom = filters.from;
   const dateTo = filters.to;
   const { favorite, tasks } = filters;
+  const useSemantic = Boolean(semanticEnabled && semanticMode && api.feedExtras);
 
   // A new query or other filters: the state adjusts right during rendering (this is how React advises to "reset" state);
   // an empty query resets everything, otherwise the previous results stay visible until the reply to the new query arrives.
-  const requestKey = JSON.stringify([trimmed, scopedChat, favorite, tasks, dateFrom, dateTo]);
+  const requestKey = JSON.stringify([trimmed, scopedChat, favorite, tasks, dateFrom, dateTo, useSemantic]);
   const [shownKey, setShownKey] = useState(requestKey);
   if (shownKey !== requestKey) {
     setShownKey(requestKey);
@@ -65,6 +71,8 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
     if (trimmed === "") {
       setChats([]);
       setHits([]);
+      setSemanticIds(new Set());
+      setSemanticDegraded(false);
       setOlder(null);
       setActiveIndex(0);
     }
@@ -76,8 +84,23 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
     const mine = generation.current;
     if (trimmed === "") return;
     const timer = setTimeout(() => {
-      api
-        .searchMessages(trimmed, { filters: { chatId: scopedChat, favorite, tasks, from: dateFrom, to: dateTo }, limit: PAGE })
+      const apiFilters = { chatId: scopedChat, favorite, tasks, from: dateFrom, to: dateTo };
+      const req = useSemantic
+        ? api.feedExtras.searchSemantic(trimmed, apiFilters, PAGE).then((page) => ({
+            chats: page.chats,
+            hits: page.hits,
+            older: null as FeedCursor | null,
+            semanticIds: new Set(page.semanticIds),
+            degraded: page.degraded,
+          }))
+        : api.searchMessages(trimmed, { filters: apiFilters, limit: PAGE }).then((page) => ({
+            chats: page.chats,
+            hits: page.hits,
+            older: page.older,
+            semanticIds: new Set<string>(),
+            degraded: false,
+          }));
+      req
         .then((page) => {
           if (generation.current !== mine) return;
           const home = inboxRef.current;
@@ -85,6 +108,8 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
             home?.chat && !page.chats.some((c) => c.isInbox) && inboxMatches(home.name, trimmed) ? [home.chat, ...page.chats] : page.chats;
           setChats(withInbox);
           setHits(page.hits);
+          setSemanticIds(page.semanticIds);
+          setSemanticDegraded(page.degraded);
           setOlder(page.older);
           setError(null);
           setSearched(true);
@@ -94,6 +119,8 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
           if (generation.current !== mine) return;
           setChats([]);
           setHits([]);
+          setSemanticIds(new Set());
+          setSemanticDegraded(false);
           setOlder(null);
           setError(errorCode(reason));
           setSearched(true);
@@ -103,7 +130,7 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [api, trimmed, scopedChat, favorite, tasks, dateFrom, dateTo]);
+  }, [api, trimmed, scopedChat, favorite, tasks, dateFrom, dateTo, useSemantic]);
 
   const loadMore = useCallback(() => {
     if (older === null || loading || trimmed === "") return;
@@ -171,8 +198,10 @@ export function useSearch({ api, chatId, onOpenHit, onOpenChat, inbox }: UseSear
     clear,
     filters,
     setFilters,
+    semanticMode,
+    setSemanticMode,
     listId,
-    results: { chats, hits, hasMore: older !== null, loading, searched, error, activeIndex, setActiveIndex },
+    results: { chats, hits, semanticIds, semanticDegraded, hasMore: older !== null, loading, searched, error, activeIndex, setActiveIndex },
     loadMore,
     onKeyDown,
     activeDescendant: open && rows > 0 ? searchRowId(listId, Math.min(activeIndex, rows - 1)) : undefined,

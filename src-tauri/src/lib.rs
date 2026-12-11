@@ -38,8 +38,10 @@ pub mod recovery;
 // by `build.rs` without KINIGE_ALLOW_SCREENS_DRIVER=1.
 #[cfg(feature = "screens-driver")]
 pub mod screens_driver;
+pub mod semantic;
 pub mod settings_window;
 mod slice16_commands;
+mod slice17_commands;
 pub mod startup;
 pub mod stickers;
 pub mod tray;
@@ -163,6 +165,18 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             link_preview::fetch_link_preview,
             slice16_commands::set_link_previews,
             slice16_commands::clear_link_preview_cache,
+            slice17_commands::delete_chat,
+            slice17_commands::restore_chat,
+            slice17_commands::list_trashed_chats,
+            slice17_commands::purge_chat,
+            semantic::search_semantic,
+            semantic::get_semantic_status,
+            semantic::set_semantic_search,
+            semantic::set_semantic_model,
+            semantic::set_openrouter_key,
+            semantic::clear_openrouter_key,
+            semantic::rebuild_semantic_index,
+            semantic::clear_semantic_index,
             actions::edit_message,
             actions::toggle_task_item,
             actions::set_message_flag,

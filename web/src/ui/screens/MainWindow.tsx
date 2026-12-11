@@ -14,6 +14,7 @@ import { ImportDialog } from "../import/ImportDialog";
 import { OnThisDayCard } from "../onthisday/OnThisDayCard";
 import { ReplyStrip } from "../reply/ReplyStrip";
 import { SearchResults } from "../search/SearchResults";
+import { DeleteChatConfirm } from "../trash/TrashView";
 import { DateDialogs } from "./DateDialogs";
 import { DetailsHost } from "./DetailsHost";
 import { EMPTY_LIST, focusComposer, toSidebar, useCheckOnWindowFocus, useMoveTargets } from "./mainWindowParts";
@@ -126,13 +127,8 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
   );
 
   const { search, sidebarSearch, datePick, setDatePick } = useMainSearch({
-    api,
-    selected,
-    select,
-    sidebarCollapsed: settings.sidebarCollapsed,
-    toggleCollapsed: prefs.toggleCollapsed,
-    onFocus: focusOn,
-    onReread: bumpMutations,
+    api, selected, select, sidebarCollapsed: settings.sidebarCollapsed, toggleCollapsed: prefs.toggleCollapsed,
+    onFocus: focusOn, onReread: bumpMutations, semanticEnabled: settings.semanticSearch ?? false,
     inbox: { chat: list.chats.find((c) => c.isInbox), name: t("chat.inbox") },
   });
   // An entry from the access log (the "Settings" window) is opened in this window's feed.
@@ -224,7 +220,8 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
     openEntry,
   });
 
-  const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError });
+  const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError, onMutated: bumpMutations });
+  const deletingChat = chatMenu.deletingChatId ? list.chats.find((c) => c.id === chatMenu.deletingChatId) : undefined;
 
   const openReply = useCallback((quote: ReplyTo) => { if (quote.chatId !== null) openEntry(quote.chatId, quote.id); }, [openEntry]);
   const changeDraft = useCallback((value: string) => { if (isSending()) return; typeDraft(value); setComposerError(null); }, [isSending, typeDraft]);
@@ -249,6 +246,9 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
             onFiltersChange={search.setFilters} canScopeChat={selected !== null} onPickDate={setDatePick}
             activeIndex={search.results.activeIndex} onActiveChange={search.results.setActiveIndex}
             onOpenChat={search.openChat} onOpenHit={search.openHit} onLoadMore={search.loadMore}
+            semanticEnabled={settings.semanticSearch ?? false} semanticMode={search.semanticMode}
+            onSemanticModeChange={search.setSemanticMode} semanticIds={search.results.semanticIds}
+            semanticDegraded={search.results.semanticDegraded}
           />
         ) : undefined
       }
@@ -333,13 +333,13 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       onFeedPointerDown={feed.clearMark}
       tagFilter={tag === null ? undefined : { tag, onClear: () => setTag(null) }}
       trash={{
-        items: trash.items,
-        today: feed.today,
-        busyId: trash.busyId, busyIds: trash.busyIds,
+        items: trash.items, trashedChats: trash.trashedChats, today: feed.today,
+        busyId: trash.busyId, busyIds: trash.busyIds, busyChatIds: trash.busyChatIds,
         error: trash.error ? t(`error.${trash.error}`) : undefined,
-        onRestore: trash.restore,
-        onPurge: trash.purge,
+        onRestore: trash.restore, onPurge: trash.purge,
+        onRestoreChat: trash.restoreChat, onPurgeChat: trash.purgeChat,
       }}
+      composerRich={{ enabled: true, tagSuggestions: slice16.tags }}
       draftText={draftText}
       onDraftChange={changeDraft}
       onSubmit={submit}
@@ -388,6 +388,9 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
           />
           {power.overlays}
           {slice16.exportOverlay}
+          {deletingChat ? (
+            <DeleteChatConfirm name={deletingChat.title} count={deletingChat.count} onCancel={chatMenu.cancelDeleteChat} onConfirm={chatMenu.confirmDeleteChat} />
+          ) : null}
         </>
       }
     />

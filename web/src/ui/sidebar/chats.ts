@@ -29,7 +29,7 @@ export interface SidebarChat {
 }
 
 /** An action from the chat context menu. */
-export type ChatAction = "rename" | "icon" | "pin" | "unpin" | "archive" | "unarchive";
+export type ChatAction = "rename" | "icon" | "pin" | "unpin" | "archive" | "unarchive" | "delete";
 
 const isSet = (time: number | null | undefined) => time !== null && time !== undefined;
 
@@ -95,6 +95,7 @@ export function chatMenuItems(chat: SidebarChat, t: TFunction, withColor = false
       chat.archived
         ? { id: "unarchive", label: t("chatMenu.unarchive"), icon: "unarchive", separatorBefore: true }
         : { id: "archive", label: t("chatMenu.archive"), icon: "archive", separatorBefore: true },
+      { id: "delete", label: t("chatMenu.delete"), icon: "trash", danger: true },
     );
   }
   return items;

@@ -136,7 +136,8 @@ impl Store {
     pub fn live_message_chat(&self, id: &str) -> Result<String, StoreError> {
         self.read(|conn| {
             match conn.query_row(
-                "SELECT chat_id FROM message WHERE id = ?1 AND deleted_at IS NULL",
+                "SELECT m.chat_id FROM message m JOIN chat c ON c.id = m.chat_id \
+                 WHERE m.id = ?1 AND m.deleted_at IS NULL AND c.deleted_at IS NULL",
                 [id],
                 |row| row.get(0),
             ) {

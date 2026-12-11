@@ -22,7 +22,7 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: var(--layout-sidebar-row-height);
+  min-height: var(--layout-row-height);
   padding-inline-start: var(--space-2);
   border-radius: var(--radius-control);
   color: var(--color-text-secondary);
@@ -76,7 +76,7 @@
   gap: var(--space-2);
   box-sizing: border-box;
   min-width: 0;
-  min-height: var(--layout-sidebar-row-height);
+  min-height: var(--layout-row-height);
   margin: 0;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   border: 0;

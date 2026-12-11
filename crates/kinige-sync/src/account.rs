@@ -34,6 +34,7 @@ pub enum SecretSlot {
     Session,
     PendingCredentials,
     DeviceIdentity,
+    OpenRouterKey,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]

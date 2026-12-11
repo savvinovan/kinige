@@ -163,6 +163,18 @@ pub enum ErrorCode {
     TagInvalid,
     /// Link previews are disabled in Settings.
     LinkPreviewDisabled,
+    /// OpenRouter API key format is invalid.
+    OpenRouterKeyInvalid,
+    /// No OpenRouter API key is saved in the secret store.
+    OpenRouterKeyMissing,
+    /// Semantic search is disabled in Settings.
+    SemanticDisabled,
+    /// Embedding request to OpenRouter failed (network, auth, or bad response).
+    SemanticRequestFailed,
+    /// OpenRouter returned HTTP 429 rate limit.
+    SemanticRateLimited,
+    /// A semantic index rebuild is already running.
+    SemanticBusy,
     Internal,
 }
 

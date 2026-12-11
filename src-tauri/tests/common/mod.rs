@@ -139,6 +139,9 @@ fn fixture_built(taken: &[&str], real_store: bool) -> Fixture {
     app.manage(kinige_lib::attachments::DropTokens::default());
     app.manage(Recovery::new(db_path, false));
     let secrets = manage_stickers_over(&app, real_store);
+    app.manage(kinige_lib::semantic::SemanticState::with_vault(Arc::new(
+        MemoryVault::default(),
+    )));
     Fixture {
         app,
         registrar,
@@ -173,6 +176,9 @@ pub fn fixture_with_corruption_hook() -> Fixture {
     app.manage(kinige_lib::attachments::DropTokens::default());
     app.manage(Recovery::new(db_path, false).with_corruption_flag(flag));
     let secrets = manage_stickers(&app);
+    app.manage(kinige_lib::semantic::SemanticState::with_vault(Arc::new(
+        MemoryVault::default(),
+    )));
     Fixture {
         app,
         registrar,
@@ -189,6 +195,41 @@ pub fn fixture_without_store(db_path: &std::path::Path) -> Fixture {
 /// An app in which the database is newer than the app (§10.4): the store is not open, copies are not offered.
 pub fn fixture_too_new(db_path: &std::path::Path) -> Fixture {
     fixture_with_startup_state(Recovery::database_too_new(db_path.to_path_buf()))
+}
+
+#[derive(Default)]
+struct MemoryVault(Mutex<std::collections::HashMap<kinige_sync::SecretSlot, Vec<u8>>>);
+
+impl kinige_sync::SecretVault for MemoryVault {
+    fn load(
+        &self,
+        slot: kinige_sync::SecretSlot,
+    ) -> Result<Option<kinige_crypto::secret::SecretBytes>, kinige_sync::VaultError> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .get(&slot)
+            .cloned()
+            .map(kinige_crypto::secret::SecretBytes::new))
+    }
+
+    fn replace(
+        &self,
+        slot: kinige_sync::SecretSlot,
+        bytes: &kinige_crypto::secret::SecretBytes,
+    ) -> Result<(), kinige_sync::VaultError> {
+        self.0
+            .lock()
+            .unwrap()
+            .insert(slot, bytes.as_slice().to_vec());
+        Ok(())
+    }
+
+    fn remove(&self, slot: kinige_sync::SecretSlot) -> Result<(), kinige_sync::VaultError> {
+        self.0.lock().unwrap().remove(&slot);
+        Ok(())
+    }
 }
 
 pub fn fixture_with_startup_state(recovery: Recovery) -> Fixture {

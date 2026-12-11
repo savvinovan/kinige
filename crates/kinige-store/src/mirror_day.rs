@@ -107,9 +107,14 @@ fn day_entries(
     let reactions = day_reactions(reader, chat_id, journal_date)?;
     let mut statement = reader.prepare(
         "SELECT m.body_md, m.created_at, m.created_tz, m.reply_to_id, \
-                r.chat_id, r.journal_date, r.created_at, r.created_tz, r.deleted_at IS NOT NULL, m.id \
-         FROM message m LEFT JOIN message r ON r.id = m.reply_to_id \
-         WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL ORDER BY m.created_at, m.id",
+                r.chat_id, r.journal_date, r.created_at, r.created_tz, \
+                (r.deleted_at IS NOT NULL OR rc.deleted_at IS NOT NULL), m.id \
+         FROM message m \
+         JOIN chat c ON c.id = m.chat_id \
+         LEFT JOIN message r ON r.id = m.reply_to_id \
+         LEFT JOIN chat rc ON rc.id = r.chat_id \
+         WHERE m.chat_id = ?1 AND m.journal_date = ?2 AND m.deleted_at IS NULL AND c.deleted_at IS NULL \
+         ORDER BY m.created_at, m.id",
     )?;
     statement
         .query_map((chat_id, journal_date), |row| {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-semantic-model"
+description = "Enables the set_semantic_model command without any pre-configured scope."
+commands.allow = ["set_semantic_model"]
+
+[[permission]]
+identifier = "deny-set-semantic-model"
+description = "Denies the set_semantic_model command without any pre-configured scope."
+commands.deny = ["set_semantic_model"]

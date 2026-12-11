@@ -32,6 +32,24 @@ pub(crate) fn cancel_request(tx: &Transaction<'_>, id: &str) -> Result<(), Store
     Ok(())
 }
 
+pub(crate) fn request_chat(tx: &Transaction<'_>, id: &str) -> Result<(), StoreError> {
+    tx.execute(
+        "INSERT OR IGNORE INTO sync_purge_request (entity, entity_id) VALUES ('chat', ?1)",
+        [id],
+    )
+    .map_err(write_err)?;
+    Ok(())
+}
+
+pub(crate) fn cancel_chat_request(tx: &Transaction<'_>, id: &str) -> Result<(), StoreError> {
+    tx.execute(
+        "DELETE FROM sync_purge_request WHERE entity = 'chat' AND entity_id = ?1",
+        [id],
+    )
+    .map_err(write_err)?;
+    Ok(())
+}
+
 impl Store {
     /// Prepares one batch of eligible deletions after the pull has reached the head of the current generation.
     pub fn queue_sync_purges(&self, generation: u64, now: &Now) -> Result<usize, StoreError> {
@@ -52,14 +70,12 @@ impl Store {
                 return Ok(0);
             }
             let tombstones = queue_tombstones(&tx, keys, BATCH, at)?;
-            let requested = queue_messages(
-                &tx,
-                keys,
-                BATCH.saturating_sub(u16::try_from(tombstones).unwrap_or(BATCH)),
-                at,
-            )?;
+            let rem = BATCH.saturating_sub(u16::try_from(tombstones).unwrap_or(BATCH));
+            let chats = queue_chats(&tx, keys, rem, at)?;
+            let rem = rem.saturating_sub(u16::try_from(chats).unwrap_or(rem));
+            let requested = queue_messages(&tx, keys, rem, at)?;
             tx.commit().map_err(write_err)?;
-            Ok(tombstones + requested)
+            Ok(tombstones + chats + requested)
         })
     }
 }
@@ -160,6 +176,83 @@ fn queue_messages(
         queued += 1;
     }
     Ok(queued)
+}
+
+fn queue_chats(
+    tx: &Transaction<'_>,
+    keys: &SyncKeys,
+    limit: u16,
+    at: i64,
+) -> Result<usize, StoreError> {
+    if limit == 0 {
+        return Ok(0);
+    }
+    let cutoff = at.saturating_sub(TRASH_DAYS * DAY_MS);
+    let mut select = tx.prepare_cached(
+        "SELECT c.id, c.hlc_json FROM chat c WHERE c.id != ?1 AND c.deleted_at IS NOT NULL \
+         AND COALESCE(json_extract(c.hlc_json, '$.deleted.sv'), 1) <= ?2 \
+         AND (c.deleted_at <= ?3 OR EXISTS(SELECT 1 FROM sync_purge_request r WHERE r.entity = 'chat' AND r.entity_id = c.id)) \
+         AND NOT EXISTS (SELECT 1 FROM change_outbox o WHERE o.entity = 'chat' AND o.entity_id = c.id AND o.kind = 'purged') \
+         ORDER BY c.deleted_at, c.id LIMIT ?4",
+    ).map_err(write_err)?;
+    let rows: Vec<(String, String)> = select
+        .query_map(
+            rusqlite::params![
+                kinige_domain::groups::INBOX_ID,
+                i64::from(kinige_domain::groups::SCHEMA_VERSION),
+                cutoff,
+                limit
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(write_err)?
+        .collect::<Result<_, _>>()
+        .map_err(write_err)?;
+    let mut queued = 0;
+    for (id, stamps) in rows {
+        if !deleted_group_supported(&stamps) || !chat_children_deleted_supported(tx, &id)? {
+            continue;
+        }
+        let Ok(raw_snapshot) = purged_of_best_effort(&stamps) else {
+            continue;
+        };
+        let Ok(snapshot) = parse_snapshot(&raw_snapshot) else {
+            continue;
+        };
+        enqueue(
+            tx,
+            keys,
+            PendingPurge {
+                entity: Entity::Chat,
+                id,
+                snapshot,
+                blob: None,
+            },
+            at,
+        )?;
+        queued += 1;
+    }
+    Ok(queued)
+}
+
+fn chat_children_deleted_supported(
+    tx: &Transaction<'_>,
+    chat_id: &str,
+) -> Result<bool, StoreError> {
+    let mut query = tx
+        .prepare_cached("SELECT id, hlc_json FROM message WHERE chat_id = ?1")
+        .map_err(write_err)?;
+    let msgs: Vec<(String, String)> = query
+        .query_map([chat_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(write_err)?
+        .collect::<Result<_, _>>()
+        .map_err(write_err)?;
+    for (msg_id, stamps) in msgs {
+        if !deleted_group_supported(&stamps) || !attachments_deleted_supported(tx, &msg_id)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 pub(crate) fn attachments_deleted_supported(

@@ -23,21 +23,21 @@ const setup = (props: Partial<React.ComponentProps<typeof Sidebar>> = {}) => {
 };
 
 describe("контекстное меню чата", () => {
-  it("правый щелчок: переименовать, сменить эмодзи, закрепить, в архив", () => {
+  it("правый щелчок: переименовать, сменить эмодзи, закрепить, в архив, удалить в корзину", () => {
     setup();
     fireEvent.contextMenu(screen.getByRole("button", { name: /^Книги/ }), { clientX: 20, clientY: 30 });
     expect(menu()).toHaveAccessibleName("Действия с чатом «Книги»");
-    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив"]);
+    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив", "Удалить в корзину"]);
   });
 
   it("закреплённый чат: «Открепить»; архивный: «Из архива» и без закрепления", () => {
     setup();
     fireEvent.contextMenu(screen.getByRole("button", { name: /^Избранное/ }));
-    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Открепить", "В архив"]);
+    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Открепить", "В архив", "Удалить в корзину"]);
     fireEvent.keyDown(menu(), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Архив" }));
     fireEvent.contextMenu(screen.getByRole("button", { name: /^Старый проект/ }));
-    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Из архива"]);
+    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Из архива", "Удалить в корзину"]);
   });
 
   it("у Inbox только «Закрепить» / «Открепить»; название в подписи меню переведено", () => {
@@ -58,6 +58,7 @@ describe("контекстное меню чата", () => {
       ["Сменить эмодзи", "icon"],
       ["Закрепить", "pin"],
       ["В архив", "archive"],
+      ["Удалить в корзину", "delete"],
     ];
     for (const [label, action] of expected) {
       fireEvent.contextMenu(screen.getByRole("button", { name: /^Книги/ }));
@@ -65,7 +66,7 @@ describe("контекстное меню чата", () => {
       expect(onChatAction).toHaveBeenLastCalledWith("books", action);
       expect(screen.queryByRole("menu")).toBeNull();
     }
-    expect(onChatAction).toHaveBeenCalledTimes(4);
+    expect(onChatAction).toHaveBeenCalledTimes(5);
   });
 
   it("клавиатура: Shift+F10 и клавиша меню открывают меню, стрелки ходят, Enter выбирает, Esc закрывает и возвращает фокус", () => {
@@ -82,9 +83,9 @@ describe("контекстное меню чата", () => {
     expect(row).toHaveFocus();
     fireEvent.keyDown(row, { key: "ContextMenu" });
     fireEvent.keyDown(menu(), { key: "End" });
-    expect(within(menu()).getByRole("menuitem", { name: "В архив" })).toHaveFocus();
+    expect(within(menu()).getByRole("menuitem", { name: "Удалить в корзину" })).toHaveFocus();
     fireEvent.click(document.activeElement as HTMLElement);
-    expect(onChatAction).toHaveBeenCalledExactlyOnceWith("books", "archive");
+    expect(onChatAction).toHaveBeenCalledExactlyOnceWith("books", "delete");
   });
 
   it("без onChatAction меню у строк нет", () => {
@@ -99,15 +100,15 @@ describe("контекстное меню чата", () => {
     render(<Sidebar chats={LIST} selectedId="books" showSearch={false} onChatAction={() => {}} />, { language: "en" });
     fireEvent.contextMenu(screen.getByRole("button", { name: /^Книги/ }));
     expect(menu()).toHaveAccessibleName("Actions for chat “Книги”");
-    expect(itemNames()).toEqual(["Rename", "Change emoji", "Pin", "Archive"]);
+    expect(itemNames()).toEqual(["Rename", "Change emoji", "Pin", "Archive", "Move to Trash"]);
   });
 
-  it("chatMenuItems: опасных пунктов нет, архив отделён чертой", () => {
+  it("chatMenuItems: архив отделён чертой, удаление отмечено danger", () => {
     const t = createI18n("ru").t;
     const items = chatMenuItems(chat("a", "А"), t);
-    expect(items.map((item) => item.id)).toEqual(["rename", "icon", "pin", "archive"]);
-    expect(items.some((item) => item.danger)).toBe(false);
-    expect(items.at(-1)?.separatorBefore).toBe(true);
+    expect(items.map((item) => item.id)).toEqual(["rename", "icon", "pin", "archive", "delete"]);
+    expect(items.find((item) => item.id === "archive")?.separatorBefore).toBe(true);
+    expect(items.at(-1)?.danger).toBe(true);
   });
 });
 
@@ -173,7 +174,7 @@ describe("свёрнутый сайдбар: полоса эмодзи", () => {
   it("контекстное меню работает и в полосе", () => {
     const { onChatAction } = rail();
     fireEvent.contextMenu(screen.getByRole("button", { name: "Книги, 12 записей" }));
-    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив"]);
+    expect(itemNames()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив", "Удалить в корзину"]);
     expect(document.querySelector(".rail-tip")).toBeNull();
     fireEvent.click(within(menu()).getByRole("menuitem", { name: "Сменить эмодзи" }));
     expect(onChatAction).toHaveBeenCalledWith("books", "icon");

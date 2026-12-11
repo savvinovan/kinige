@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-semantic-index"
+description = "Enables the clear_semantic_index command without any pre-configured scope."
+commands.allow = ["clear_semantic_index"]
+
+[[permission]]
+identifier = "deny-clear-semantic-index"
+description = "Denies the clear_semantic_index command without any pre-configured scope."
+commands.deny = ["clear_semantic_index"]

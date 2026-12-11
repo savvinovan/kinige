@@ -1,12 +1,18 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TagSummary } from "../../api/generated/TagSummary";
 import { NO_VOICE_STORE, type VoiceController, type VoiceState } from "../../voice/useVoiceRecorder";
 import { IconButton } from "../controls/IconButton";
 import { RecordingBar } from "../voice/RecordingBar";
 import { VoiceNotice } from "../voice/VoiceNotice";
 import { EmojiButton, type ComposerEmoji } from "./EmojiButton";
+import { FormatBar } from "./FormatBar";
+import { TagAutocomplete, tagOptionId } from "./TagAutocomplete";
 import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline, insideCodeFence } from "./markdownEdit";
+import { useRichComposer } from "./useRichComposer";
+import "../message/markdown.css";
 import "./composer.css";
+import "./composer-rich.css";
 
 export { insideCodeFence };
 export type { ComposerEmoji };
@@ -72,6 +78,14 @@ interface ComposerProps {
    * place of the field; when the microphone cannot be used, one line above the field says why. Without it the button is only drawn.
    */
   voice?: VoiceController;
+  /** Slice 17: enables the Markdown formatting toolbar toggle, inline preview (`⌘⇧P`), and `#tag` autocomplete. */
+  richMarkdown?: boolean;
+  /** Slice 17: initial state of the formatting toolbar (for stories / tests). */
+  defaultFormatOpen?: boolean;
+  /** Slice 17: initial state of the inline Markdown preview (for stories / tests). */
+  defaultPreview?: boolean;
+  /** Slice 17: known journal tags for `#tag` autocomplete suggestions. */
+  tagSuggestions?: readonly TagSummary[];
 }
 
 /** The states in which the recording bar stands in for the field. */
@@ -118,11 +132,17 @@ export function Composer({
   onAttach,
   onPasteFiles,
   voice,
+  richMarkdown = false,
+  defaultFormatOpen = false,
+  defaultPreview = false,
+  tagSuggestions,
 }: ComposerProps) {
   const { t } = useTranslation();
   const errorId = useId();
   const hintId = useId();
+  const tagListId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const [emojiHost, setEmojiHost] = useState<HTMLDivElement | null>(null);
   const hasText = value.trim() !== "";
   // An entry may be sent with no text if it has attachments.
@@ -132,6 +152,18 @@ export function Composer({
   const store = voice?.store ?? NO_VOICE_STORE;
   const voiceState = useSyncExternalStore(store.subscribe, store.get);
   const bar = voice && barOf(voiceState);
+  const taskLabels = useMemo(() => ({ done: t("message.taskDone"), todo: t("message.taskTodo") }), [t]);
+  const rich = useRichComposer({
+    enabled: richMarkdown,
+    defaultFormatOpen,
+    defaultPreview,
+    value,
+    onChange,
+    input,
+    previewRef,
+    tagSuggestions,
+    taskLabels,
+  });
 
   // Focus in the field on appearance, but only if nobody else has it: the feed with the field is mounted again when the search results
   // close (the query was erased), while the person is still typing in the search field - its focus must not be taken away.
@@ -154,6 +186,7 @@ export function Composer({
 
   // The "Send" button does the same as Enter. After a click focus returns to the field: the button itself disappears as soon as the field is empty.
   const send = () => {
+    rich.setPreview(false);
     onSubmit?.();
     input.current?.focus();
   };
@@ -162,9 +195,11 @@ export function Composer({
     // IME (Russian layout, dictation): never hijack keys while composing.
     if (event.nativeEvent.isComposing) return;
     const field = event.currentTarget;
+    if (rich.handleKeyDown(event)) return;
     const shortcut = applyMarkdownShortcut(field.value, field.selectionStart, field.selectionEnd, event);
     if (shortcut) {
       event.preventDefault();
+      rich.setCaret(shortcut.end);
       applyTextareaEdit(field, shortcut, onChange);
       return;
     }
@@ -172,6 +207,7 @@ export function Composer({
       const listEdit = continueListOnNewline(field.value, field.selectionStart, field.selectionEnd);
       if (listEdit) {
         event.preventDefault();
+        rich.setCaret(listEdit.end);
         applyTextareaEdit(field, listEdit, onChange);
       }
       return;
@@ -186,7 +222,10 @@ export function Composer({
     if (!onSubmit) return;
     if (insideCodeFence(field.value, field.selectionStart)) return;
     event.preventDefault();
-    if (canSend) onSubmit();
+    if (canSend) {
+      rich.setPreview(false);
+      onSubmit();
+    }
   };
 
   // A screenshot or a copied image: the clipboard has files and no text. WKWebView's handling of a Finder file is not verified.
@@ -214,6 +253,12 @@ export function Composer({
       ) : null}
       {/* The place of the "inline" emoji picker (capture window): empty it has no height, with the panel it pushes the field up. */}
       {floating && emoji?.placement === "inline" ? <div className="composer__emoji-host" ref={setEmojiHost} /> : null}
+      {rich.filteredTags.length > 0 && !bar ? (
+        <TagAutocomplete listId={tagListId} items={rich.filteredTags} activeIndex={rich.activeTagIndex} onSelect={rich.pickTag} onHover={rich.setTagIndex} />
+      ) : null}
+      {richMarkdown && rich.formatOpen && !bar ? (
+        <FormatBar preview={rich.preview} onCommand={rich.runFormat} onTogglePreview={rich.togglePreview} />
+      ) : null}
       <div className={barClass(Boolean(error), Boolean(bar), hasTiles)}>
         {/* The tiles stand inside the box, on the line above the text, so the box and its focus line surround both. */}
         {hasTiles ? <div className="composer__tiles">{tiles}</div> : null}
@@ -221,21 +266,51 @@ export function Composer({
           <IconButton icon="attach" label={t("composer.attach")} unavailable={viewOnly || !onAttach} onClick={onAttach} />
         ) : null}
         {/* The copy of the text in ::after sets the field height: it grows without measuring scripts. */}
-        <div className="composer__field" data-replicated-value={value}>
-          <textarea
-            className="composer__input"
-            ref={input}
-            rows={1}
-            value={value}
-            placeholder={placeholder ?? t("composer.placeholder")}
-            aria-label={t("composer.label")}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : hintShown ? hintId : undefined}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
+        {richMarkdown && rich.preview ? (
+          <div
+            ref={previewRef}
+            className={hasText ? "composer-preview markdown" : "composer-preview composer-preview--empty"}
+            role="region"
+            aria-label={t("composerFormat.preview")}
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.shiftKey && event.code === "KeyP")) {
+                event.preventDefault();
+                rich.setPreview(false);
+              }
+            }}
+            {...(hasText ? { dangerouslySetInnerHTML: { __html: rich.previewHtml } } : { children: t("composerFormat.previewEmpty") })}
           />
-        </div>
+        ) : (
+          <div className="composer__field" data-replicated-value={value}>
+            <textarea
+              className="composer__input"
+              ref={input}
+              rows={1}
+              value={value}
+              placeholder={placeholder ?? t("composer.placeholder")}
+              aria-label={t("composer.label")}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : hintShown ? hintId : undefined}
+              aria-controls={rich.filteredTags.length > 0 && !bar ? tagListId : undefined}
+              aria-activedescendant={rich.filteredTags.length > 0 && !bar ? tagOptionId(tagListId, rich.activeTagIndex) : undefined}
+              onChange={(event) => rich.onTextChange(event.target.value, event.target.selectionStart)}
+              onSelect={(event) => rich.setCaret(event.currentTarget.selectionStart)}
+              onClick={(event) => rich.setCaret(event.currentTarget.selectionStart)}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+            />
+          </div>
+        )}
+        {richMarkdown ? (
+          <IconButton
+            icon="format"
+            label={t("composerFormat.toggle")}
+            aria-pressed={rich.formatOpen}
+            className={rich.formatOpen ? "composer-format__btn--active" : undefined}
+            onClick={rich.toggleFormat}
+          />
+        ) : null}
         {buttons.emoji && emoji ? (
           <EmojiButton {...emoji} field={input} value={value} onChange={onChange} host={emojiHost} />
         ) : buttons.emoji ? (

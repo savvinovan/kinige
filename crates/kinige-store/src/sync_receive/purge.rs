@@ -271,6 +271,9 @@ fn erase(
         )
         .map_err(write_err)?;
     }
+    if entity == Entity::Chat {
+        crate::chat_trash::cleanup_chat_aux(tx, id)?;
+    }
     Ok(())
 }
 

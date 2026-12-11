@@ -28,6 +28,21 @@
   text-align: center;
 }
 
+.trash__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.trash__section-title {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-family: var(--type-section-family);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-section-weight);
+  line-height: var(--type-section-line-height);
+}
+
 .trash__list {
   display: grid;
   gap: var(--layout-message-gap-group);

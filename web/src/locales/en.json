@@ -134,6 +134,7 @@
     "unpin": "Unpin",
     "archive": "Archive",
     "unarchive": "Unarchive",
+    "delete": "Move to Trash",
     "color": "Colour",
     "colorBack": "Back",
     "colorMenu": "Chat colour: choose a colour"
@@ -743,6 +744,12 @@
     "export_restore_not_empty": "Restore requires an empty journal. Use Merge or Copy instead.",
     "tag_invalid": "Enter a valid tag name (letters, digits, underscores; not digits only).",
     "link_preview_disabled": "Link previews are turned off in Settings.",
+    "open_router_key_invalid": "This does not look like a valid OpenRouter API key.",
+    "open_router_key_missing": "Save an OpenRouter API key first.",
+    "semantic_disabled": "Semantic search is turned off in Settings.",
+    "semantic_request_failed": "Could not reach OpenRouter for embeddings.",
+    "semantic_rate_limited": "OpenRouter rate limit reached. Try again shortly.",
+    "semantic_busy": "Semantic index is already rebuilding.",
     "internal": "Something went wrong.",
     "loadFailed": "Could not load Kinige"
   },
@@ -844,7 +851,8 @@
       "stickers": "Stickers",
       "access": "AI agent access",
       "accessChats": "Visible chats",
-      "accessLog": "Access log"
+      "accessLog": "Access log",
+      "semantic": "Semantic search"
     },
     "appearance": {
       "description": "How large the text is throughout Kinige.",
@@ -1071,5 +1079,59 @@
     "privacyNote": "Off by default. When enabled, Kinige fetches page title and description directly from links in open entries; the linked site sees your IP address. Images are never loaded.",
     "clearCache": "Clear preview cache",
     "cacheCleared": "Preview cache cleared."
+  },
+  "chatTrash": {
+    "sectionTitle": "Deleted chats",
+    "entriesCount": "{{count}} entries",
+    "deleteConfirmTitle": "Move “{{name}}” to Trash?",
+    "deleteConfirmText": "The chat and its {{count}} entries will stay in Trash for 30 days and can be restored.",
+    "deleteConfirmAction": "Move to Trash",
+    "purgeConfirmTitle": "Delete chat “{{name}}” forever?",
+    "purgeConfirmText": "The chat and all its entries will be permanently removed and cannot be recovered.",
+    "restoreLabel": "Restore chat {{name}}",
+    "purgeLabel": "Delete chat {{name}} forever"
+  },
+  "semantic": {
+    "title": "Semantic search",
+    "lead": "Find entries by meaning using OpenRouter embeddings alongside exact keyword search.",
+    "privacyNote": "Off by default. Entries from normal chats are sent to OpenRouter to compute embeddings. Chats excluded from AI and trashed entries are never sent or indexed.",
+    "fileFallbackNote": "No OS secret service was found: the API key is stored locally in a private 0600 file.",
+    "toggleLabel": "Enable semantic search",
+    "apiKeyLabel": "OpenRouter API key",
+    "apiKeyPlaceholder": "sk-or-v1-…",
+    "apiKeySaved": "API key saved in the OS secret store.",
+    "saveKey": "Save key",
+    "clearKey": "Remove key",
+    "modelLabel": "Embedding model",
+    "modelSmall": "OpenAI text-embedding-3-small (fast, balanced)",
+    "modelBge": "BAAI bge-m3 (multilingual / Russian)",
+    "modelQwen": "Qwen3 Embedding 8B (high accuracy)",
+    "indexSection": "Local vector index",
+    "indexStats": "Indexed {{indexed}} of {{total}} eligible entries.",
+    "rebuild": "Update index",
+    "rebuilding": "Indexing…",
+    "clearIndex": "Clear index",
+    "rebuildDone": "Indexed {{indexed}} new entries ({{skipped}} unchanged, {{removed}} removed).",
+    "indexCleared": "Local semantic index cleared.",
+    "modeExact": "Exact",
+    "modeSmart": "By meaning",
+    "badgeMeaning": "By meaning",
+    "degradedNotice": "OpenRouter was unavailable — showing exact matches."
+  },
+  "composerFormat": {
+    "toggle": "Formatting tools",
+    "toolbar": "Markdown formatting",
+    "bold": "Bold (⌘B)",
+    "italic": "Italic (⌘I)",
+    "strike": "Strikethrough (⌘⇧X)",
+    "code": "Inline code (⌘E)",
+    "codeBlock": "Code block",
+    "link": "Link (⌘K)",
+    "bullet": "Bullet list",
+    "checklist": "Checklist",
+    "quote": "Quote",
+    "preview": "Preview Markdown (⌘⇧P)",
+    "previewEmpty": "Nothing to preview yet.",
+    "tagSuggestions": "Tag suggestions"
   }
 }

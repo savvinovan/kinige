@@ -50,6 +50,7 @@ pub(crate) fn start_services<R: Runtime>(
     app.manage(attachments::DropTokens::default());
     // The Telegram token and HTTP client are used on first request.
     app.manage(stickers::StickerShell::production());
+    app.manage(crate::semantic::SemanticState::default());
     tray::refresh(app);
     // A socket failure does not stop the journal. The settings show the error.
     if let Ok(db_path) = db_path(app)

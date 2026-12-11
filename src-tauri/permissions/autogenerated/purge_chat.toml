@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-purge-chat"
+description = "Enables the purge_chat command without any pre-configured scope."
+commands.allow = ["purge_chat"]
+
+[[permission]]
+identifier = "deny-purge-chat"
+description = "Denies the purge_chat command without any pre-configured scope."
+commands.deny = ["purge_chat"]

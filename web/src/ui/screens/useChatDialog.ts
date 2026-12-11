@@ -15,15 +15,18 @@ interface UseChatDialogOptions {
   recordEmoji: (emoji: string) => void;
   /** An action error that has no place in the dialog (shown above the composer). */
   onError: (code: ErrorCode) => void;
+  /** Called after a chat is moved to Trash so forest/tag counts refresh. */
+  onMutated?: () => void;
 }
 
 /**
- * The "New chat" / "Rename" / "Chat emoji" dialog and the actions of the sidebar chat menu (pin, archive) and its colour choice.
+ * The "New chat" / "Rename" / "Chat emoji" dialog and the actions of the sidebar chat menu (pin, archive, delete to trash) and its colour choice.
  * No optimistic display: the sidebar changes after Rust replies.
  */
-export function useChatDialog({ api, selected, select, refreshChats, recordEmoji, onError }: UseChatDialogOptions) {
+export function useChatDialog({ api, selected, select, refreshChats, recordEmoji, onError, onMutated }: UseChatDialogOptions) {
   const [dialog, setDialog] = useState<ChatDialogState | null>(null);
   const [dialogError, setDialogError] = useState<ErrorCode | null>(null);
+  const [deletingChatId, setDeletingChatId] = useState<string | null>(null);
 
   const closeDialog = () => {
     setDialog(null);
@@ -57,6 +60,10 @@ export function useChatDialog({ api, selected, select, refreshChats, recordEmoji
       setDialog({ mode: action, chatId: id });
       return;
     }
+    if (action === "delete") {
+      setDeletingChatId(id);
+      return;
+    }
     const request =
       action === "pin" || action === "unpin"
         ? api.setChatPinned(id, action === "pin")
@@ -70,6 +77,20 @@ export function useChatDialog({ api, selected, select, refreshChats, recordEmoji
       .catch((reason: unknown) => onError(errorCode(reason)));
   };
 
+  const confirmDeleteChat = () => {
+    const id = deletingChatId;
+    if (!id) return;
+    setDeletingChatId(null);
+    api.feedExtras
+      .deleteChat(id)
+      .then(async () => {
+        await refreshChats();
+        onMutated?.();
+        if (selected === id) await select(INBOX_ID);
+      })
+      .catch((reason: unknown) => onError(errorCode(reason)));
+  };
+
   /** "Colour": the sidebar changes after Rust replies (no toast, nothing moves). */
   const chatColor = (id: string, color: ChatColor) => {
     api
@@ -78,5 +99,16 @@ export function useChatDialog({ api, selected, select, refreshChats, recordEmoji
       .catch((reason: unknown) => onError(errorCode(reason)));
   };
 
-  return { dialog, dialogError, openCreate: () => setDialog({ mode: "create" }), closeDialog, submitDialog, chatAction, chatColor };
+  return {
+    dialog,
+    dialogError,
+    deletingChatId,
+    cancelDeleteChat: () => setDeletingChatId(null),
+    confirmDeleteChat,
+    openCreate: () => setDialog({ mode: "create" }),
+    closeDialog,
+    submitDialog,
+    chatAction,
+    chatColor,
+  };
 }

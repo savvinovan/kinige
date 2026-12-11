@@ -10,17 +10,20 @@ import type { UpdateInfo } from "../generated/UpdateInfo";
 import { compareFeed } from "../mockData";
 import { isRealDate } from "../mockRules";
 import { MockSlice16 } from "./MockSlice16";
+import { MockSlice17 } from "./MockSlice17";
 import type { MockState } from "./MockState";
 
-/** In-memory implementation of slice 14–16 main-window feed extras, updater, export, media, tags & link previews. */
+/** In-memory implementation of slice 14–17 main-window feed extras, updater, export, media, tags, previews, chat trash & semantic search. */
 export class MockFeedExtras implements FeedExtrasApi {
   readonly rereadDays = new Set<string>();
   mockUpdate: UpdateInfo | null = null;
   installCalls = 0;
   readonly slice16: MockSlice16;
+  readonly slice17: MockSlice17;
 
   constructor(private readonly s: MockState) {
     this.slice16 = new MockSlice16(s);
+    this.slice17 = new MockSlice17(s);
   }
 
   deleteMessages(ids: readonly string[]): Promise<number> {
@@ -202,4 +205,9 @@ export class MockFeedExtras implements FeedExtrasApi {
   listTags: FeedExtrasApi["listTags"] = (chatId) => this.slice16.listTags(chatId);
   renameTag: FeedExtrasApi["renameTag"] = (fromTag, toTag) => this.slice16.renameTag(fromTag, toTag);
   fetchLinkPreview: FeedExtrasApi["fetchLinkPreview"] = (url) => this.slice16.fetchLinkPreview(url);
+  deleteChat: FeedExtrasApi["deleteChat"] = (id) => this.slice17.deleteChat(id);
+  restoreChat: FeedExtrasApi["restoreChat"] = (id) => this.slice17.restoreChat(id);
+  listTrashedChats: FeedExtrasApi["listTrashedChats"] = () => this.slice17.listTrashedChats();
+  purgeChat: FeedExtrasApi["purgeChat"] = (id) => this.slice17.purgeChat(id);
+  searchSemantic: FeedExtrasApi["searchSemantic"] = (query, filters, limit) => this.slice17.searchSemantic(query, filters, limit);
 }

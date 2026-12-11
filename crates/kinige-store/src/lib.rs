@@ -12,6 +12,7 @@ mod attachment;
 mod backup;
 mod capture;
 mod chat_color;
+mod chat_trash;
 mod chats;
 mod conn;
 mod data_dir;
@@ -42,6 +43,7 @@ mod schema;
 mod search;
 mod search_query;
 mod search_sql;
+mod semantic;
 mod send;
 mod settings;
 mod settings_leftovers;
@@ -81,6 +83,7 @@ pub use recovery::{
     mark_needs_recovery, needs_recovery, restore_backup, startup_check,
 };
 pub use schema::LATEST_VERSION;
+pub use semantic::SemanticCandidate;
 pub use stickers::{NewPack, PackItem, PackStage, StickerSweep};
 pub use sync_binding::{BindingStage, SyncPosition};
 pub use sync_outbox::OutboxEntry;
@@ -359,31 +362,22 @@ impl Store {
         self.inner.mirror.wake();
     }
 
-    /// Inbox id: a constant (ADR-0001, §3.6).
     pub fn inbox_id(&self) -> &'static str {
         groups::INBOX_ID
     }
 
-    /// The database file: needed by the Tauri layer for restore and diagnostics.
     pub fn db_path(&self) -> &Path {
         &self.inner.db_path
     }
 
-    /// The attachment directories (`<data>/attachments`, `thumbs`, `open`) of this process.
     pub(crate) fn dirs(&self) -> attachment::Dirs {
-        let data = self
-            .inner
-            .db_path
-            .parent()
-            .unwrap_or_else(|| Path::new("."));
-        attachment::Dirs::new(data, &self.inner.process_id)
+        attachment::Dirs::new(self.data_dir(), &self.inner.process_id)
     }
 
     pub(crate) fn faults(&self) -> &attachment::Faults {
         &self.inner.faults
     }
 
-    /// The data directory: the folder of the database, where `attachments/` and `thumbs/` lie.
     pub fn data_dir(&self) -> &Path {
         self.inner
             .db_path
@@ -391,7 +385,6 @@ impl Store {
             .unwrap_or_else(|| Path::new("."))
     }
 
-    /// The default Markdown copy folder path is needed by tests and diagnostics.
     pub fn default_mirror_dir(&self) -> Option<&Path> {
         self.inner.default_mirror_dir.as_deref()
     }

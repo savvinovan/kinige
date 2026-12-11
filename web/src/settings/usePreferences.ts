@@ -16,6 +16,7 @@ import { useLanguage } from "../i18n/I18n";
 import type { SettingsWindowViewProps } from "../ui/prefs/SettingsWindowView";
 import { type Route, parseSection } from "../ui/prefs/routes";
 import { applyAppearance } from "../ui/screens/textSize";
+import { useSemanticSettings } from "./useSemanticSettings";
 import { useTelegramToken } from "./useTelegramToken";
 
 const LOCAL_SYNC: SyncView = { status: "local", server: null, login: null, fileCredentials: false };
@@ -74,6 +75,7 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial, init
     [settings.textSize, settings.theme, settings.font],
   );
   const token = useTelegramToken(api, route === "stickers");
+  const semantic = useSemanticSettings(api, route === "semantic");
 
   const refresh = useCallback(async () => {
     try {
@@ -210,6 +212,7 @@ export function usePreferences(api: KinigeApi, initial: PreferencesInitial, init
     accessError: accessError ? t(`error.${accessError}`) : undefined,
     token,
     sync: { api, view: syncView, onStatus: setSyncView },
+    semantic,
     onTextSizeChange: (size: TextSize) => {
       // The size is applied at once; a failure brings the previous one back on reread.
       setSettings((old) => ({ ...old, textSize: size }));

@@ -30,7 +30,7 @@ describe("пункт «Цвет»: когда он есть", () => {
   it("у чата с буквенной плиткой стоит после «Сменить эмодзи», с шевроном и значком палитры", () => {
     setup();
     openMenu(/^Проекты/);
-    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Цвет", "Закрепить", "В архив"]);
+    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Цвет", "Закрепить", "В архив", "Удалить в корзину"]);
     const item = within(menu()).getByRole("menuitem", { name: "Цвет" });
     expect(item).toHaveAttribute("aria-haspopup", "menu");
     expect(item.querySelectorAll("svg")).toHaveLength(2);
@@ -39,21 +39,21 @@ describe("пункт «Цвет»: когда он есть", () => {
   it("у чата с настоящим эмодзи, у Inbox и без обработчика пункта нет", () => {
     const { unmount } = setup();
     openMenu(/^Книги/);
-    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив"]);
+    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив", "Удалить в корзину"]);
     fireEvent.keyDown(menu(), { key: "Escape" });
     openMenu(/^Входящие/);
     expect(names()).toEqual(["Закрепить"]);
     unmount();
     setup({ onChatColor: undefined });
     openMenu(/^Проекты/);
-    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив"]);
+    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Закрепить", "В архив", "Удалить в корзину"]);
   });
 
   it("у архивного чата с буквенной плиткой пункт есть", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Архив" }));
     openMenu(/^Старый проект/);
-    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Цвет", "Из архива"]);
+    expect(names()).toEqual(["Переименовать", "Сменить эмодзи", "Цвет", "Из архива", "Удалить в корзину"]);
   });
 });
 

@@ -242,6 +242,18 @@ pub fn set_state(
     })
 }
 
+/// Rewrites `deleted`: moving a custom chat to the trash (`Some(ms)`) or restoring it (`None`).
+pub fn set_deleted(
+    current: &Groups<'_>,
+    deleted_at: Option<i64>,
+    new_hlc: &str,
+) -> Result<Rewritten, GroupError> {
+    rewrite_group(current, "deleted", new_hlc, None, |deleted, _| {
+        deleted.insert("deleted_at".into(), json!(deleted_at));
+        Ok(())
+    })
+}
+
 /// Whether this is Inbox (by id, not by a flag, ADR-0001 §3.6).
 pub fn is_inbox(chat_id: &str) -> bool {
     chat_id == INBOX_ID

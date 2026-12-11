@@ -16,6 +16,7 @@ import { AccessLogPage } from "./pages/AccessLogPage";
 import { AccessPage } from "./pages/AccessPage";
 import { AppearancePage } from "./pages/AppearancePage";
 import { MirrorPage } from "./pages/MirrorPage";
+import { NO_SEMANTIC_CONTROLS, SemanticPage, type SemanticControls } from "./pages/SemanticPage";
 import { NO_TOKEN_CONTROLS, StickersPage, type TokenControls } from "./pages/StickersPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SyncPage, type SyncControls } from "./pages/SyncPage";
@@ -45,6 +46,8 @@ export interface SettingsWindowViewProps {
   token?: TokenControls;
   /** Account and sync controls (slice 11): when present, powers the "Account and sync" settings section. */
   sync?: SyncControls;
+  /** Opt-in semantic search controls (slice 17). */
+  semantic?: SemanticControls;
   onTextSizeChange: (size: TextSize) => void;
   onThemeChange: (theme: ColorTheme) => void;
   onFontChange: (font: FontFamily) => void;
@@ -122,6 +125,7 @@ export function SettingsWindowView(props: SettingsWindowViewProps) {
           ) : null}
           {route === "sync" && props.sync ? <SyncPage {...props.sync} /> : null}
           {route === "stickers" ? <StickersPage {...(props.token ?? NO_TOKEN_CONTROLS)} /> : null}
+          {route === "semantic" ? <SemanticPage {...(props.semantic ?? NO_SEMANTIC_CONTROLS)} /> : null}
           {route === "access" ? (
             <AccessPage
               access={access}

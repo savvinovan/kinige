@@ -89,6 +89,11 @@
     "allow-list-tags",
     "allow-rename-tag",
     "allow-fetch-link-preview",
+    "allow-delete-chat",
+    "allow-restore-chat",
+    "allow-list-trashed-chats",
+    "allow-purge-chat",
+    "allow-search-semantic",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -43,4 +43,4 @@ forestView: ForestView,
 /**
  * Last shown forest view (`strip` or `board`, never `hidden`).
  */
-forestShownView: ForestView, forestMode: ForestMode, linkPreviews?: boolean, };
+forestShownView: ForestView, forestMode: ForestMode, linkPreviews?: boolean, semanticSearch?: boolean, };

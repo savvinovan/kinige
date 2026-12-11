@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMarkdownShortcut, continueListOnNewline } from "./markdownEdit";
+import { activeTagQuery, applyFormatCommand, applyMarkdownShortcut, applyTagSuggestion, continueListOnNewline } from "./markdownEdit";
 
 const key = (code: string, opts: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean } = {}) => ({
   metaKey: false,
@@ -85,5 +85,56 @@ describe("continueListOnNewline", () => {
   it("does not trigger inside open code fences", () => {
     const text = "```\n- inside code";
     expect(continueListOnNewline(text, text.length, text.length)).toBeNull();
+  });
+});
+
+describe("applyFormatCommand (slice 17)", () => {
+  it("toggles line prefixes for bullet, checklist, and quote across multiple lines", () => {
+    const bulleted = applyFormatCommand("one\ntwo", 0, 7, "bullet");
+    expect(bulleted.value).toBe("- one\n- two");
+    expect(applyFormatCommand(bulleted.value, 0, bulleted.value.length, "bullet").value).toBe("one\ntwo");
+
+    const checked = applyFormatCommand("buy milk", 0, 8, "checklist");
+    expect(checked.value).toBe("- [ ] buy milk");
+
+    const quoted = applyFormatCommand("note", 0, 4, "quote");
+    expect(quoted.value).toBe("> note");
+  });
+
+  it("wraps selection in fenced code blocks and inline markers", () => {
+    const block = applyFormatCommand("let x = 1;", 0, 10, "codeBlock");
+    expect(block.value).toBe("```\nlet x = 1;\n```");
+    expect(block.value.slice(block.start, block.end)).toBe("let x = 1;");
+
+    expect(applyFormatCommand("hello", 0, 5, "bold").value).toBe("**hello**");
+    expect(applyFormatCommand("hello", 0, 5, "strike").value).toBe("~~hello~~");
+  });
+});
+
+describe("tag autocomplete helpers (slice 17)", () => {
+  it("detects active #tag queries including Cyrillic and ignores code fences or mid-word #", () => {
+    expect(activeTagQuery("мысли #арх", 10)).toEqual({ start: 6, query: "арх" });
+    expect(activeTagQuery("#", 1)).toEqual({ start: 0, query: "" });
+    expect(activeTagQuery("email#notatag", 13)).toBeNull();
+    expect(activeTagQuery("```\n#inside", 11)).toBeNull();
+  });
+
+  it("replaces active #query with #tag plus trailing space when needed", () => {
+    expect(applyTagSuggestion("мысли #арх", 6, 10, "архитектура")).toEqual({
+      value: "мысли #архитектура ",
+      start: 19,
+      end: 19,
+    });
+    expect(applyTagSuggestion("мысли #арх далее", 6, 10, "архитектура")).toEqual({
+      value: "мысли #архитектура далее",
+      start: 18,
+      end: 18,
+    });
+    // Mid-word caret replaces the full tag token instead of leaving trailing fragments.
+    expect(applyTagSuggestion("мысли #архтек далее", 6, 10, "архитектура")).toEqual({
+      value: "мысли #архитектура далее",
+      start: 18,
+      end: 18,
+    });
   });
 });

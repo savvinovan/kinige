@@ -127,6 +127,7 @@ impl Store {
             forest,
             recent_reactions,
             link_previews,
+            semantic_search,
         ) = self.read(|conn| {
             let text_size = get_setting(conn, KEY_TEXT_SIZE).map_err(read_err)?;
             let theme = get_setting(conn, KEY_THEME).map_err(read_err)?;
@@ -141,6 +142,8 @@ impl Store {
             let forest = stored_view(conn).map_err(read_err)?;
             let reactions = get_setting(conn, RECENT_KEY).map_err(read_err)?;
             let link_previews = get_setting(conn, KEY_LINK_PREVIEWS).map_err(read_err)?;
+            let semantic_search =
+                get_setting(conn, crate::semantic::KEY_SEMANTIC_SEARCH).map_err(read_err)?;
             Ok((
                 text_size,
                 theme,
@@ -153,6 +156,7 @@ impl Store {
                 forest,
                 reactions,
                 link_previews,
+                semantic_search,
             ))
         })?;
         let recent_reactions = parse_recent(recent_reactions.as_deref());
@@ -163,6 +167,7 @@ impl Store {
             forest_shown_view: forest.1,
             forest_mode: forest.2,
             link_previews: Some(link_previews.as_deref() == Some("1")),
+            semantic_search: Some(semantic_search.as_deref() == Some("1")),
             sidebar_collapsed: collapsed.as_deref() == Some("1"),
             recent_emoji: recent,
             backup: self.inner.backup.status(&self.inner.db_path),

@@ -283,27 +283,28 @@ fn pass(
             return true;
         };
         let in_batch: HashSet<&str> = batch.iter().map(|(chat, _, _)| chat.as_str()).collect();
-        if !reconcile_folders(reader, writer, &dir, &folders, &in_batch) {
+        let Some(known) = reconcile_folders(reader, writer, &dir, &folders, &in_batch) else {
             return true;
-        }
+        };
         for (chat_id, date, seq) in batch {
             if shared.stopped.load(Ordering::SeqCst) {
                 return false;
             }
-            let folder = folders
-                .get(&chat_id)
-                .cloned()
-                .unwrap_or_else(|| chat_id.clone());
-            if let Err(error) = write_day(reader, files, &dir, &chat_id, &folder, &folders, &date) {
+            let live = folders.contains_key(&chat_id);
+            if let Some(folder) = folders.get(&chat_id).or_else(|| known.get(&chat_id))
+                && let Err(error) =
+                    write_day(reader, files, &dir, &chat_id, folder, &folders, &date)
+            {
                 shared.set_error(Some(error));
                 return true;
             }
-            // The mark is cleared only if it was not updated during the write: a new edit of the same day keeps the mark.
+            // Clear the mark only if unchanged during the write; drop `mirror_chat` once a deleted chat has no dirty days left.
             let cleared = writer.run(move |conn| {
-                conn.execute(
-                    "DELETE FROM mirror_dirty WHERE chat_id = ?1 AND journal_date = ?2 AND seq = ?3",
-                    (chat_id, date, seq),
-                )
+                conn.execute("DELETE FROM mirror_dirty WHERE chat_id = ?1 AND journal_date = ?2 AND seq = ?3", (&chat_id, &date, seq))?;
+                if !live {
+                    conn.execute("DELETE FROM mirror_chat WHERE chat_id = ?1 AND NOT EXISTS (SELECT 1 FROM mirror_dirty WHERE chat_id = ?1)", [&chat_id])?;
+                }
+                Ok::<(), rusqlite::Error>(())
             });
             if !matches!(cleared, Ok(Ok(_))) {
                 return true;
@@ -336,9 +337,9 @@ fn reconcile_folders(
     root: &Path,
     folders: &BTreeMap<String, String>,
     in_batch: &HashSet<&str>,
-) -> bool {
+) -> Option<BTreeMap<String, String>> {
     let Ok(known) = known_folders(reader) else {
-        return false;
+        return None;
     };
     let moves: Vec<(&String, &String, &String)> = folders
         .iter()
@@ -372,9 +373,9 @@ fn reconcile_folders(
         .map(|(chat, wanted)| (chat.clone(), wanted.clone()))
         .collect();
     if wanted_now.is_empty() {
-        return true;
+        return Some(known);
     }
-    matches!(
+    let ok = matches!(
         writer.run(move |conn| {
             for (chat, folder) in &wanted_now {
                 conn.execute(
@@ -386,7 +387,8 @@ fn reconcile_folders(
             Ok::<(), rusqlite::Error>(())
         }),
         Ok(Ok(()))
-    )
+    );
+    ok.then_some(known)
 }
 
 fn known_folders(reader: &Connection) -> rusqlite::Result<BTreeMap<String, String>> {

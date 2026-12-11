@@ -86,6 +86,11 @@ pub const MAIN_COMMANDS: &[&str] = &[
     "list_tags",
     "rename_tag",
     "fetch_link_preview",
+    "delete_chat",
+    "restore_chat",
+    "list_trashed_chats",
+    "purge_chat",
+    "search_semantic",
 ];
 
 /// Commands of the settings window (capability `settings`, slice 4b, ADR-0022): settings, shortcuts, AI agent access and
@@ -128,6 +133,13 @@ pub const SETTINGS_COMMANDS: &[&str] = &[
     "sync_credentials_action",
     "set_link_previews",
     "clear_link_preview_cache",
+    "get_semantic_status",
+    "set_semantic_search",
+    "set_semantic_model",
+    "set_openrouter_key",
+    "clear_openrouter_key",
+    "rebuild_semantic_index",
+    "clear_semantic_index",
 ];
 
 /// Commands of the capture window (capability `capture`): only Inbox, without `chat_id` (§12.3).
@@ -231,6 +243,11 @@ pub const COMMANDS: &[&str] = &[
     "list_tags",
     "rename_tag",
     "fetch_link_preview",
+    "delete_chat",
+    "restore_chat",
+    "list_trashed_chats",
+    "purge_chat",
+    "search_semantic",
     "set_text_size",
     "set_theme",
     "set_font",
@@ -264,6 +281,13 @@ pub const COMMANDS: &[&str] = &[
     "sync_credentials_action",
     "set_link_previews",
     "clear_link_preview_cache",
+    "get_semantic_status",
+    "set_semantic_search",
+    "set_semantic_model",
+    "set_openrouter_key",
+    "clear_openrouter_key",
+    "rebuild_semantic_index",
+    "clear_semantic_index",
     "capture_state",
     "capture_send",
     "capture_append",

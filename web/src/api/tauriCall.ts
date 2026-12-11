@@ -120,6 +120,12 @@ const CODES = [
   "export_restore_not_empty",
   "tag_invalid",
   "link_preview_disabled",
+  "open_router_key_invalid",
+  "open_router_key_missing",
+  "semantic_disabled",
+  "semantic_request_failed",
+  "semantic_rate_limited",
+  "semantic_busy",
   "internal",
 ] as const satisfies readonly ErrorCode[];
 

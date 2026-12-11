@@ -237,6 +237,7 @@ export function useSlice16({
     exportOverlay,
     sharedMediaButton,
     sharedMediaDrawer,
+    tags,
     tagsOpen,
     tagsCount: tags.length,
     openTags: extras ? openTags : undefined,
