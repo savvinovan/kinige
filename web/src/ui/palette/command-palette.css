@@ -118,7 +118,7 @@
   background: var(--color-highlight-row);
 }
 
-.palette__row:focus-visible {
+html[data-input="keyboard"] .palette__row:focus-visible {
   outline: var(--focus-width) solid var(--color-focus-ring);
   outline-offset: calc(var(--focus-offset) * -1);
 }
