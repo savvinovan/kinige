@@ -37,7 +37,7 @@
     "@playwright/test": "1.64.1",
     "@storybook/react-vite": "10.6.7",
     "@tauri-apps/cli": "2.12.5",
-    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
