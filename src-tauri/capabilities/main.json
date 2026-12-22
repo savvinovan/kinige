@@ -94,6 +94,10 @@
     "allow-list-trashed-chats",
     "allow-purge-chat",
     "allow-search-semantic",
+    "allow-get-journal-stats",
+    "allow-list-note-templates",
+    "allow-save-note-template",
+    "allow-delete-note-template",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -104,6 +104,7 @@ pub fn send_message<R: Runtime>(
         )
         .map_err(api)?;
     crate::tray::refresh(&app);
+    crate::semantic::schedule_auto_index(&app);
     Ok(message)
 }
 

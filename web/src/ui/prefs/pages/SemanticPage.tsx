@@ -165,6 +165,7 @@ export function SemanticPage({
           <p className="settings__description">
             {t("semantic.indexStats", { indexed: current.indexedCount, total: current.totalEligible })}
           </p>
+          <p className="settings__description">{t("semantic.autoIndexNote")}</p>
           <div className="semantic-page__actions">
             <Button
               variant="accent"

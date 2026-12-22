@@ -7,6 +7,7 @@ interface FormatBarProps {
   preview: boolean;
   onCommand: (command: FormatCommand) => void;
   onTogglePreview: () => void;
+  onOpenTemplates?: () => void;
 }
 
 const COMMANDS: readonly {
@@ -35,7 +36,7 @@ const COMMANDS: readonly {
 ];
 
 /** Compact Markdown formatting toolbar & inline preview switch above the composer field (slice 17). */
-export function FormatBar({ preview, onCommand, onTogglePreview }: FormatBarProps) {
+export function FormatBar({ preview, onCommand, onTogglePreview, onOpenTemplates }: FormatBarProps) {
   const { t } = useTranslation();
   return (
     <div className="composer-format" role="toolbar" aria-label={t("composerFormat.toolbar")}>
@@ -54,6 +55,18 @@ export function FormatBar({ preview, onCommand, onTogglePreview }: FormatBarProp
         </button>
       ))}
       <span className="composer-format__sep" aria-hidden="true" />
+      {onOpenTemplates ? (
+        <button
+          type="button"
+          className="composer-format__btn"
+          title={t("templates.toolbarButton")}
+          aria-label={t("templates.toolbarButton")}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onOpenTemplates}
+        >
+          <Icon name="template" />
+        </button>
+      ) : null}
       <button
         type="button"
         className={preview ? "composer-format__btn composer-format__btn--active" : "composer-format__btn"}

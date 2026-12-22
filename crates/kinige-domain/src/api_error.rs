@@ -175,6 +175,10 @@ pub enum ErrorCode {
     SemanticRateLimited,
     /// A semantic index rebuild is already running.
     SemanticBusy,
+    /// Note template fields are invalid (empty or malformed slug/title/body).
+    TemplateInvalid,
+    /// Maximum number of saved note templates (50) reached.
+    TemplateLimit,
     Internal,
 }
 

@@ -1,6 +1,7 @@
 import type { PointerEvent, ReactNode } from "react";
 import type { AttachmentView } from "../../api/generated/AttachmentView";
 import { useTranslation } from "react-i18next";
+import type { NoteTemplate } from "../../api/generated/NoteTemplate";
 import type { ReplyTo } from "../../api/generated/ReplyTo";
 import type { TagSummary } from "../../api/generated/TagSummary";
 import type { TrashItem } from "../../api/generated/TrashItem";
@@ -144,12 +145,14 @@ interface MainWindowViewProps {
   sharedMediaButton?: { open: boolean; onToggle: () => void };
   sharedMediaDrawer?: ReactNode;
   linkPreview?: LinkPreviewContextValue;
-  /** Slice 17: rich Markdown toolbar, inline preview, and `#tag` autocomplete in the composer. */
+  /** Slice 17–18: rich Markdown toolbar, inline preview, `#tag` autocomplete, and `/` note templates. */
   composerRich?: {
     enabled?: boolean;
     defaultFormatOpen?: boolean;
     defaultPreview?: boolean;
     tagSuggestions?: readonly TagSummary[];
+    templates?: readonly NoteTemplate[];
+    onOpenTemplates?: () => void;
   };
 }
 
@@ -355,6 +358,8 @@ function MainWindowBody({
                 defaultFormatOpen={composerRich?.defaultFormatOpen}
                 defaultPreview={composerRich?.defaultPreview}
                 tagSuggestions={composerRich?.tagSuggestions}
+                templates={composerRich?.templates}
+                onOpenTemplates={composerRich?.onOpenTemplates}
               />
             )}
           </>

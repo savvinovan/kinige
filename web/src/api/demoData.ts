@@ -1,5 +1,6 @@
 import type { FeedMessage } from "../ui/feed/buildFeed";
 import type { ChatSummary } from "./generated/ChatSummary";
+import type { NoteTemplate } from "./generated/NoteTemplate";
 import { INBOX_ID } from "./KinigeApi";
 import { INBOX_COLOR, resolveColor } from "./mockColor";
 
@@ -77,4 +78,31 @@ export const DEMO_CHATS: ChatSummary[] = [
   { id: "books", title: "Книги", icon: "📚", isInbox: false, count: 1234, pinnedAt: null, archivedAt: null, color: resolveColor("books", null) },
   { id: "work", title: "Работа", icon: "💼", isInbox: false, count: 987, pinnedAt: null, archivedAt: null, color: resolveColor("work", null) },
   { id: "recipes", title: "Рецепты", icon: "🍳", isInbox: false, count: 12345, pinnedAt: null, archivedAt: null, color: resolveColor("recipes", null) },
+];
+
+export const DEFAULT_RU_TEMPLATES: readonly NoteTemplate[] = [
+  {
+    id: "builtin-morning",
+    slug: "утро",
+    title: "Утренние страницы",
+    body: "## Утро — {{date}} ({{weekday}})\n\nГлавный фокус дня:\n- [ ] \n\nНастрой и мысли:\n",
+  },
+  {
+    id: "builtin-review",
+    slug: "итоги",
+    title: "Итоги дня",
+    body: "## Итоги {{date}}\n\n**Что получилось:**\n- \n\n**Что можно улучшить:**\n- \n\n**За что благодарен:**\n- ",
+  },
+  {
+    id: "builtin-meeting",
+    slug: "встреча",
+    title: "Заметки со встречи",
+    body: "## Встреча ({{date}} {{time}})\n\n**Участники:** \n**Контекст:** \n\n**Решения и шаги:**\n- [ ] ",
+  },
+  {
+    id: "builtin-idea",
+    slug: "идея",
+    title: "Идея",
+    body: "## Идея #идея\n\n**Суть:** \n**Почему важно:** \n**Первый шаг:**\n- [ ] ",
+  },
 ];

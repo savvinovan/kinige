@@ -47,6 +47,7 @@ mod semantic;
 mod send;
 mod settings;
 mod settings_leftovers;
+mod slice18;
 mod stickers;
 mod sync_binding;
 mod sync_outbox;

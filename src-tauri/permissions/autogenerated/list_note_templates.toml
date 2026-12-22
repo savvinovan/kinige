@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-note-templates"
+description = "Enables the list_note_templates command without any pre-configured scope."
+commands.allow = ["list_note_templates"]
+
+[[permission]]
+identifier = "deny-list-note-templates"
+description = "Denies the list_note_templates command without any pre-configured scope."
+commands.deny = ["list_note_templates"]

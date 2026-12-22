@@ -36,6 +36,7 @@ import { useStickers } from "./useStickers";
 import { useVoice } from "./useVoice";
 import { useSettingsState } from "./useSettingsState";
 import { useSlice16 } from "./useSlice16";
+import { useSlice18 } from "./useSlice18";
 import { useChangeCounter, useForestPane } from "./useForestPane";
 import { useTrash } from "./useTrash";
 
@@ -209,19 +210,27 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
   const stickers = useStickers({ api, selected, reply, appendSent: feed.appendSent, refreshChats, changeReply, onError: setComposerError, onChooseGif: attachments.controls.onAttach });
   const forest = useForestPane({
     api,
-    initial: {
-      view: initialSettings.forestView,
-      shown: initialSettings.forestShownView,
-      mode: initialSettings.forestMode,
-    },
-    chatId: selected,
-    ready: feed.loaded,
-    refreshKey: `${mutations}:${feed.today}`,
-    openEntry,
+    initial: { view: initialSettings.forestView, shown: initialSettings.forestShownView, mode: initialSettings.forestMode },
+    chatId: selected, ready: feed.loaded, refreshKey: `${mutations}:${feed.today}`, openEntry,
   });
 
   const chatMenu = useChatDialog({ api, selected, select, refreshChats, recordEmoji: prefs.recordEmoji, onError: setComposerError, onMutated: bumpMutations });
   const deletingChat = chatMenu.deletingChatId ? list.chats.find((c) => c.id === chatMenu.deletingChatId) : undefined;
+  const openSettings = useCallback(() => void api.openSettings().catch(() => undefined), [api]);
+  const openChatById = useCallback((id: string) => { search.clear(); comfort.closeSmartView(); slice16.closeTags(); void select(id); }, [search, comfort, slice16, select]);
+  const openTrashView = useCallback(() => { search.clear(); comfort.closeSmartView(); slice16.closeTags(); void select(null); }, [search, comfort, slice16, select]);
+  const slice18 = useSlice18({
+    api, chats: sidebarChats, selectedChatId: selected, mutations, searchOpen: search.open,
+    smartActive: comfort.smartNav?.active !== null, tagsOpen: slice16.tagsOpen, forestHidden: forest.hidden,
+    onSelectChat: openChatById, onOpenTrash: openTrashView,
+    onOpenFavorites: comfort.smartNav ? () => { search.clear(); slice16.closeTags(); comfort.smartNav?.onOpenFavorites(); } : undefined,
+    onOpenTasks: comfort.smartNav ? () => { search.clear(); slice16.closeTags(); comfort.smartNav?.onOpenTasks(); } : undefined,
+    onOpenTags: slice16.openTags ? () => { search.clear(); slice16.openTags?.(); } : undefined,
+    onSelectTagFilter: (chosen) => sidebarSearch.onChange(`#${chosen}`),
+    onCreateChat: chatMenu.openCreate, onRandomEntry: () => void power.openRandomEntry(),
+    onToggleForest: forest.toggleHidden, onOpenExport: slice16.openExport, onOpenSettings: openSettings,
+    closeOtherPanes: () => { search.clear(); comfort.closeSmartView(); slice16.closeTags(); },
+  });
 
   const openReply = useCallback((quote: ReplyTo) => { if (quote.chatId !== null) openEntry(quote.chatId, quote.id); }, [openEntry]);
   const changeDraft = useCallback((value: string) => { if (isSending()) return; typeDraft(value); setComposerError(null); }, [isSending, typeDraft]);
@@ -263,7 +272,7 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
       moveTargets={moveTargets}
       drag={{ onDragStart: drag.begin, dropTargetId: drag.overChatId, ghost: drag.ghost }}
       selectedChatId={selected}
-      onSelectChat={(id) => { comfort.closeSmartView(); slice16.closeTags(); void select(id); }}
+      onSelectChat={(id) => { slice18.closeStats(); openChatById(id); }}
       sidebar={{
         collapsed: settings.sidebarCollapsed,
         onToggleCollapsed: prefs.toggleCollapsed,
@@ -271,18 +280,19 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
         onChatAction: chatMenu.chatAction,
         onChatColor: chatMenu.chatColor,
         trashCount: list.trashCount,
-        onOpenTrash: () => { comfort.closeSmartView(); slice16.closeTags(); void select(null); },
+        onOpenTrash: () => { slice18.closeStats(); openTrashView(); },
         smartNav: comfort.smartNav ? {
           ...comfort.smartNav,
-          active: slice16.tagsOpen ? "tags" : comfort.smartNav.active,
+          active: slice18.statsOpen ? "stats" : slice16.tagsOpen ? "tags" : comfort.smartNav.active,
           tagsCount: slice16.tagsCount,
-          onOpenTags: slice16.openTags,
-          onOpenFavorites: () => { slice16.closeTags(); comfort.smartNav?.onOpenFavorites(); },
-          onOpenTasks: () => { slice16.closeTags(); comfort.smartNav?.onOpenTasks(); },
+          onOpenTags: () => { slice18.closeStats(); slice16.openTags?.(); },
+          onOpenStats: slice18.openStats,
+          onOpenFavorites: () => { slice18.closeStats(); slice16.closeTags(); comfort.smartNav?.onOpenFavorites(); },
+          onOpenTasks: () => { slice18.closeStats(); slice16.closeTags(); comfort.smartNav?.onOpenTasks(); },
         } : undefined,
       }}
       pinnedBar={comfort.pinnedBar}
-      smartView={slice16.tagsPane ?? comfort.smartView}
+      smartView={slice18.statsPane ?? slice16.tagsPane ?? comfort.smartView}
       sharedMediaButton={slice16.sharedMediaButton}
       sharedMediaDrawer={slice16.sharedMediaDrawer}
       linkPreview={slice16.linkPreview}
@@ -339,55 +349,30 @@ export function MainWindow({ api, initialSettings }: MainWindowProps) {
         onRestore: trash.restore, onPurge: trash.purge,
         onRestoreChat: trash.restoreChat, onPurgeChat: trash.purgeChat,
       }}
-      composerRich={{ enabled: true, tagSuggestions: slice16.tags }}
+      composerRich={{ enabled: true, tagSuggestions: slice16.tags, templates: slice18.templates, onOpenTemplates: slice18.openTemplates }}
       draftText={draftText}
       onDraftChange={changeDraft}
       onSubmit={submit}
       composerError={composerError ? t(`error.${composerError}`) : undefined}
       attachments={{ ...attachments.controls, onDetailsTile: details.openDraft, onAttachmentDetails: details.openSent, onAttachmentSpoiler: details.setSpoiler }}
       onOpenLink={openLink}
-      onOpenSettings={() => void api.openSettings().catch(() => undefined)}
+      onOpenSettings={openSettings}
       overlay={
         <>
           {chatDialog ? (
-            <ChatDialog
-              mode={chatDialog.mode}
-              initialName={dialogChat?.title}
-              initialEmoji={dialogChat?.icon ?? null}
-              recentEmoji={settings.recentEmoji}
-              language={language}
-              error={chatMenu.dialogError ? t(`error.${chatMenu.dialogError}`) : undefined}
-              onSubmit={chatMenu.submitDialog}
-              onClose={chatMenu.closeDialog}
-            />
+            <ChatDialog mode={chatDialog.mode} initialName={dialogChat?.title} initialEmoji={dialogChat?.icon ?? null} recentEmoji={settings.recentEmoji} language={language} error={chatMenu.dialogError ? t(`error.${chatMenu.dialogError}`) : undefined} onSubmit={chatMenu.submitDialog} onClose={chatMenu.closeDialog} />
           ) : null}
           {importer.dialog ? <ImportDialog {...importer.dialog} /> : null}
           {attachments.lightbox ? (
-            <Lightbox
-              images={attachments.lightbox.images}
-              index={attachments.lightbox.index}
-              onIndexChange={attachments.setLightboxIndex}
-              onClose={attachments.closeLightbox}
-              onOpenExternal={attachments.lightbox.unsent ? undefined : attachments.openFile}
-            />
+            <Lightbox images={attachments.lightbox.images} index={attachments.lightbox.index} onIndexChange={attachments.setLightboxIndex} onClose={attachments.closeLightbox} onOpenExternal={attachments.lightbox.unsent ? undefined : attachments.openFile} />
           ) : null}
           <DetailsHost details={details} />
           {stickers.overlay}
           {about !== null ? <AboutDialog title={about} updater={comfort.aboutUpdater} onClose={() => setAbout(null)} /> : null}
-          <DateDialogs
-            language={language}
-            today={feed.today}
-            datePick={datePick}
-            filters={search.filters}
-            onFilters={search.setFilters}
-            onDatePick={setDatePick}
-            dateTarget={dateTarget}
-            dateError={dateError ? t(`error.${dateError}`) : undefined}
-            onPickEntryDate={(date) => { setDateError(null); void feed.pickDate(date).then(setDateError); }}
-            onCloseEntryDate={() => { setDateError(null); feed.closeDate(); }}
-          />
+          <DateDialogs language={language} today={feed.today} datePick={datePick} filters={search.filters} onFilters={search.setFilters} onDatePick={setDatePick} dateTarget={dateTarget} dateError={dateError ? t(`error.${dateError}`) : undefined} onPickEntryDate={(date) => { setDateError(null); void feed.pickDate(date).then(setDateError); }} onCloseEntryDate={() => { setDateError(null); feed.closeDate(); }} />
           {power.overlays}
           {slice16.exportOverlay}
+          {slice18.overlays}
           {deletingChat ? (
             <DeleteChatConfirm name={deletingChat.title} count={deletingChat.count} onCancel={chatMenu.cancelDeleteChat} onConfirm={chatMenu.confirmDeleteChat} />
           ) : null}

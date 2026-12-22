@@ -196,6 +196,20 @@ export function SidebarRail({
                 </NavSlot>
               </RailButton>
             ) : null}
+            {smartNav.onOpenStats ? (
+              <RailButton
+                label={t("stats.nav")}
+                tip={t("stats.nav")}
+                selected={smartNav.active === "stats"}
+                onClick={smartNav.onOpenStats}
+                onShowTip={showTip}
+                onHideTip={hideTip}
+              >
+                <NavSlot>
+                  <Icon name="barChart" />
+                </NavSlot>
+              </RailButton>
+            ) : null}
           </>
         ) : null}
         {onOpenTrash ? (

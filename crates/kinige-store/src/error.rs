@@ -89,6 +89,8 @@ pub enum StoreError {
     TagInvalid,
     /// Link previews are disabled in Settings.
     LinkPreviewDisabled,
+    TemplateInvalid,
+    TemplateLimit,
     /// Writing to the database failed: nothing was written (the transaction rolled back).
     Write(String),
     /// Reading failed.
@@ -143,6 +145,8 @@ impl StoreError {
             StoreError::ExportRestoreNotEmpty => ErrorCode::ExportRestoreNotEmpty,
             StoreError::TagInvalid => ErrorCode::TagInvalid,
             StoreError::LinkPreviewDisabled => ErrorCode::LinkPreviewDisabled,
+            StoreError::TemplateInvalid => ErrorCode::TemplateInvalid,
+            StoreError::TemplateLimit => ErrorCode::TemplateLimit,
             StoreError::Write(_) => ErrorCode::StoreWriteFailed,
             StoreError::Read(_) => ErrorCode::StoreReadFailed,
             StoreError::Internal(_) => ErrorCode::Internal,
@@ -196,6 +200,8 @@ impl StoreError {
             StoreError::ExportRestoreNotEmpty => "export_restore_not_empty",
             StoreError::TagInvalid => "tag_invalid",
             StoreError::LinkPreviewDisabled => "link_preview_disabled",
+            StoreError::TemplateInvalid => "template_invalid",
+            StoreError::TemplateLimit => "template_limit",
             StoreError::Write(_) => "write",
             StoreError::Read(_) => "read",
             StoreError::Internal(_) => "internal",
@@ -255,6 +261,8 @@ impl fmt::Display for StoreError {
             StoreError::ExportRestoreNotEmpty => f.write_str("restore requires an empty journal"),
             StoreError::TagInvalid => f.write_str("invalid tag name"),
             StoreError::LinkPreviewDisabled => f.write_str("link previews are disabled"),
+            StoreError::TemplateInvalid => f.write_str("invalid note template"),
+            StoreError::TemplateLimit => f.write_str("note template limit reached"),
             StoreError::Read(why) => write!(f, "reading the database failed: {why}"),
             StoreError::Internal(why) => write!(f, "internal error: {why}"),
         }
