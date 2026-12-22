@@ -4,12 +4,15 @@
 // Tauri's `#[tauri::command]` expansion for `async fn` emits an internal `unreachable!()`.
 #![allow(clippy::unreachable)]
 
+mod auto_index;
 mod client;
 mod index;
 
+pub use auto_index::schedule_auto_index;
+
 use crate::commands::api;
 use crate::settings_window::notify_changed;
-use index::{SemanticIndexStore, VectorEntry};
+use index::SemanticIndexStore;
 use kinige_crypto::secret::SecretBytes;
 use kinige_domain::slice17::{fuse_rrf, is_valid_openrouter_key};
 use kinige_domain::{
@@ -21,7 +24,7 @@ use kinige_sync::{NativeVault, SecretSlot, SecretVault, VaultError};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tauri::{AppHandle, Runtime, State};
 
 type ApiResult<T> = Result<T, ApiError>;
@@ -37,20 +40,30 @@ pub struct SemanticState {
     index: Arc<SemanticIndexStore>,
     busy: AtomicBool,
     using_file_fallback: AtomicBool,
-    #[cfg(feature = "test-hooks")]
+    auto_gen: AtomicU64,
+    #[cfg(any(test, feature = "test-hooks"))]
     vault_override: Option<Arc<dyn SecretVault>>,
 }
 
 impl SemanticState {
-    #[cfg(feature = "test-hooks")]
+    #[cfg(any(test, feature = "test-hooks"))]
     #[doc(hidden)]
     pub fn with_vault(vault: Arc<dyn SecretVault>) -> Self {
         Self {
             index: Arc::new(SemanticIndexStore::default()),
             busy: AtomicBool::new(false),
             using_file_fallback: AtomicBool::new(false),
+            auto_gen: AtomicU64::new(0),
             vault_override: Some(vault),
         }
+    }
+
+    fn bump_auto_gen(&self) -> u64 {
+        self.auto_gen.fetch_add(1, Ordering::AcqRel).wrapping_add(1)
+    }
+
+    fn auto_gen(&self) -> u64 {
+        self.auto_gen.load(Ordering::Acquire)
     }
 
     fn open_vault<R: Runtime>(
@@ -58,7 +71,7 @@ impl SemanticState {
         app: &AppHandle<R>,
         data_dir: &std::path::Path,
     ) -> Result<VaultHandle, ErrorCode> {
-        #[cfg(feature = "test-hooks")]
+        #[cfg(any(test, feature = "test-hooks"))]
         if let Some(vault) = &self.vault_override {
             return Ok((Arc::clone(vault), None));
         }
@@ -131,12 +144,16 @@ pub fn get_semantic_status(
 pub fn set_semantic_search<R: Runtime>(
     app: AppHandle<R>,
     store: State<'_, Store>,
+    semantic: State<'_, SemanticState>,
     enabled: bool,
 ) -> ApiResult<()> {
     if enabled && !store.openrouter_key_saved().map_err(api)? {
         return Err(ErrorCode::OpenRouterKeyMissing.into());
     }
     store.set_semantic_search(enabled).map_err(api)?;
+    if !enabled {
+        semantic.bump_auto_gen();
+    }
     notify_changed(&app);
     Ok(())
 }
@@ -152,6 +169,7 @@ pub fn set_semantic_model<R: Runtime>(
     let prev = store.semantic_model().map_err(api)?;
     store.set_semantic_model(model).map_err(api)?;
     if prev != model {
+        semantic.bump_auto_gen();
         semantic.index.clear(store.data_dir());
     }
     notify_changed(&app);
@@ -200,6 +218,7 @@ pub async fn clear_openrouter_key<R: Runtime>(
         .await
         .map_err(|_| ApiError::from(ErrorCode::SecretStoreUnavailable))?
         .map_err(|e| ApiError::from(vault_err(e)))?;
+    semantic.bump_auto_gen();
     semantic.using_file_fallback.store(false, Ordering::Relaxed);
     store.set_openrouter_key_saved(false).map_err(api)?;
     store.set_semantic_search(false).map_err(api)?;
@@ -215,89 +234,7 @@ pub async fn rebuild_semantic_index<R: Runtime>(
     store: State<'_, Store>,
     semantic: State<'_, SemanticState>,
 ) -> Result<SemanticIndexReport, ApiError> {
-    if semantic
-        .busy
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return Err(ErrorCode::SemanticBusy.into());
-    }
-    let _guard = BusyGuard(&semantic.busy);
-    let data_dir = store.data_dir().to_path_buf();
-    let model = store.semantic_model().map_err(api)?;
-    let Some(api_key) = load_openrouter_key(&app, &semantic, data_dir.clone())
-        .await
-        .map_err(ApiError::from)?
-    else {
-        return Err(ErrorCode::OpenRouterKeyMissing.into());
-    };
-    let http = client::build_client(&api_key).map_err(ApiError::from)?;
-    drop(api_key);
-
-    let candidates = store.list_semantic_candidates().map_err(api)?;
-    let (mut existing, epoch) = semantic.index.snapshot(&data_dir, model);
-
-    let live_ids: HashSet<&str> = candidates.iter().map(|c| c.id.as_str()).collect();
-    let before_len = existing.len();
-    existing.retain(|id, _| live_ids.contains(id.as_str()));
-    let removed = before_len.saturating_sub(existing.len()) as i64;
-
-    let mut to_embed = Vec::new();
-    let mut skipped = 0i64;
-    for cand in &candidates {
-        if existing
-            .get(&cand.id)
-            .is_some_and(|e| e.body_sha256 == cand.body_sha256)
-        {
-            skipped += 1;
-        } else {
-            to_embed.push(cand);
-        }
-    }
-
-    let mut indexed = 0i64;
-    let mut dim = existing.values().next().map_or(0, |e| e.vector.len());
-    for chunk in to_embed.chunks(INDEX_BATCH_SIZE) {
-        if semantic.index.epoch() != epoch {
-            return Err(ErrorCode::SemanticBusy.into());
-        }
-        let texts: Vec<String> = chunk.iter().map(|c| c.body_md.clone()).collect();
-        let vectors = client::embed_batch(&http, model, &texts)
-            .await
-            .map_err(ApiError::from)?;
-        for (cand, vec) in chunk.iter().zip(vectors) {
-            if dim == 0 {
-                dim = vec.len();
-            }
-            if vec.len() == dim {
-                existing.insert(
-                    cand.id.clone(),
-                    VectorEntry {
-                        body_sha256: cand.body_sha256,
-                        vector: vec,
-                    },
-                );
-                indexed += 1;
-            }
-        }
-    }
-
-    let total_indexed = existing.len() as i64;
-    if let Some((path, bytes)) = semantic
-        .index
-        .commit_if_current(&data_dir, epoch, model, dim, existing)
-    {
-        let idx = Arc::clone(&semantic.index);
-        let _ =
-            tokio::task::spawn_blocking(move || idx.persist_if_current(epoch, &path, &bytes)).await;
-    }
-    notify_changed(&app);
-    Ok(SemanticIndexReport {
-        indexed,
-        skipped,
-        removed,
-        total_indexed,
-    })
+    auto_index::run_incremental_index(&app, &store, &semantic, false).await
 }
 
 /// Deletes the local semantic vector index (`<data_dir>/semantic-index.bin`).
@@ -307,6 +244,7 @@ pub fn clear_semantic_index<R: Runtime>(
     store: State<'_, Store>,
     semantic: State<'_, SemanticState>,
 ) -> ApiResult<()> {
+    semantic.bump_auto_gen();
     semantic.index.clear(store.data_dir());
     notify_changed(&app);
     Ok(())

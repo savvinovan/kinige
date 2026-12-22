@@ -91,6 +91,10 @@ pub const MAIN_COMMANDS: &[&str] = &[
     "list_trashed_chats",
     "purge_chat",
     "search_semantic",
+    "get_journal_stats",
+    "list_note_templates",
+    "save_note_template",
+    "delete_note_template",
 ];
 
 /// Commands of the settings window (capability `settings`, slice 4b, ADR-0022): settings, shortcuts, AI agent access and
@@ -248,6 +252,10 @@ pub const COMMANDS: &[&str] = &[
     "list_trashed_chats",
     "purge_chat",
     "search_semantic",
+    "get_journal_stats",
+    "list_note_templates",
+    "save_note_template",
+    "delete_note_template",
     "set_text_size",
     "set_theme",
     "set_font",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-journal-stats"
+description = "Enables the get_journal_stats command without any pre-configured scope."
+commands.allow = ["get_journal_stats"]
+
+[[permission]]
+identifier = "deny-get-journal-stats"
+description = "Denies the get_journal_stats command without any pre-configured scope."
+commands.deny = ["get_journal_stats"]

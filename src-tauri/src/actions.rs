@@ -113,8 +113,17 @@ pub fn restore_message<R: Runtime>(
 
 /// Editing the text in the bubble: the reply is the entry as it now looks; the old version is kept as a revision.
 #[tauri::command(async)]
-pub fn edit_message(store: State<'_, Store>, id: String, body: String) -> ApiResult<MessageView> {
-    store.edit_message(&id, &body, &Now::system()).map_err(api)
+pub fn edit_message<R: Runtime>(
+    app: AppHandle<R>,
+    store: State<'_, Store>,
+    id: String,
+    body: String,
+) -> ApiResult<MessageView> {
+    let view = store
+        .edit_message(&id, &body, &Now::system())
+        .map_err(api)?;
+    crate::semantic::schedule_auto_index(&app);
+    Ok(view)
 }
 
 /// A click on `- [ ]` inside an entry: the item `index` (zero-based) gets the state `checked`.

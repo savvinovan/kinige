@@ -40,6 +40,7 @@ pub mod search;
 pub mod shortcuts;
 pub mod slice16;
 pub mod slice17;
+pub mod slice18;
 pub mod stickers;
 pub mod sync;
 pub mod sync_credentials;
@@ -102,6 +103,7 @@ pub use slice16::{
 pub use slice17::{
     SemanticIndexReport, SemanticModel, SemanticSearchPage, SemanticStatus, TrashedChat,
 };
+pub use slice18::{JournalStats, NoteTemplate, StatsChatCount, StatsDayPoint};
 
 /// App information that the frontend receives through `KinigeApi`.
 ///

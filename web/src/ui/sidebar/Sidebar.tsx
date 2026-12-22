@@ -31,15 +31,16 @@ export interface SidebarSearch {
   onRailClick?: () => void;
 }
 
-/** Cross-chat Smart View & Tag Explorer navigation (slices 15–16): Tasks, Favorites, and Tags rows above Trash. */
+/** Cross-chat Smart View, Tag Explorer & Stats navigation (slices 15–18). */
 export interface SidebarSmartNav {
-  active: "favorites" | "tasks" | "tags" | null;
+  active: "favorites" | "tasks" | "tags" | "stats" | null;
   favoritesCount: number;
   openTasksCount: number;
   tagsCount?: number;
   onOpenFavorites: () => void;
   onOpenTasks: () => void;
   onOpenTags?: () => void;
+  onOpenStats?: () => void;
 }
 
 interface SidebarProps {
@@ -293,6 +294,19 @@ export function Sidebar({
                         <span className="visually-hidden">{t("sidebar.entriesLabel")}</span> {tagCounter}
                       </span>
                     ) : null}
+                  </button>
+                ) : null}
+                {smartNav.onOpenStats ? (
+                  <button
+                    type="button"
+                    className={`chat-row${smartNav.active === "stats" ? " chat-row--selected" : ""}`}
+                    aria-current={smartNav.active === "stats" ? "true" : undefined}
+                    onClick={smartNav.onOpenStats}
+                  >
+                    <NavSlot>
+                      <Icon name="barChart" />
+                    </NavSlot>
+                    <span className="chat-row__name">{t("stats.nav")}</span>
                   </button>
                 ) : null}
               </>

@@ -42,6 +42,7 @@ pub mod semantic;
 pub mod settings_window;
 mod slice16_commands;
 mod slice17_commands;
+mod slice18_commands;
 pub mod startup;
 pub mod stickers;
 pub mod tray;
@@ -170,6 +171,10 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             slice17_commands::list_trashed_chats,
             slice17_commands::purge_chat,
             semantic::search_semantic,
+            slice18_commands::get_journal_stats,
+            slice18_commands::list_note_templates,
+            slice18_commands::save_note_template,
+            slice18_commands::delete_note_template,
             semantic::get_semantic_status,
             semantic::set_semantic_search,
             semantic::set_semantic_model,

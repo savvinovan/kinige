@@ -126,6 +126,8 @@ const CODES = [
   "semantic_request_failed",
   "semantic_rate_limited",
   "semantic_busy",
+  "template_invalid",
+  "template_limit",
   "internal",
 ] as const satisfies readonly ErrorCode[];
 

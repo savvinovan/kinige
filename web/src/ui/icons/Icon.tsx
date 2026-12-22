@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUp,
   AudioLines,
+  BarChart3,
   Bold,
   Calendar,
   Check,
@@ -14,6 +15,7 @@ import {
   CircleCheck,
   Clock,
   Code,
+  Command,
   Copy,
   Database,
   Download,
@@ -23,6 +25,8 @@ import {
   EyeOff,
   File,
   FileCode,
+  FileText,
+  Flame,
   Hash,
   History,
   Images,
@@ -152,6 +156,11 @@ const GLYPHS = {
   checklist: ListTodo,
   quote: Quote,
   eye: Eye,
+  // Slice 18: command palette, note templates, journal statistics & streaks.
+  barChart: BarChart3,
+  command: Command,
+  template: FileText,
+  flame: Flame,
 } as const;
 
 export type IconName = keyof typeof GLYPHS;

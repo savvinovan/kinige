@@ -4,9 +4,11 @@ import type { ExportImportReport } from "./generated/ExportImportReport";
 import type { ExportInspectReport } from "./generated/ExportInspectReport";
 import type { ExportReport } from "./generated/ExportReport";
 import type { ForestTarget } from "./generated/ForestTarget";
+import type { JournalStats } from "./generated/JournalStats";
 import type { LinkPreview } from "./generated/LinkPreview";
 import type { MessageRevisionView } from "./generated/MessageRevisionView";
 import type { MessageView } from "./generated/MessageView";
+import type { NoteTemplate } from "./generated/NoteTemplate";
 import type { SearchFilters } from "./generated/SearchFilters";
 import type { SemanticSearchPage } from "./generated/SemanticSearchPage";
 import type { SharedMediaKind } from "./generated/SharedMediaKind";
@@ -54,6 +56,10 @@ export interface FeedExtrasApi {
   listTrashedChats(): Promise<TrashedChat[]>;
   purgeChat(id: string): Promise<void>;
   searchSemantic(query: string, filters: SearchFilters, limit?: number): Promise<SemanticSearchPage>;
+  getJournalStats(): Promise<JournalStats>;
+  listNoteTemplates(): Promise<NoteTemplate[]>;
+  saveNoteTemplate(template: NoteTemplate): Promise<NoteTemplate>;
+  deleteNoteTemplate(id: string): Promise<void>;
 }
 
 export const tauriFeedExtras: FeedExtrasApi = {
@@ -82,4 +88,8 @@ export const tauriFeedExtras: FeedExtrasApi = {
   listTrashedChats: () => call("list_trashed_chats"),
   purgeChat: (id) => call<void>("purge_chat", { id }).then(() => undefined),
   searchSemantic: (query, filters, limit = 30) => call("search_semantic", { query, filters, limit }),
+  getJournalStats: () => call("get_journal_stats"),
+  listNoteTemplates: () => call("list_note_templates"),
+  saveNoteTemplate: (template) => call("save_note_template", { template }),
+  deleteNoteTemplate: (id) => call<void>("delete_note_template", { id }).then(() => undefined),
 };

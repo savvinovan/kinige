@@ -11,19 +11,22 @@ import { compareFeed } from "../mockData";
 import { isRealDate } from "../mockRules";
 import { MockSlice16 } from "./MockSlice16";
 import { MockSlice17 } from "./MockSlice17";
+import { MockSlice18 } from "./MockSlice18";
 import type { MockState } from "./MockState";
 
-/** In-memory implementation of slice 14–17 main-window feed extras, updater, export, media, tags, previews, chat trash & semantic search. */
+/** In-memory implementation of slice 14–18 main-window feed extras, updater, export, media, tags, previews, chat trash, semantic search, templates & stats. */
 export class MockFeedExtras implements FeedExtrasApi {
   readonly rereadDays = new Set<string>();
   mockUpdate: UpdateInfo | null = null;
   installCalls = 0;
   readonly slice16: MockSlice16;
   readonly slice17: MockSlice17;
+  readonly slice18: MockSlice18;
 
   constructor(private readonly s: MockState) {
     this.slice16 = new MockSlice16(s);
     this.slice17 = new MockSlice17(s);
+    this.slice18 = new MockSlice18(s);
   }
 
   deleteMessages(ids: readonly string[]): Promise<number> {
@@ -210,4 +213,8 @@ export class MockFeedExtras implements FeedExtrasApi {
   listTrashedChats: FeedExtrasApi["listTrashedChats"] = () => this.slice17.listTrashedChats();
   purgeChat: FeedExtrasApi["purgeChat"] = (id) => this.slice17.purgeChat(id);
   searchSemantic: FeedExtrasApi["searchSemantic"] = (query, filters, limit) => this.slice17.searchSemantic(query, filters, limit);
+  getJournalStats: FeedExtrasApi["getJournalStats"] = () => this.slice18.getJournalStats();
+  listNoteTemplates: FeedExtrasApi["listNoteTemplates"] = () => this.slice18.listNoteTemplates();
+  saveNoteTemplate: FeedExtrasApi["saveNoteTemplate"] = (template) => this.slice18.saveNoteTemplate(template);
+  deleteNoteTemplate: FeedExtrasApi["deleteNoteTemplate"] = (id) => this.slice18.deleteNoteTemplate(id);
 }

@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { NoteTemplate } from "../../api/generated/NoteTemplate";
 import type { TagSummary } from "../../api/generated/TagSummary";
+import { useLanguage } from "../../i18n/I18n";
 import { NO_VOICE_STORE, type VoiceController, type VoiceState } from "../../voice/useVoiceRecorder";
 import { IconButton } from "../controls/IconButton";
 import { RecordingBar } from "../voice/RecordingBar";
@@ -8,6 +10,7 @@ import { VoiceNotice } from "../voice/VoiceNotice";
 import { EmojiButton, type ComposerEmoji } from "./EmojiButton";
 import { FormatBar } from "./FormatBar";
 import { TagAutocomplete, tagOptionId } from "./TagAutocomplete";
+import { TemplateAutocomplete, templateOptionId } from "./TemplateAutocomplete";
 import { applyMarkdownShortcut, applyTextareaEdit, continueListOnNewline, insideCodeFence } from "./markdownEdit";
 import { useRichComposer } from "./useRichComposer";
 import "../message/markdown.css";
@@ -86,6 +89,9 @@ interface ComposerProps {
   defaultPreview?: boolean;
   /** Slice 17: known journal tags for `#tag` autocomplete suggestions. */
   tagSuggestions?: readonly TagSummary[];
+  /** Slice 18: local note templates for `/` command autocomplete and template manager shortcut. */
+  templates?: readonly NoteTemplate[];
+  onOpenTemplates?: () => void;
 }
 
 /** The states in which the recording bar stands in for the field. */
@@ -136,11 +142,15 @@ export function Composer({
   defaultFormatOpen = false,
   defaultPreview = false,
   tagSuggestions,
+  templates,
+  onOpenTemplates,
 }: ComposerProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const errorId = useId();
   const hintId = useId();
   const tagListId = useId();
+  const templateListId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const [emojiHost, setEmojiHost] = useState<HTMLDivElement | null>(null);
@@ -162,6 +172,8 @@ export function Composer({
     input,
     previewRef,
     tagSuggestions,
+    templates,
+    language,
     taskLabels,
   });
 
@@ -256,8 +268,18 @@ export function Composer({
       {rich.filteredTags.length > 0 && !bar ? (
         <TagAutocomplete listId={tagListId} items={rich.filteredTags} activeIndex={rich.activeTagIndex} onSelect={rich.pickTag} onHover={rich.setTagIndex} />
       ) : null}
+      {rich.filteredTemplates.length > 0 && !bar ? (
+        <TemplateAutocomplete
+          listId={templateListId}
+          items={rich.filteredTemplates}
+          activeIndex={rich.activeTemplateIndex}
+          onSelect={rich.pickTemplate}
+          onHover={rich.setTemplateIndex}
+          onManage={onOpenTemplates}
+        />
+      ) : null}
       {richMarkdown && rich.formatOpen && !bar ? (
-        <FormatBar preview={rich.preview} onCommand={rich.runFormat} onTogglePreview={rich.togglePreview} />
+        <FormatBar preview={rich.preview} onCommand={rich.runFormat} onTogglePreview={rich.togglePreview} onOpenTemplates={onOpenTemplates} />
       ) : null}
       <div className={barClass(Boolean(error), Boolean(bar), hasTiles)}>
         {/* The tiles stand inside the box, on the line above the text, so the box and its focus line surround both. */}
@@ -292,8 +314,20 @@ export function Composer({
               aria-label={t("composer.label")}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : hintShown ? hintId : undefined}
-              aria-controls={rich.filteredTags.length > 0 && !bar ? tagListId : undefined}
-              aria-activedescendant={rich.filteredTags.length > 0 && !bar ? tagOptionId(tagListId, rich.activeTagIndex) : undefined}
+              aria-controls={
+                rich.filteredTags.length > 0 && !bar
+                  ? tagListId
+                  : rich.filteredTemplates.length > 0 && !bar
+                    ? templateListId
+                    : undefined
+              }
+              aria-activedescendant={
+                rich.filteredTags.length > 0 && !bar
+                  ? tagOptionId(tagListId, rich.activeTagIndex)
+                  : rich.filteredTemplates.length > 0 && !bar
+                    ? templateOptionId(templateListId, rich.activeTemplateIndex)
+                    : undefined
+              }
               onChange={(event) => rich.onTextChange(event.target.value, event.target.selectionStart)}
               onSelect={(event) => rich.setCaret(event.currentTarget.selectionStart)}
               onClick={(event) => rich.setCaret(event.currentTarget.selectionStart)}

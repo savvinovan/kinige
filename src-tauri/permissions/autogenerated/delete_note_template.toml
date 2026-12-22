@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-note-template"
+description = "Enables the delete_note_template command without any pre-configured scope."
+commands.allow = ["delete_note_template"]
+
+[[permission]]
+identifier = "deny-delete-note-template"
+description = "Denies the delete_note_template command without any pre-configured scope."
+commands.deny = ["delete_note_template"]

@@ -54,6 +54,7 @@ pub fn capture_send<R: Runtime>(
 ) -> ApiResult<CaptureOutcome> {
     let outcome = store.capture_send(&body, &Now::system()).map_err(api)?;
     notify_entries_changed(&app);
+    crate::semantic::schedule_auto_index(&app);
     Ok(outcome)
 }
 
@@ -66,6 +67,7 @@ pub fn capture_append<R: Runtime>(
 ) -> ApiResult<CaptureOutcome> {
     let outcome = store.capture_append(&body, &Now::system()).map_err(api)?;
     notify_entries_changed(&app);
+    crate::semantic::schedule_auto_index(&app);
     Ok(outcome)
 }
 
