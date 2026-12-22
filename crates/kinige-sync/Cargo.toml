@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 kinige-crypto = { path = "../kinige-crypto" }
 kinige-domain = { path = "../kinige-domain" }
 kinige-store = { path = "../kinige-store" }
